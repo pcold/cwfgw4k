@@ -74,6 +74,8 @@ GitHub Actions runs the same gate on every pull request and on `main` after a me
 
 `scripts/setup-branch-protection.sh` records the protection `main` is meant to carry and applies it.
 
+`.github/workflows/secret-scan.yml` and `.github/workflows/dependency-review.yml` also run on every pull request. They are not required status checks. Secret scan fails when gitleaks finds a credential in git history reachable from the pull request. Dependency review fails when the diff introduces a dependency with a known vulnerability of moderate severity or higher.
+
 ## Useful tasks
 
 | Task | Description |
@@ -86,6 +88,12 @@ GitHub Actions runs the same gate on every pull request and on `main` after a me
 | `./gradlew buildFatJar` | Build the deployable fatJar (`build/libs/cwfgw4k-all.jar`). |
 | `./gradlew generateJooq` | Regenerate jOOQ classes against a throwaway Postgres migrated by Flyway. |
 | `./gradlew updateSchemaDump` | Regenerate the tracked `db/schema.sql` from the migrations. |
+
+## Review feedback
+
+When a review is submitted on a pull request, or a comment is left on its diff, [`.github/workflows/review-feedback-event.yml`](../.github/workflows/review-feedback-event.yml) records the event. That file requests no permissions and does not check out the pull request: on a fork, the merge commit's copy of the file is what runs. [`.github/workflows/review-feedback.yml`](../.github/workflows/review-feedback.yml) then runs from the default branch. It assigns the pull request author when GitHub allows an assignment, and comments to ask them to respond.
+
+The author replies in each thread and resolves the thread once the point is fixed. If the pull request must not merge yet, the author marks it as a draft. A review that requests changes tells them it must not merge yet.
 
 ## Deploying
 
