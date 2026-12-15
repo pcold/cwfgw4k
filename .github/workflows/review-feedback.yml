@@ -1,0 +1,54 @@
+# Tells the pull request author that review feedback is waiting, and asks them
+# to reply in each thread, resolve the thread once the point is fixed, and mark
+# the pull request as a draft if it must not merge yet. A review that requests
+# changes says that it must not.
+#
+# Runs only after "Review feedback event" succeeds, and only from the default
+# branch: on workflow_run, github.sha is that branch's tip, which is the ref
+# checked out below. This job does not check out a pull request head or merge
+# commit, does not download that workflow's artifacts, and does not read a
+# comment body into the shell. One comment per review, plus one per later reply
+# in a thread; a later run sees the marker and does not comment again.
+#
+# issues: write and pull-requests: write are both required to comment on a pull
+# request and to assign it; either one alone is a 403. contents: read is only
+# the checkout of github.sha.
+
+name: Review feedback
+
+on:
+  workflow_run:
+    workflows: ["Review feedback event"]
+    types: [completed]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: review-feedback-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  route:
+    name: route to author
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.event == 'pull_request_review' ||
+       github.event.workflow_run.event == 'pull_request_review_comment')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the default-branch commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Route review feedback to the author
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: .github/scripts/review-feedback.sh route "$GITHUB_EVENT_PATH"

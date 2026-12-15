@@ -108,6 +108,12 @@ jobs:
         if: steps.need.outputs.needed != 'false'
         run: .github/scripts/branch-name-check.test.sh
 
+      # A decision that mentions the wrong login, or that copies a review body
+      # into the shell, still exits zero if nothing asserts it.
+      - name: Does review feedback still route to the pull request author?
+        if: steps.need.outputs.needed != 'false'
+        run: .github/scripts/review-feedback.test.sh
+
       # 25 and not the runner's default: gradle/gradle-daemon-jvm.properties
       # pins the daemon to it, and nothing here provisions a toolchain.
       - name: Set up JDK 25
