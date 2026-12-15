@@ -60,7 +60,7 @@ fun main() {
 
     try {
         val services = buildServices(config, database, httpClient)
-        @Suppress("ForbiddenMethodCall") // the seed entry point, where src/CLAUDE.md allows runBlocking
+        @Suppress("ForbiddenMethodCall") // the seed entry point; runBlocking is forbidden outside main and tests
         runBlocking { seed(services) }
         log.info { "SeedMain: done" }
     } finally {
