@@ -59,10 +59,6 @@ wrong, not the rule — the code gets reworked.
 
 ## Hygiene Rules
 
-- **SHOULD** enforce a reasonable line length. Most lines under 120 characters,
-  stretching to 140 is acceptable.
-- **SHOULD** break long functions into smaller intermediate functions. More
-  than 50 lines is really long — keep them short.
 - **MUST** use meaningful names.
 - **MUST NOT** embed types in names. `val employeeList: List<Employee>` is
   wrong; it should be something more descriptive like `val activeRoster:
@@ -158,9 +154,6 @@ wrong, not the rule — the code gets reworked.
 
   The budget caps the *length* of a catalog entry's doc and of cross-module
   KDoc; it waives neither the catalog rule nor the KDoc rule below.
-  detekt's `KDocLength` rule fails production KDoc past six lines of text — a
-  backstop, not the budget; waive it with `@Suppress("KDocLength") // reason` on
-  its line.
 - **MUST NOT** annotate code with a ticket id (`CWF-NNN`) as a matter of
   course. Lineage already lives in `git blame`, the commit, and the PR;
   a ticket id in a comment is a second copy that rots and that reads as
@@ -410,10 +403,7 @@ A red run's evidence is perishable:
 When an AI assistant generates code against this guide:
 
 - Generated code **MUST** match the idioms in this document and the per-stack
-  guides. Code using patterns explicitly excluded here (Arrow types, Spring
-  annotations, mutable collections in public APIs, scattered `!!`,
-  `runBlocking` outside entry points; Redux, `React.FC`, `any` casts on the
-  UI side) is wrong and must be rewritten regardless of whether it compiles.
+  guides. Mutable collections in a public API are wrong even when they compile.
 - When two valid approaches exist, the AI **SHOULD** surface both and let the
   human choose rather than silently picking.
 - AI-generated domain models **MUST** be reviewed especially carefully. The
@@ -444,11 +434,9 @@ When an AI assistant generates code against this guide:
   3. A style audit against this guide and the per-stack files.
      Explicitly check the patterns most often missed (representative,
      not exhaustive — the per-stack files are authoritative):
-     `var` in production code; `!!` anywhere including tests;
-     non-local returns from lambdas; missing KDoc on new public
-     surface; embedded type names; `runCatching` / `runBlocking` /
-     `Throwable` catching outside framework boundaries; new dependencies
-     introduced silently. Comments are audited only for claims the code
+     `var` in production code; non-local returns from lambdas; missing KDoc
+     on new public surface; embedded type names; new dependencies introduced
+     silently. Comments are audited only for claims the code
      contradicts; the comment Hygiene Rules govern writing, not review.
 
   Each potential violation must be fixed or explicitly justified before the

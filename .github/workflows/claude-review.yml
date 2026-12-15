@@ -24,7 +24,9 @@ jobs:
     # Skip Dependabot PRs: they run with a restricted token that can't read the
     # CLAUDE_CODE_OAUTH_TOKEN secret (the review would fail), and dependency
     # bumps are reviewed by the maintainer, not the bot.
-    if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
+    # The author as well as the actor. A later push is a different account, and
+    # the action then fails instead of reviewing.
+    if: ${{ github.event_name == 'pull_request' && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]' }}
     runs-on: ubuntu-latest
     # A burst of pushes to one PR would otherwise stack multi-minute reviews of
     # commits already superseded. Keyed on the PR number, not the ref, so
