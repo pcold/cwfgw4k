@@ -37,6 +37,7 @@ export function freezeMotionClock(): void {
 /**
  * The bundle's transition can land after two frames, so a reorder is still a plain element and never glides.
  * Motion then measures on one frame and writes the first transform on the next.
+ * Frames rather than a wall-clock timeout, so a slow runner's measurement still lands.
  */
 export async function elapseFrames(): Promise<void> {
   await act(async () => {
