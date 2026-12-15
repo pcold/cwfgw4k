@@ -130,7 +130,7 @@ private val STRING_ID_PARSER = Regex("""to[A-Z][A-Za-z0-9]*Id""")
 
 private val REPOSITORY_REFERENCE = Regex("""\w*Repository\b""")
 
-private val REPO_ROOT: Path =
+private val repoRoot: Path =
     Path.of(System.getProperty("user.dir")).also { root ->
         check(root.resolve("settings.gradle.kts").isRegularFile()) {
             "user.dir ($root) is not the repo root, so the file-name scan would miss ui/"
@@ -147,13 +147,13 @@ private val UI_TOP_LEVEL_BUCKETS = listOf("pages", "components", "hooks")
 private fun catchAllFiles(): List<String> {
     val found = mutableListOf<String>()
     Files.walkFileTree(
-        REPO_ROOT,
+        repoRoot,
         object : SimpleFileVisitor<Path>() {
             override fun preVisitDirectory(
                 dir: Path,
                 attrs: BasicFileAttributes,
             ): FileVisitResult =
-                if (dir != REPO_ROOT && dir.fileName?.toString() in SKIP_DIRECTORIES) {
+                if (dir != repoRoot && dir.fileName?.toString() in SKIP_DIRECTORIES) {
                     FileVisitResult.SKIP_SUBTREE
                 } else {
                     FileVisitResult.CONTINUE
@@ -164,7 +164,7 @@ private fun catchAllFiles(): List<String> {
                 attrs: BasicFileAttributes,
             ): FileVisitResult {
                 if (file.fileName?.toString() in CATCH_ALL_FILE_NAMES) {
-                    found += REPO_ROOT.relativize(file).toString()
+                    found += repoRoot.relativize(file).toString()
                 }
                 return FileVisitResult.CONTINUE
             }
@@ -174,7 +174,7 @@ private fun catchAllFiles(): List<String> {
 }
 
 private fun uiTopLevelBuckets(): List<String> =
-    UI_TOP_LEVEL_BUCKETS.filter { name -> REPO_ROOT.resolve("ui/src").resolve(name).isDirectory() }
+    UI_TOP_LEVEL_BUCKETS.filter { name -> repoRoot.resolve("ui/src").resolve(name).isDirectory() }
 
 private val WRITE_CALL =
     Regex("""\.(insertInto|update|deleteFrom|delete|mergeInto|forUpdate|forNoKeyUpdate|forShare|forKeyShare)\(""")
