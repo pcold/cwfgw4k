@@ -4,6 +4,7 @@
 # hides findings fails here. The credential is generated in a throwaway
 # repository; this file does not contain one.
 
+# No -e: a non-zero scan is a recorded case, not an abort.
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
@@ -159,15 +160,16 @@ cases=$((cases + 1))
 scan_out="${work}/dirty-out"
 "${script_dir}/gitleaks-scan.sh" "${dirty}" >"${scan_out}" 2>&1
 actual=$?
-sed "s/${token}/<generated>/g" "${scan_out}" >"${work}/dirty-scrubbed"
-if grep -qF "${token}" "${work}/dirty-scrubbed"; then
-  echo "::error::a generated credential fails the scan: output still contained it"
+# The raw log is what must not contain the credential. Scrub only when printing.
+if grep -qF "${token}" "${scan_out}"; then
+  echo "::error::a generated credential fails the scan: gitleaks printed the credential"
+  sed "s/${token}/<generated>/g" "${scan_out}" | sed 's/^/          /'
   failures=$((failures + 1))
 elif [ "${actual}" -eq 1 ]; then
   echo "ok    a generated credential fails the scan"
 else
   echo "::error::a generated credential fails the scan: wanted exit 1, got ${actual}"
-  sed 's/^/          /' "${work}/dirty-scrubbed"
+  sed "s/${token}/<generated>/g" "${scan_out}" | sed 's/^/          /'
   failures=$((failures + 1))
 fi
 
