@@ -116,7 +116,7 @@ fi
 
 body=$(mktemp)
 trap 'rm -f "${body}"' EXIT
-curl -fsS --max-time 30 https://api.osv.dev/v1/query \
+curl -fsS --retry 3 --retry-delay 2 --max-time 30 https://api.osv.dev/v1/query \
   -H 'Content-Type: application/json' \
   -d "{\"package\":{\"name\":\"${package}\",\"ecosystem\":\"npm\"},\"version\":\"${version}\"}" \
   -o "${body}"
