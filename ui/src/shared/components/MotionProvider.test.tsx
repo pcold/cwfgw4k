@@ -7,6 +7,14 @@ import { elapseFrames, freezeMotionClock, isGliding, stackByTreeIndex } from '@/
 import { glideAt } from './glide';
 import MotionProvider from './MotionProvider';
 
+// Past the two frames a glide test waits. The bundle then arrives after the reorder unless the helper waits for it.
+vi.mock('./motionFeatures', async () => {
+  await new Promise((resolve) => {
+    setTimeout(resolve, 80);
+  });
+  return vi.importActual('./motionFeatures');
+});
+
 /** Motion reads the media query once per module and then only listens, so each test flips it through the listener. */
 const reducedMotion = { matches: false, listeners: new Set<() => void>() };
 

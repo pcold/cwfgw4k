@@ -1,6 +1,7 @@
 import { act } from '@testing-library/react';
 import { MotionGlobalConfig } from 'motion/react';
 import { onTestFinished, vi } from 'vitest';
+import { motionFeaturesLoaded } from '@/shared/components/MotionProvider';
 
 const ROW_HEIGHT = 40;
 
@@ -34,10 +35,13 @@ export function freezeMotionClock(): void {
 }
 
 /**
- * Waits on frames, not a time, so a slow runner can't let a no-glide assertion pass before motion has measured.
- * Motion measures in one frame and sets the glide's first transform in the next.
+ * The bundle's transition can land after two frames, so a reorder is still a plain element and never glides.
+ * Motion then measures on one frame and writes the first transform on the next.
  */
 export async function elapseFrames(): Promise<void> {
+  await act(async () => {
+    await motionFeaturesLoaded();
+  });
   await act(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 
