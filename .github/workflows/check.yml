@@ -114,6 +114,13 @@ jobs:
         if: steps.need.outputs.needed != 'false'
         run: .github/scripts/review-feedback.test.sh
 
+      # pr-title-body-check.yml only ever sees the one pull request that
+      # triggered it. This drives the script over the titles and bodies it
+      # has to accept and reject.
+      - name: Does the title and body check still reject an empty template?
+        if: steps.need.outputs.needed != 'false'
+        run: .github/scripts/pr-title-body-check.test.sh
+
       # 25 and not the runner's default: gradle/gradle-daemon-jvm.properties
       # pins the daemon to it, and nothing here provisions a toolchain.
       - name: Set up JDK 25
