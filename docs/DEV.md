@@ -87,6 +87,12 @@ GitHub Actions runs the same gate on every pull request and on `main` after a me
 | `./gradlew generateJooq` | Regenerate jOOQ classes against a throwaway Postgres migrated by Flyway. |
 | `./gradlew updateSchemaDump` | Regenerate the tracked `db/schema.sql` from the migrations. |
 
+## Review feedback
+
+When a review is submitted on a pull request, or a comment is left on its diff, [`.github/workflows/review-feedback-event.yml`](../.github/workflows/review-feedback-event.yml) records the event. That file requests no permissions and does not check out the pull request: on a fork, the merge commit's copy of the file is what runs. [`.github/workflows/review-feedback.yml`](../.github/workflows/review-feedback.yml) then runs from the default branch. It assigns the pull request author when GitHub allows an assignment, and comments to ask them to respond.
+
+The author replies in each thread and resolves the thread once the point is fixed. If the pull request must not merge yet, the author marks it as a draft. A review that requests changes tells them it must not merge yet.
+
 ## Deploying
 
 `.github/workflows/deploy.yml` ships `main` to Cloud Run. It starts when the `Check` workflow passes for a push to `main`. It builds the fat jar and the image, tags the image with the commit SHA, runs `gcloud run deploy`, and then calls `/api/v1/health` on the service URL, which serves the new revision unless traffic is pinned to another.
