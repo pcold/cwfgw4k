@@ -16,9 +16,7 @@ jobs:
     name: branch name
     # Dependabot names its own branches and cannot follow the convention; its
     # PRs are linked to Linear by title in dependabot-linear.yml instead.
-    # The prefix, not only the actor: a later push onto that branch is someone
-    # else, and the name still cannot change.
-    if: ${{ github.actor != 'dependabot[bot]' && !startsWith(github.head_ref, 'dependabot/') }}
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Validate the head branch is <user>/cwf-<num>-<slug>

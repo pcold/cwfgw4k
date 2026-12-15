@@ -26,8 +26,7 @@ pre-push: branch '$branch' does not match <user>/cwf-<num>-<slug>.
   Use the issue's gitBranchName from Linear. To rename the current branch:
     git branch -m <user>/cwf-<num>-<slug>
 
-  Bypass intentionally with --no-verify. The hook still refuses the name.
-  The pull request check skips a dependabot/ head branch.
+  Bypass intentionally with --no-verify (the PR's branch name check still fails).
 EOF
     exit 1
   fi
