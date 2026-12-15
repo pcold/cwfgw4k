@@ -15,7 +15,8 @@ import dev.detekt.api.RuleSetProvider
 public class CwfgwRuleSetProvider : RuleSetProvider {
     override val ruleSetId: RuleSetId = RuleSetId(RULE_SET_ID)
 
-    override fun instance(): RuleSet = RuleSet(ruleSetId, listOf(::KDocLength, ::UnsafeMessageInterpolation))
+    override fun instance(): RuleSet =
+        RuleSet(ruleSetId, listOf(::KDocLength, ::UnsafeMessageInterpolation, ::ForbiddenKotlinResult))
 
     public companion object {
         public const val RULE_SET_ID: String = "cwfgw"

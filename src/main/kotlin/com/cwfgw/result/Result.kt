@@ -1,15 +1,9 @@
 package com.cwfgw.result
 
 /**
- * A typed-error result, used by service-layer functions that can fail in
- * distinct, caller-branchable ways. Prefer nullable returns (`T?`) for pure
- * "absent" cases; prefer [Result] when multiple failure modes need to drive
- * different caller behavior (e.g., state-machine conflicts at the HTTP
- * boundary).
- *
- * This is deliberately not `kotlin.Result<T>`, which is `Throwable`-bound and
- * not suited for typed domain errors, and not Arrow's `Either` (excluded by
- * CLAUDE.md). The companion extensions stay minimal — add only as needed.
+ * Prefer nullable returns (`T?`) when the only failure is absence. Prefer [Result] when
+ * several failures need different caller behavior, such as a state machine at the HTTP boundary.
+ * The extensions stay minimal — add one only when a caller needs it.
  */
 sealed interface Result<out T, out E> {
     data class Ok<T>(val value: T) : Result<T, Nothing>

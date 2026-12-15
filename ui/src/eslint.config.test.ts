@@ -205,6 +205,57 @@ describe('the `as` ban in eslint.config.js', () => {
   });
 });
 
+const REACT_FC_LINES: readonly string[] = [
+  'export const Panel: React.FC<{ title: string }> = () => null;',
+  'export const Badge: FunctionComponent<{ n: number }> = () => null;',
+];
+
+const CLASS_COMPONENT_LINE =
+  'export class Panel extends Component<{ title: string }, { open: boolean }> { render(): null { return null; } }';
+
+const FETCH_LINE = "export const load = (): Promise<Response> => fetch('/health');";
+
+const ERROR_BOUNDARY_FILE = 'src/shared/components/ErrorBoundary.tsx';
+
+const mentions = (needle: string) => (message: Linter.LintMessage) => message.message.includes(needle);
+
+describe('function components and fetch in eslint.config.js', () => {
+  it.each([PRODUCTION_FILE, BUTTON_FILE, TEST_FILE, CLIENT_FILE])(
+    'reports React.FC and a class component in %s',
+    async (hostFile) => {
+      const lines = [...REACT_FC_LINES, CLASS_COMPONENT_LINE];
+      const messages = await lintFixture(lines, hostFile);
+
+      expect(reportedLines(messages.filter(mentions('React.FC')), 'no-restricted-syntax', lines)).toEqual(
+        REACT_FC_LINES,
+      );
+      expect(reportedLines(messages.filter(mentions('ErrorBoundary.tsx')), 'no-restricted-syntax', lines)).toEqual([
+        CLASS_COMPONENT_LINE,
+      ]);
+    },
+  );
+
+  it('allows ErrorBoundary.tsx to be a class and still reports React.FC there', async () => {
+    const lines = [...REACT_FC_LINES, CLASS_COMPONENT_LINE];
+    const messages = await lintFixture(lines, ERROR_BOUNDARY_FILE);
+
+    expect(reportedLines(messages.filter(mentions('React.FC')), 'no-restricted-syntax', lines)).toEqual(REACT_FC_LINES);
+    expect(reportedLines(messages.filter(mentions('ErrorBoundary.tsx')), 'no-restricted-syntax', lines)).toEqual([]);
+  });
+
+  it.each([PRODUCTION_FILE, BUTTON_FILE, TEST_FILE, ERROR_BOUNDARY_FILE])('reports fetch in %s', async (hostFile) => {
+    const messages = await lintFixture([FETCH_LINE], hostFile);
+
+    expect(reportedLines(messages, 'no-restricted-globals', [FETCH_LINE])).toEqual([FETCH_LINE]);
+  });
+
+  it('allows fetch only in the api client', async () => {
+    const messages = await lintFixture([FETCH_LINE], CLIENT_FILE);
+
+    expect(reportedLines(messages, 'no-restricted-globals', [FETCH_LINE])).toEqual([]);
+  });
+});
+
 describe('the filled-button ban in eslint.config.js', () => {
   const fillLines = [...FILLED_BUTTON_FILL_LINES, FILLED_BUTTON_FILL_JSX_LINE];
 
