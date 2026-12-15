@@ -1,0 +1,25 @@
+# A review submission or a diff comment is feedback for the pull request author.
+# Those events run this file from the pull request's merge commit. On a fork
+# that commit is untrusted and the token is read-only, so this job requests no
+# permissions, checks nothing out, and does not read the comment. The privileged
+# half is review-feedback.yml, which runs from the default branch only after
+# this job succeeds, and is what tells the author.
+
+name: Review feedback event
+
+on:
+  pull_request_review:
+    types: [submitted]
+  pull_request_review_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  record:
+    name: record review feedback
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Record that review feedback arrived
+        run: echo "Recorded a review feedback event for the author workflow."
