@@ -74,6 +74,8 @@ GitHub Actions runs the same gate on every pull request and on `main` after a me
 
 `scripts/setup-branch-protection.sh` records the protection `main` is meant to carry and applies it.
 
+`.github/workflows/secret-scan.yml` and `.github/workflows/dependency-review.yml` also run on every pull request. They are not required status checks. Secret scan fails when gitleaks finds a credential in git history reachable from the pull request. Dependency review fails when the diff introduces a dependency with a known vulnerability of moderate severity or higher.
+
 ## Useful tasks
 
 | Task | Description |
