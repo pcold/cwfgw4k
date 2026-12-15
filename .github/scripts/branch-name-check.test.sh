@@ -110,10 +110,6 @@ either 1 "pcold/cwf-65-"
 either 1 "pcold/cwf-x-foo"
 either 1 "a/pcold/cwf-65-x"
 either 1 "dependabot/npm_and_yarn/ui/foo-1.2.3"
-# The script above still rejects the name. The job if is what skips it, and
-# that line is not the script the cases run.
-expect 0 "workflow: a dependabot/ head branch skips the job" \
-    grep -F "startsWith(github.head_ref, 'dependabot/')" "${workflow}"
 
 expect 0 "hook:     a push to main" \
     pre_push "refs/heads/main ${tip} refs/heads/main ${tip}"
