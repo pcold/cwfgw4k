@@ -201,8 +201,8 @@ Walk the diff and produce findings. Every finding has:
 2. **Location** — file path and line number, written plain (no
    backticks — the user's terminal renders inline code in a hard-to-read
    light blue).
-3. **Rule** — the CLAUDE.md section the finding maps to (e.g. "src/CLAUDE.md
-   → Nullability → no !! in production code").
+3. **Rule** — the CLAUDE.md section the finding maps to (e.g. ".claude/CLAUDE.md
+   → Hygiene Rules → no types embedded in names").
 4. **What's wrong** — one sentence.
 5. **Fix** — concrete, applicable suggestion.
 
@@ -323,9 +323,9 @@ Example finding:
 
 ```
 DEFECT  src/main/kotlin/com/cwfgw/teams/TeamService.kt:88
-Rule    src/CLAUDE.md → Nullability → no !! in production code
-Issue   team!!.seasonId accesses through a !! assertion
-Fix     Replace with a null guard: val seasonId = team?.seasonId ?: return Result.Err(NotFound)
+Rule    .claude/CLAUDE.md → Hygiene Rules → no types embedded in names
+Issue   activeEmployees: List<Employee> encodes the collection in the name
+Fix     Name the set for what it is: val activeRoster: List<Employee>
 ```
 
 ## Notes for the reviewer
