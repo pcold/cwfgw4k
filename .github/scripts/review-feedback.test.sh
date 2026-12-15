@@ -56,9 +56,6 @@ expect_stdout() {
     fi
 }
 
-# expect_file <name> <command>... — command writes the path of a file to compare
-# against stdin? Simpler helpers below read files directly.
-
 assert_true() {
     local name="$1"
     shift
