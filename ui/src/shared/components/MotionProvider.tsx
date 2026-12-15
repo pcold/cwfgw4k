@@ -1,12 +1,25 @@
 import type { ReactNode } from 'react';
 import { LazyMotion, MotionConfig, type FeatureBundle } from 'motion/react';
 
+let featuresLoaded: Promise<void> = Promise.resolve();
+
 /**
  * Its own chunk: `domMax` is about 30 kB gzipped, and a glide only plays on a refresh, long after the page loads.
  * Until it arrives an `m.*` element renders plain.
  */
 function loadFeatures(): Promise<FeatureBundle> {
-  return import('./motionFeatures').then((module) => module.default);
+  const pending = import('./motionFeatures').then((module) => module.default);
+  // The rejection stays on the promise LazyMotion holds; this branch only records arrival.
+  featuresLoaded = pending.then(
+    () => undefined,
+    () => undefined,
+  );
+  return pending;
+}
+
+/** A second `import()` resolves on its own and leaves the transition that mounts `m.*` unflushed. */
+export function motionFeaturesLoaded(): Promise<void> {
+  return featuresLoaded;
 }
 
 /**
