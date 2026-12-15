@@ -1,0 +1,47 @@
+name: Dependency review
+
+# pull_request, not pull_request_target. The target event runs with the
+# base repository's token, which this job must not hand to pull request code.
+
+on:
+  pull_request:
+
+# contents: read is what the dependency review API accepts. Commenting on
+# the pull request would need pull-requests: write, which this job does not use.
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-review:
+    name: dependency review
+    runs-on: ubuntu-latest
+    # Bounds a hung advisory lookup instead of the 6h default.
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The action calls the API with the workflow token. It does not
+          # need that token written into .git/config. The fixture test reads
+          # this workflow from the checkout.
+          persist-credentials: false
+
+      - name: A known-vulnerable version meets the fail threshold
+        run: .github/scripts/dependency-review-fixture.test.sh
+
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          # low is the action's default and fails on every advisory. moderate
+          # is the floor: the fixture's known case is high, and a low advisory
+          # does not block.
+          fail-on-severity: moderate
+          # Default is runtime only. development and unknown are scope values
+          # on the compare API, and a dependency in either is still introduced.
+          fail-on-scopes: runtime,development,unknown
+          # on-failure and always need pull-requests: write, which this workflow does not grant.
+          comment-summary-in-pr: never
