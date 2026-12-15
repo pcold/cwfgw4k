@@ -2,19 +2,28 @@ version: 2
 
 # Majors stay ungrouped: each tends to need its own attention, while minor and patch
 # bumps land as one PR per ecosystem. The exceptions are packages that only resolve together.
+# Groups without applies-to cover version updates only. Those wait the documented three days; security fixes do not.
 updates:
   - package-ecosystem: gradle
     directory: "/"
     schedule:
       interval: weekly
+    cooldown:
+      semver-patch-days: 3
     groups:
       gradle-minor-patch:
         update-types: [minor, patch]
+      gradle-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
 
   - package-ecosystem: npm
     directory: "/ui"
     schedule:
       interval: weekly
+    cooldown:
+      semver-patch-days: 3
     groups:
       # Ahead of npm-minor-patch and takes majors too: @eslint/js ships in lockstep with eslint
       # and the plugins peer on its major, so a lone bump fails `npm ci`. Enumerated for the
@@ -40,6 +49,10 @@ updates:
           - "@vitest/ui"
       npm-minor-patch:
         update-types: [minor, patch]
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
     ignore:
       # eslint-plugin-jsx-a11y and eslint-plugin-react cap their eslint peer at ^9 in their newest
       # releases, so no plugin set resolves against eslint 10. Drop both once those two ship one.
@@ -52,6 +65,13 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    # SemVer cooldown keys are unsupported for GitHub Actions; default-days is the wait.
+    cooldown:
+      default-days: 3
     groups:
       actions-minor-patch:
         update-types: [minor, patch]
+      actions-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
