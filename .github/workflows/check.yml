@@ -108,6 +108,12 @@ jobs:
         if: steps.need.outputs.needed != 'false'
         run: .github/scripts/branch-name-check.test.sh
 
+      # claude-review.yml only evaluates its if on a pull request. This pins the
+      # author clause a later push needs, which that run cannot show on its own.
+      - name: Does the automated review still skip a Dependabot author?
+        if: steps.need.outputs.needed != 'false'
+        run: .github/scripts/claude-review-skip.test.sh
+
       # A decision that mentions the wrong login, or that copies a review body
       # into the shell, still exits zero if nothing asserts it.
       - name: Does review feedback still route to the pull request author?
