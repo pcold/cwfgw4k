@@ -1,0 +1,52 @@
+name: PR title and body
+
+# Linear's GitHub integration links a pull request to its issue by a title of
+# the form CWF-<n>: <summary>. The body has to carry the author's own text:
+# an unfilled template matches .github/pull_request_template.md and does not
+# count.
+#
+# `edited` is not in the default pull_request types, and a title fix has to
+# re-run this check. The title and body are untrusted, so they are passed
+# through the environment and never interpolated into a run script.
+#
+# App accounts (user.type Bot, including Dependabot) are exempt in the script.
+# dependabot-linear.yml prepends the issue key after open, using the workflow
+# token, and that edit does not start a new run — the title on open does not
+# conform yet.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  title-and-body:
+    name: PR title and body
+    runs-on: ubuntu-latest
+    # Checkout is the only network call. Bound it so a hung runner does not
+    # sit until the six-hour default.
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      # The script and the template are in the repository. Nothing else on the
+      # runner has them, and the token is not left in the checkout.
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The live pull request is one input. These cases are the ones it does
+      # not cover: an unfilled template, a bot author, a title that would be
+      # a command if it were expanded.
+      - name: Do the title and body rules still hold?
+        run: .github/scripts/pr-title-body-check.test.sh
+
+      - name: Validate this pull request
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+        run: .github/scripts/pr-title-body-check.sh
