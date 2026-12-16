@@ -142,7 +142,7 @@ private class HookFixture(
     ): PushRun =
         run(
             repository,
-            searchPath,
+            searchPath = searchPath,
             stdin = refs.joinToString(separator = "") { ref -> "$ref\n" },
             hooks.resolve("pre-push").path,
             "origin",
@@ -155,7 +155,7 @@ private class HookFixture(
     ): PushRun =
         run(
             repository,
-            searchPath,
+            searchPath = searchPath,
             stdin = "",
             "git",
             "-c",
@@ -169,7 +169,7 @@ private class HookFixture(
     fun branchesUnder(prefix: String): List<String> =
         run(
             sandbox.resolve("remote.git"),
-            System.getenv("PATH"),
+            searchPath = System.getenv("PATH"),
             stdin = "",
             "git",
             "for-each-ref",
@@ -184,7 +184,7 @@ class PrePushHookSpec : FunSpec({
     beforeSpec {
         run(
             shared.sandbox,
-            System.getenv("PATH"),
+            searchPath = System.getenv("PATH"),
             stdin = "",
             "sh",
             "-c",
@@ -315,7 +315,7 @@ private fun FunSpec.pushesThroughGit() {
         val fixture = HookFixture(tempdir())
         run(
             fixture.sandbox,
-            System.getenv("PATH"),
+            searchPath = System.getenv("PATH"),
             stdin = "",
             "sh",
             "-c",
