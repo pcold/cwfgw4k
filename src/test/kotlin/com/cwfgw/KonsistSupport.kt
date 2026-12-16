@@ -32,8 +32,9 @@ internal fun KoScope.repositoryFiles(): List<KoFileDeclaration> {
     }
 }
 
-// A string is matched first, so a comment opener inside one stays code.
-private val COMMENT_OR_STRING = Regex(""""(?:\\.|[^"\\\n])*"|/\*[\s\S]*?\*/|//[^\n]*""")
+// A string is matched before a comment, including a raw string that spans lines, so a // inside one stays code.
+private val COMMENT_OR_STRING =
+    Regex("""${'"'}""[\s\S]*?${'"'}""|"(?:\\.|[^"\\\n])*"|/\*[\s\S]*?\*/|//[^\n]*""")
 
 /**
  * Comments blanked to spaces, so a rule that reads source still lines up with a declaration. Konsist resolves no

@@ -11,6 +11,9 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import java.io.File
 
+/**
+ * Repository implementation visibility as a build failure. The jOOQ class is private, and specs use the factory.
+ */
 class RepositoryImplementationSpec : FunSpec({
     test("repository files resolve from production sources") {
         val repositories = appSources.repositoryFiles().map { file -> file.repoPath }
@@ -52,6 +55,23 @@ class RepositoryImplementationSpec : FunSpec({
         } finally {
             dir.deleteRecursively()
         }
+    }
+
+    test("a // line and a /* inside a raw string stay code, and a real comment is blanked") {
+        val quotes = "\"\"\""
+        val source =
+            "val raw = $quotes\n" +
+                "// kept\n" +
+                "/* kept */\n" +
+                "$quotes\n" +
+                "// blanked\n" +
+                "/* blanked */\n"
+        val code = codeOf(source)
+
+        code shouldContain "// kept"
+        code shouldContain "/* kept */"
+        code.shouldNotContain("// blanked")
+        code.shouldNotContain("/* blanked")
     }
 })
 
