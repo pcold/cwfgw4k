@@ -35,7 +35,8 @@ Lock: bin/gate and bin/test-specs queue on one lock per machine.
   the lock again on a new descriptor and waits on its own wrapper forever.
   Without flock (macOS), they mkdir <lock>.d and write their pid into it, remove it on exit or
   HUP/INT/TERM, and take it over when that pid is dead, or when the dir has had no pid for over a
-  minute.
+  minute. The pid file is created exclusively: a mkdir that reports success to two callers still
+  lets one of them in.
   The two forms do not see each other, so a machine keeps every build on one: a flock and a
   <lock>.d can both be held at once.
 EOF

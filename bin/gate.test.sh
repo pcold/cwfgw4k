@@ -265,7 +265,14 @@ fallback_gate() {
   status=$?
 }
 lock_dir_gone() { [[ ! -e "${CWF_GRADLE_LOCK}.d" ]]; }
-order_is() { [[ "$(cut -d' ' -f1 "${CTL}/order" | tr '\n' ' ')" == "$1" ]]; }
+order_is() {
+  local got
+  got="$(cut -d' ' -f1 "${CTL}/order" | tr '\n' ' ')"
+  [[ "${got}" == "$1" ]] || {
+    echo "order was: [${got}]"
+    return 1
+  }
+}
 
 fixture fallback
 fallback_gate
