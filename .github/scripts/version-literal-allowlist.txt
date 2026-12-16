@@ -1,0 +1,5 @@
+# Version literals in build scripts that predate the guard. This list may only shrink:
+# the fix for an entry is moving its version into gradle/libs.versions.toml and deleting the line.
+build.gradle.kts:version.set("1.8.0")
+build.gradle.kts:version.set("24.15.0")
+detekt-rules/build.gradle.kts:version.set("1.8.0")
