@@ -1,13 +1,10 @@
-// The parser owns this file. SchemaColumn is the row it returns, not a reason to rename the file.
-@file:Suppress("ktlint:standard:filename", "MatchingDeclarationName")
-
 package com.cwfgw
 
 import kotlin.text.MatchResult
 
 /**
- * One column from a `pg_dump` `CREATE TABLE`. [type] is the SQL type as written, cut before
- * `DEFAULT`, `NOT`, `NULL`, or `CONSTRAINT`, so `double precision` and `numeric(12,4)` stay intact.
+ * [type] is the SQL type as written, cut before `DEFAULT`, `NOT`, `NULL`, or `CONSTRAINT`, so
+ * `double precision` and `numeric(12,4)` stay intact.
  */
 internal data class SchemaColumn(
     val schema: String,

@@ -63,10 +63,7 @@ private val SNAKE_CASE = Regex("""^[a-z][a-z0-9]*(_[a-z0-9]+)*$""")
 
 internal fun isSnakeCase(name: String): Boolean = SNAKE_CASE.matches(name)
 
-/**
- * Paths `git ls-files` would commit from [root]. Inherited `GIT_*` is removed so a caller's `GIT_DIR` cannot
- * point the scan at another checkout.
- */
+/** Inherited `GIT_*` is removed so a caller's `GIT_DIR` cannot point the scan at another checkout. */
 internal fun trackedPaths(
     root: File,
     predicate: (String) -> Boolean = { true },
