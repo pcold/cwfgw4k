@@ -157,8 +157,17 @@ val codegenSourceDir: File = layout.projectDirectory.dir("src/jooqCodegen/kotlin
 // commit misses on the directory name alone.
 val projectRoot: File = layout.projectDirectory.asFile
 
+// A copy on only one classpath leaves the other pulling from Docker Hub.
+val testcontainersResources = layout.projectDirectory.dir("src/testcontainers")
+
 sourceSets {
-    create("jooqCodegen")
+    create("jooqCodegen") {
+        resources.srcDir(testcontainersResources)
+    }
+}
+
+sourceSets.named("test") {
+    resources.srcDir(testcontainersResources)
 }
 
 dependencies {
