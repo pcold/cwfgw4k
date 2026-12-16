@@ -8,6 +8,7 @@ import ReportGridHead from '@/shared/components/ReportGridHead';
 import ReportGridRoundLabel from '@/shared/components/ReportGridRoundLabel';
 import { REPORT_GRID_TABLE_CLASS } from '@/shared/components/reportGrid';
 import TeamStrip from '@/shared/components/TeamStrip';
+import { DRAFT_ROUNDS } from '@/shared/util/draftRounds';
 import { isMyTeam } from '@/features/myTeam/myTeamModel';
 
 interface Props {
@@ -25,8 +26,6 @@ interface SharedPlayer {
   readonly name: string;
   readonly owners: readonly { readonly team: string; readonly pct: number }[];
 }
-
-const ROUNDS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
 const GOLFER_BUTTON_CLASS =
   'font-semibold text-ink-body truncate bg-transparent border-0 p-0 hover:underline cursor-pointer ' + TAP_TARGET_CLASS;
@@ -78,7 +77,7 @@ function TeamPicks({ team, sideBetRounds, onGolferClick }: TeamPicksProps): Reac
         {team.teamName} · {pickCount} {pickCount === 1 ? 'pick' : 'picks'}
       </h3>
       <ol aria-label="Picks" className={CARD_LIST_CLASS}>
-        {ROUNDS.map((round) => {
+        {DRAFT_ROUNDS.map((round) => {
           const pick = pickFor(team, round);
           return (
             <ListCard
@@ -147,7 +146,7 @@ function RostersView({
         <table className={REPORT_GRID_TABLE_CLASS}>
           <ReportGridHead cornerLabel="RD" teams={gridTeams} />
           <tbody>
-            {ROUNDS.map((round) => (
+            {DRAFT_ROUNDS.map((round) => (
               <tr key={round}>
                 <ReportGridRoundLabel round={round} lateRow={sideBetRounds.includes(round)} />
                 {teams.map((team) => {
