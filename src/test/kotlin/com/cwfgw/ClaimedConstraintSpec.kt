@@ -123,9 +123,11 @@ class ClaimedConstraintSpec : FunSpec({
     }
 
     test("System.getenv inside Application.module reads the process environment") {
-        val bad = "fun Application.module(services: AppServices) { System.getenv(\"DB_PASSWORD\") }"
+        val getenv = "fun Application.module(services: AppServices) { System.getenv(\"DB_PASSWORD\") }"
+        val property = "fun Application.module(services: AppServices) { System.getProperty(\"user.dir\") }"
 
-        readsProcessEnvironment(bad) shouldBe true
+        readsProcessEnvironment(getenv) shouldBe true
+        readsProcessEnvironment(property) shouldBe false
     }
 
     test("the pool metric line keeps active, idle, waiting, and total") {
@@ -174,8 +176,11 @@ class ClaimedConstraintSpec : FunSpec({
     }
 
     test("cachedRespond in a user route is a leak, and the report routes are not") {
-        cachedRespondLeak("UserRoutes.kt", "cachedRespond(cache) { me() }") shouldBe true
-        cachedRespondLeak("ReportRoutes.kt", "cachedRespond(cache) { report() }") shouldBe false
+        val call = "cachedRespond(cache) { report() }"
+
+        cachedRespondLeak("admin/UserRoutes.kt", call) shouldBe true
+        cachedRespondLeak("reports/ReportRoutes.kt", call) shouldBe false
+        cachedRespondLeak("other/ReportRoutes.kt", call) shouldBe true
     }
 
     test("a cache key is built only in RequestCache") {
@@ -189,8 +194,9 @@ class ClaimedConstraintSpec : FunSpec({
     test("repository.get on a CacheRepository outside RequestCache builds a key") {
         val bad = "class Other(private val repository: CacheRepository) { fun read() = repository.get(key) }"
 
-        buildsCacheKey("Other.kt", bad) shouldBe true
-        buildsCacheKey("RequestCache.kt", bad) shouldBe false
+        buildsCacheKey("admin/Other.kt", bad) shouldBe true
+        buildsCacheKey("cache/RequestCache.kt", bad) shouldBe false
+        buildsCacheKey("reports/RequestCache.kt", bad) shouldBe true
     }
 })
 
@@ -389,7 +395,7 @@ private fun dependsOnAnotherService(constructor: String): Boolean =
 
 private fun readsProcessEnvironment(source: String): Boolean {
     val body = balanced(source, source.indexOf('{', source.indexOf("fun Application.module(")), '{', '}')
-    return Regex("""\bgetenv\b|\bSystem\.getProperty\b""").containsMatchIn(body)
+    return Regex("""\bgetenv\b""").containsMatchIn(body)
 }
 
 private fun poolMetricFields(source: String): Set<String> {
@@ -436,26 +442,31 @@ private fun eventTokenFits(
     return label in documented && (rest.isEmpty() || Regex("""(?:-[a-z]+)+""").matches(rest))
 }
 
-private fun cachedRespondLeak(path: Path): Boolean = cachedRespondLeak(path.fileName.toString(), Files.readString(path))
+private val CACHED_RESPOND_CALLERS = setOf("reports/ReportRoutes.kt", "cache/RequestCache.kt")
+
+private val CACHE_KEY_BUILDERS = setOf("cache/RequestCache.kt", "cache/CacheRepository.kt")
+
+private fun cachedRespondLeak(path: Path): Boolean = cachedRespondLeak(relative(path), Files.readString(path))
 
 private fun cachedRespondLeak(
     fileName: String,
     text: String,
-): Boolean =
-    fileName != "ReportRoutes.kt" &&
-        fileName != "RequestCache.kt" &&
-        Regex("""\bcachedRespond\s*\(""").containsMatchIn(text)
+): Boolean = tail(fileName) !in CACHED_RESPOND_CALLERS && Regex("""\bcachedRespond\s*\(""").containsMatchIn(text)
 
-private fun buildsCacheKey(path: Path): Boolean = buildsCacheKey(path.fileName.toString(), Files.readString(path))
+private fun buildsCacheKey(path: Path): Boolean = buildsCacheKey(relative(path), Files.readString(path))
 
 private fun buildsCacheKey(
     fileName: String,
     text: String,
 ): Boolean =
-    fileName != "RequestCache.kt" &&
-        fileName != "CacheRepository.kt" &&
+    tail(fileName) !in CACHE_KEY_BUILDERS &&
         "CacheRepository" in text &&
         Regex("""\.(?:get|put)\(""").containsMatchIn(text)
+
+private fun relative(path: Path): String = repoRoot.relativize(path).toString().replace('\\', '/')
+
+private fun tail(path: String): String =
+    path.split('/', '\\').filter { part -> part.isNotEmpty() }.takeLast(2).joinToString("/")
 
 private fun balanced(
     source: String,

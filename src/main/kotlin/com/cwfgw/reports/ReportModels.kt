@@ -190,6 +190,7 @@ enum class ReportScope {
     @SerialName("season")
     Season,
 
+    /** @see ReportScope */
     @SerialName("tournament")
     Tournament,
 }
@@ -379,6 +380,7 @@ sealed interface TeamStanding {
     }
 }
 
+/** The absolute gap: the same distance whichever team is ahead. */
 @Serializable
 data class StandingGap(
     val position: Int,
