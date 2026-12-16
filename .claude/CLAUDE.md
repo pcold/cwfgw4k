@@ -60,10 +60,10 @@ wrong, not the rule — the code gets reworked.
 ## Hygiene Rules
 
 - **MUST** use meaningful names.
-- **MUST NOT** embed types in names. `val employeeList: List<Employee>` is
+- **MUST NOT** embed types in names. `val golferList: List<Golfer>` is
   wrong; it should be something more descriptive like `val activeRoster:
-  List<Employee>`. Same for nullable types: `val managerOpt: Employee?` is
-  wrong; `val manager: Employee?` is right.
+  List<Golfer>`. Same for nullable types: `val tournamentOpt: Tournament?` is
+  wrong; `val tournament: Tournament?` is right.
 - **MUST NOT** use Hungarian notation or any other type-encoding prefix/suffix.
 - **MUST NOT** commit commented-out code. Remove it. Git remembers.
 - **MUST** write tests for new code. Stack-specific test guidance lives in
@@ -84,8 +84,8 @@ wrong, not the rule — the code gets reworked.
 
   ```kotlin
   // WRONG — the line beneath it already says this
-  // The employer / group name (CWF-28) — one lookup off the employee's companyId.
-  val company = companies.findById(employee.companyId)
+  // The league name (CWF-28) — one lookup off the season's leagueId.
+  val league = leagues.findById(season.leagueId)
 
   // RIGHT — the reason for a choice the reader would otherwise undo
   // A real plan year, not a dangling random id: gather reads the row to resolve
@@ -94,8 +94,8 @@ wrong, not the rule — the code gets reworked.
   ```
 
   Appending a because-clause to a restatement does not convert it into
-  intent. "Pre-resolved into the context from the employee's company — the
-  employer name is a company property" restates a `findById` call twice.
+  intent. "Pre-resolved into the context from the season's league — the
+  league name is a league property" restates a `findById` call twice.
 
   The test is **per clause, never to the block as a whole**. A restatement is
   not laundered by an earning sentence beside it any more than by a
@@ -204,7 +204,7 @@ wrong, not the rule — the code gets reworked.
   `val appJson: Json = Json { ... }`). The test is what calling it does: one
   that touches a database, file, socket, clock or global state is not a
   constant however immutable its fields, while a `Regex` or jOOQ `Condition` is.
-- **SHOULD** prefer full words over abbreviations (`employee` not `emp`).
+- **SHOULD** prefer full words over abbreviations (`tournament` not `tourn`).
   Exceptions: widely understood domain abbreviations (SSN, URL, HTTP, ID) and
   conventional loop variables.
 - **MUST** name functions for what they do, not how. `findActivePlayers()`,
