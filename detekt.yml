@@ -18,8 +18,7 @@ coroutines:
     active: true
   InjectDispatcher:
     active: true
-    # IO is left out: src/CLAUDE.md → Concurrency hardcodes withContext(Dispatchers.IO) around blocking
-    # calls, and Transactor's limitedParallelism must equal the pool size, which an injected dispatcher breaks.
+    # IO is left out. Transactor's limitedParallelism must equal the pool size, which an injected dispatcher breaks.
     dispatcherNames: ['Default', 'Unconfined']
   RedundantSuspendModifier:
     active: true
@@ -84,17 +83,17 @@ style:
       - value: 'kotlin.runCatching'
         reason: 'runCatching catches Throwable, including cancellation. Catch the specific failure, or return com.cwfgw.result.Result.'
       - value: 'org.jooq.DSLContext.transactionResult'
-        reason: 'Transactions are opened only by com.cwfgw.db.Transactor, on its pool-sized dispatcher (src/CLAUDE.md → jOOQ).'
+        reason: 'Transactions are opened only by com.cwfgw.db.Transactor, on its pool-sized dispatcher.'
       - value: 'org.jooq.DSLContext.transaction'
-        reason: 'Transactions are opened only by com.cwfgw.db.Transactor, on its pool-sized dispatcher (src/CLAUDE.md → jOOQ).'
+        reason: 'Transactions are opened only by com.cwfgw.db.Transactor, on its pool-sized dispatcher.'
       - value: 'org.jooq.DSLContext.transactionAsync'
-        reason: 'Transactions are opened only by com.cwfgw.db.Transactor, on its pool-sized dispatcher (src/CLAUDE.md → jOOQ).'
+        reason: 'Transactions are opened only by com.cwfgw.db.Transactor, on its pool-sized dispatcher.'
       - value: 'org.jooq.DSLContext.transactionResultAsync'
-        reason: 'Transactions are opened only by com.cwfgw.db.Transactor, on its pool-sized dispatcher (src/CLAUDE.md → jOOQ).'
+        reason: 'Transactions are opened only by com.cwfgw.db.Transactor, on its pool-sized dispatcher.'
       - value: 'org.jooq.DSLContext.transactionPublisher'
-        reason: 'Transactions are opened only by com.cwfgw.db.Transactor, on its pool-sized dispatcher (src/CLAUDE.md → jOOQ).'
+        reason: 'Transactions are opened only by com.cwfgw.db.Transactor, on its pool-sized dispatcher.'
       - value: 'org.jooq.DSLContext.startTransaction'
-        reason: 'Transactions are opened only by com.cwfgw.db.Transactor, on its pool-sized dispatcher (src/CLAUDE.md → jOOQ).'
+        reason: 'Transactions are opened only by com.cwfgw.db.Transactor, on its pool-sized dispatcher.'
       - value: 'kotlin.collections.single'
         reason: 'Take the one element only from a collection whose size the reader can see proven; suppress at the declaration where it is, use singleOrNull where it is not.'
       - value: 'kotlin.collections.first'

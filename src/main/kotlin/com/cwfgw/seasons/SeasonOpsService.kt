@@ -11,7 +11,7 @@ private val log = KotlinLogging.logger {}
 /**
  * Kept apart from [com.cwfgw.tournaments.TournamentOpsService] because the season and tournament lifecycles
  * are distinct. Takes repositories rather than services so an operation's gate and writes share one
- * transaction; see `src/CLAUDE.md` → Cross-repo flows.
+ * transaction.
  */
 class SeasonOpsService(
     private val seasonRepository: SeasonRepository,

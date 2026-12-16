@@ -19,7 +19,7 @@ internal class FakeRollback {
         try {
             val result = block()
             // Discarding the undo log is the commit. Nothing catches: which exception ended the block is
-            // irrelevant to the undo, and naming one would mean catching Throwable (src/CLAUDE.md).
+            // irrelevant to the undo, and naming one would mean catching Throwable.
             undo.clear()
             return result
         } finally {

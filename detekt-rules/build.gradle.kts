@@ -21,7 +21,6 @@ java {
 }
 
 kotlin {
-    // Library module: src/CLAUDE.md → "enable explicit API mode for library modules".
     explicitApi()
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_25
