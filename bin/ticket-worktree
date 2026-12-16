@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+invoked_from="${PWD}"
+cd "$(dirname "$0")/.."
+
+usage() {
+  cat <<'EOF'
+Usage: bin/ticket-worktree CWF-<num> [--branch <Linear gitBranchName>] [--path <dir>]
+
+Fetches origin, creates <dir> on a new branch from origin/main, and runs npm ci in its ui/.
+
+The branch is Linear's gitBranchName for the ticket, taken from --branch, or else read from
+Linear's API when LINEAR_API_KEY is set. It maps _ to -, drops every cwf-<n> but the ticket's
+own (Linear links a PR to every ticket its branch names), and must then match
+^[a-z0-9-]+/cwf-[0-9]+-[a-z0-9_-]+$, as .githooks/pre-push and the branch-name check require.
+
+<dir> defaults to <the main clone's parent>/cwf-<num>, and may not lie inside the main clone or any
+of its worktrees: Konsist reads a nested worktree as part of the one around it and reds its :test.
+
+Exit: 0 created, 1 a git or npm step failed, 2 usage, a bad branch name or a nested path.
+EOF
+}
+
+say() { echo "bin/ticket-worktree: $*"; }
+refuse() {
+  say "$1" >&2
+  exit 2
+}
+
+ticket=""
+linear_branch=""
+target=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    --branch)
+      linear_branch="${2:?--branch needs a value}"
+      shift
+      ;;
+    --path)
+      target="${2:?--path needs a value}"
+      shift
+      ;;
+    *) ticket="$1" ;;
+  esac
+  shift
+done
+
+[[ "${ticket}" =~ ^[Cc][Ww][Ff]-([0-9]+)$ ]] || {
+  usage >&2
+  exit 2
+}
+number="$((10#${BASH_REMATCH[1]}))"
+
+if [[ -z "${linear_branch}" ]]; then
+  [[ -n "${LINEAR_API_KEY:-}" ]] || refuse "pass --branch <gitBranchName>, or set LINEAR_API_KEY to read it from Linear"
+  linear_branch="$(curl -sfS https://api.linear.app/graphql -H "Authorization: ${LINEAR_API_KEY}" \
+    -H 'Content-Type: application/json' \
+    --data "{\"query\":\"{ issue(id: \\\"CWF-${number}\\\") { branchName } }\"}" | jq -r '.data.issue.branchName // empty')" ||
+    refuse "could not read CWF-${number} from Linear; pass --branch"
+  [[ -n "${linear_branch}" ]] || refuse "Linear returned no branch name for CWF-${number}"
+fi
+
+strip_other_tickets() {
+  local i token tokens kept=()
+  IFS=- read -r -a tokens <<<"$1"
+  for ((i = 0; i < ${#tokens[@]}; i++)); do
+    token="${tokens[i]}"
+    if [[ "${token}" == cwf ]] && [[ "${tokens[i + 1]:-}" =~ ^[0-9]+$ ]]; then
+      if [[ "${tokens[i + 1]}" != "${number}" ]]; then
+        say "dropped cwf-${tokens[i + 1]} from the branch name, so the PR links only CWF-${number}" >&2
+        i=$((i + 1))
+        continue
+      fi
+    fi
+    kept+=("${token}")
+  done
+  (
+    IFS=-
+    echo "${kept[*]}"
+  )
+}
+
+branch="${linear_branch//_/-}"
+owner="${branch%%/*}"
+slug="${branch#*/}"
+[[ "${owner}" != "${branch}" ]] || refuse "'${linear_branch}' has no <user>/ prefix"
+slug="$(strip_other_tickets "${slug}")"
+case "${slug}" in
+  "cwf-${number}") slug="" ;;
+  "cwf-${number}-"*) slug="${slug#"cwf-${number}-"}" ;;
+esac
+branch="${owner}/cwf-${number}-${slug}"
+[[ "${branch}" =~ ^[a-z0-9-]+/cwf-[0-9]+-[a-z0-9_-]+$ ]] ||
+  refuse "'${branch}' (from '${linear_branch}') does not match ^[a-z0-9-]+/cwf-[0-9]+-[a-z0-9_-]+$"
+
+clone="$(cd "$(git rev-parse --path-format=absolute --git-common-dir)/.." && pwd -P)"
+target="${target:-$(dirname "${clone}")/cwf-${number}}"
+
+# absolute <path>: <path> with its longest existing ancestor resolved, so `..` and symlinks cannot hide it.
+absolute() {
+  local path="$1" rest=""
+  [[ "${path}" == /* ]] || path="${invoked_from}/${path}"
+  until [[ -d "${path}" ]]; do
+    rest="/$(basename "${path}")${rest}"
+    path="$(dirname "${path}")"
+  done
+  [[ "${rest}" != *"/.."* ]] || refuse "'$1' climbs out of a directory that does not exist yet"
+  echo "$(cd "${path}" && pwd -P)${rest}"
+}
+target="$(absolute "${target}")"
+while IFS= read -r worktree; do
+  [[ -d "${worktree}" ]] || continue
+  worktree="$(cd "${worktree}" && pwd -P)"
+  case "${target}/" in
+    "${worktree}/"*) refuse "${target} is inside the worktree at ${worktree}; Konsist would read it as part of that one" ;;
+  esac
+done < <(git worktree list --porcelain | sed -n 's/^worktree //p')
+
+git fetch origin
+# --no-track: upstream origin/main makes a bare git push refuse, and the hint it prints is HEAD:main.
+git worktree add --no-track -b "${branch}" "${target}" origin/main
+(cd "${target}/ui" && npm ci)
+say "${target} on ${branch} from origin/main $(git -C "${target}" rev-parse --short HEAD)"
