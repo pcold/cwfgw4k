@@ -13,6 +13,7 @@ fun Route.golferRoutes(service: GolferService) {
 }
 
 private suspend fun RoutingContext.listGolfers(service: GolferService) {
-    val search = call.request.queryParameters["search"]?.takeIf { it.isNotBlank() }
+    val rawSearch = call.request.queryParameters["search"]
+    val search = if (rawSearch.isNullOrBlank()) null else rawSearch
     call.respond(service.listLinkable(search = search))
 }

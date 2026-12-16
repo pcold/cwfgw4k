@@ -99,7 +99,9 @@ internal class PostgresSeeds(private val tx: Transactor) : ContractSeeds {
     override suspend fun tournament(): TournamentId = tx.update { seedTournament() }
 }
 
-internal data object Outraced
+internal sealed interface LostWrite
+
+internal data object Outraced : LostWrite
 
 /** How a service sees a write that broke [constraint]: the block rolls back and the call answers Err. */
 internal suspend fun <T> Transactor.updateUnlessOutraced(

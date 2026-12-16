@@ -81,11 +81,9 @@ class AdminService(
                 return Result.Err(AdminError.UpstreamUnavailable(e.failure))
             }
 
-        // ESPN's calendar response doesn't carry a "week N" concept, so we
-        // synthesize one from chronologically-sorted in-range entries. Two
-        // tournaments in the same ISO calendar week get suffixed "Na" / "Nb"
-        // (the 'b' is conventionally the alternate-field event, but we can't
-        // tell which is which from ESPN — operators correct via the UI).
+        // ESPN's calendar has no week number, so in-range entries are numbered in date order.
+        // Two tournaments in one ISO week are labeled Na and Nb. ESPN does not say which is the
+        // alternate field, and operators correct that in the UI.
         val (datedEntries, unparseable) = parseAndFilterByRange(calendar, startDate, endDate)
         val skipped = unparseable.toMutableList()
         val entries = mutableListOf<PreviewedTournament>()
