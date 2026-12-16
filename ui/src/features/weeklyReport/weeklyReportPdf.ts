@@ -1,12 +1,12 @@
 import jsPDF from 'jspdf';
 import autoTable, { type Cell, type CellDef, type RowInput } from 'jspdf-autotable';
 import type { ReportCell, ReportTeamColumn, Season, StandingsEntry, WeeklyReport } from '@/shared/api/types';
+import { DRAFT_ROUNDS } from '@/shared/util/draftRounds';
 import { formatUnsignedDollarsAndCents, moneyTone, type MoneyTone } from '@/shared/util/money';
 import {
-  ROUNDS,
   isSeasonReport,
-  sideBetAmountByRound,
   sideBetRowLabel,
+  sideBetStake,
   sideBetWinnersByRound,
   teamCellsByRound,
 } from './weeklyReportModel';
@@ -294,7 +294,6 @@ export function buildWeeklyReportPdf(report: WeeklyReport): jsPDF {
   const seasonMode = isSeasonReport(report);
   const showSeasonFooter = !seasonMode;
   const winnersByRound = sideBetWinnersByRound(report.sideBetDetail);
-  const sideBetAmounts = sideBetAmountByRound(report.sideBetRules);
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter' });
   const marginLeft = PAGE_MARGIN;
@@ -310,9 +309,9 @@ export function buildWeeklyReportPdf(report: WeeklyReport): jsPDF {
 
   const lateRowLeaders = new Set<Cell['raw']>();
   const body: RowInput[] = [];
-  for (const round of ROUNDS) {
+  for (const round of DRAFT_ROUNDS) {
     const winners = winnersByRound.get(round) ?? new Set<string>();
-    const cells: CellDef[] = [roundLabelCell(round, sideBetAmounts.get(round))];
+    const cells: CellDef[] = [roundLabelCell(round, sideBetStake(report.sideBetRules, round))];
     for (const { team, rows } of teamsByRound) {
       const isLateRowLeader = winners.has(team.teamId);
       const cell = roundCell(rows.get(round), isLateRowLeader, showSeasonFooter);

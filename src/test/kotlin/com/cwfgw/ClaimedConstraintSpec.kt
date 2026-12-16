@@ -80,6 +80,32 @@ class ClaimedConstraintSpec : FunSpec({
         rosterRangesAgree(admin, "const val ROUNDS_PER_REPORT = 7", sql) shouldBe false
     }
 
+    test("the UI names the draft-round axis once, and it is DRAFT_ROUNDS") {
+        val rounds = intRange(read("src/main/kotlin/com/cwfgw/admin/AdminService.kt"), "DRAFT_ROUNDS").toList()
+        val copies = draftRoundAxisFiles(productionUiSources())
+
+        uiDraftRounds(read("ui/src/shared/util/draftRounds.ts")) shouldBe rounds
+        copies shouldBe listOf("ui/src/shared/util/draftRounds.ts")
+    }
+
+    test("a short axis is not DRAFT_ROUNDS, and a second file that spells the axis is a copy") {
+        val axis = "export const DRAFT_ROUNDS = [1, 2, 3, 4, 5, 6, 7, 8] as const\n"
+        val short = "export const DRAFT_ROUNDS = [1, 2, 3, 4, 5, 6, 7] as const\n"
+        val files =
+            listOf(
+                "ui/src/shared/util/draftRounds.ts" to axis,
+                "ui/src/features/rosters/RostersView.tsx" to "const ROUNDS = [1, 2, 3, 4, 5, 6, 7, 8] as const\n",
+            )
+
+        uiDraftRounds(axis) shouldBe (1..8).toList()
+        uiDraftRounds(short) shouldBe (1..7).toList()
+        draftRoundAxisFiles(files) shouldBe
+            listOf(
+                "ui/src/features/rosters/RostersView.tsx",
+                "ui/src/shared/util/draftRounds.ts",
+            )
+    }
+
     test("ESPN production code does not name appJson") {
         val leaks =
             kotlinSources("src/main/kotlin/com/cwfgw/espn").filter { path -> namesAppJson(Files.readString(path)) }
@@ -340,6 +366,28 @@ private fun appendEscape(
             out.append(text[index + 1])
             2
         }
+    }
+
+private val DRAFT_ROUND_AXIS = Regex("""\[\s*1\s*,\s*2\s*,\s*3\s*,\s*4\s*,\s*5\s*,\s*6\s*,\s*7\s*,\s*8\s*]""")
+
+private fun uiDraftRounds(source: String): List<Int> {
+    val match = Regex("""export const DRAFT_ROUNDS = \[([^\]]+)]""").find(source) ?: error("no DRAFT_ROUNDS")
+    return match.groupValues[1].split(",").map { part -> part.trim().toInt() }
+}
+
+private fun draftRoundAxisFiles(files: List<Pair<String, String>>): List<String> =
+    files.filter { (_, text) -> DRAFT_ROUND_AXIS.containsMatchIn(text) }.map { (path, _) -> path }.sorted()
+
+private fun productionUiSources(): List<Pair<String, String>> =
+    Files.walk(repoRoot.resolve("ui/src")).use { paths ->
+        paths
+            .filter { path ->
+                path.isRegularFile() &&
+                    (path.fileName.toString().endsWith(".ts") || path.fileName.toString().endsWith(".tsx")) &&
+                    ".test." !in path.fileName.toString()
+            }.map { path ->
+                repoRoot.relativize(path).toString().replace('\\', '/') to Files.readString(path)
+            }.toList()
     }
 
 private fun rosterRangesAgree(
