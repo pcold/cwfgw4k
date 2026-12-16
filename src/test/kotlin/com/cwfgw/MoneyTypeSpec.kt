@@ -13,7 +13,10 @@ private val MONEY_TOKENS =
 private val FLOAT_SQL = setOf("double precision", "real", "float", "float4", "float8")
 
 private val FLOAT_LITERAL =
-    Regex("""[+-]?(?:\d+\.\d+(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?|\d+[eE][+-]?\d+)[fF]?""")
+    Regex(
+        """[+-]?(?:\d[\d_]*\.\d[\d_]*(?:[eE][+-]?\d[\d_]*)?""" +
+            """|\.\d[\d_]*(?:[eE][+-]?\d[\d_]*)?|\d[\d_]*[eE][+-]?\d[\d_]*)[fF]?""",
+    )
 
 private val STRING_LITERAL =
     Regex("""${'"'}""[\s\S]*?${'"'}""|"(?:\\.|[^"\\\n])*"""")
@@ -73,6 +76,7 @@ class MoneyTypeSpec :
             violationText("val sideBets: Double = 1.0") shouldContainExactly listOf("sideBets: Double")
             violationText("val amount: Float = 1.0f") shouldContainExactly listOf("amount: Float")
             violationText("val tieFloor = 1.0") shouldContainExactly listOf("tieFloor: 1.0")
+            violationText("val tieFloor = 1_000.0") shouldContainExactly listOf("tieFloor: 1_000.0")
             violationText("internal fun quotedPayout(payout: Double): Double = payout") shouldContainExactly
                 listOf("payout: Double", "quotedPayout: Double")
             moneyKotlinViolations("Probe.kt", "val amount: BigDecimal = BigDecimal.ZERO").shouldBeEmpty()
