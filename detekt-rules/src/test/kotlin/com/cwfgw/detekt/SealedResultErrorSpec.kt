@@ -45,6 +45,28 @@ class SealedResultErrorSpec :
             }
         }
 
+        test("a final class under an open subclass of a sealed type is reported") {
+            messagesIn(
+                """
+                sealed interface Closed
+                open class Opened : Closed
+                class Leaf : Opened()
+                fun probe(): Result<Int, Leaf> = TODO()
+                """,
+            ).single() shouldContain "`Leaf` is not a sealed error hierarchy"
+        }
+
+        test("a final leaf of a nested sealed type passes") {
+            messagesIn(
+                """
+                sealed interface Closed
+                sealed interface Nested : Closed
+                data object Leaf : Nested
+                fun probe(): Result<Int, Leaf> = TODO()
+                """,
+            ).shouldBeEmpty()
+        }
+
         test("a sealed error, one of its final leaves, Nothing and a type parameter all pass") {
             messagesIn(
                 """

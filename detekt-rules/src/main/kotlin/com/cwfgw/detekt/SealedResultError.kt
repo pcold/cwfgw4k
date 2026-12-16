@@ -58,12 +58,12 @@ private fun KaSession.unsealedError(type: KaType): String? {
     if (result.qualifiedName() != RESULT) return null
     val error = result.typeArguments.lastOrNull()?.type ?: return null
     val symbol = (normalized(error) as? KaClassType)?.symbol as? KaNamedClassSymbol ?: return null
-    if (error.isNothingType || symbol.modality == KaSymbolModality.SEALED || isSealedLeaf(symbol, error)) return null
+    if (error.isNothingType || symbol.modality == KaSymbolModality.SEALED || isSealedLeaf(symbol)) return null
     return symbol.name.asString()
 }
 
-private fun KaSession.isSealedLeaf(symbol: KaNamedClassSymbol, type: KaType): Boolean =
+private fun isSealedLeaf(symbol: KaNamedClassSymbol): Boolean =
     symbol.modality == KaSymbolModality.FINAL &&
-        type.allSupertypes.any { parent ->
+        symbol.superTypes.any { parent ->
             ((parent as? KaClassType)?.symbol as? KaNamedClassSymbol)?.modality == KaSymbolModality.SEALED
         }
