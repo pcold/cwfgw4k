@@ -222,7 +222,7 @@ private fun finisher(
         espnId = pro.espnId,
         name = "${pro.firstName} ${pro.lastName}",
         order = order,
-        scoreStr = "-$position",
+        displayScore = "-$position",
         scoreToPar = -position,
         totalStrokes = 280,
         roundScores = listOf(70, 70, 70, 70),

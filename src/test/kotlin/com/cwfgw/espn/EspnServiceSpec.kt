@@ -49,7 +49,7 @@ private fun espnCompetitor(
         espnId = espnId,
         name = name,
         order = position,
-        scoreStr = scoreToPar.toString(),
+        displayScore = scoreToPar.toString(),
         scoreToPar = scoreToPar,
         totalStrokes = 280,
         roundScores = listOf(70, 70, 70, 70),

@@ -296,6 +296,8 @@ class PayoutTableSpec : FunSpec({
             Arb.int(0..5),
         ) { position, multiplierInt ->
             val multiplier = BigDecimal(multiplierInt)
+
+            @Suppress("ListIndexing") // position is drawn from 1..DEFAULT_PAYOUTS.size
             val expected = SeasonRules.DEFAULT_PAYOUTS[position - 1].multiply(multiplier)
             PayoutTable.tieSplitPayout(position, 1, multiplier, DEFAULT_RULES) shouldBe expected
         }

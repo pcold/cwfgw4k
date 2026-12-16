@@ -43,6 +43,7 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.collections.shouldNotContainAnyOf
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -307,7 +308,13 @@ private fun wireCell(
     report: JsonObject,
     team: Int,
     round: Int,
-): JsonObject = report.getValue("teams").jsonArray[team].jsonObject.getValue("cells").jsonArray[round - 1].jsonObject
+): JsonObject {
+    val teamRow = report.getValue("teams").jsonArray.getOrNull(team) ?: error("the report lists team $team")
+    val cell =
+        teamRow.jsonObject.getValue("cells").jsonArray.getOrNull(round - 1)
+            ?: error("team $team has round $round")
+    return cell.jsonObject
+}
 
 private fun wireFinish(
     position: Int,
@@ -315,7 +322,7 @@ private fun wireFinish(
 ): JsonObject =
     buildJsonObject {
         put("position", position)
-        put("tied", tied)
+        put("tied", value = tied)
     }
 
 private fun wirePlayer(
@@ -357,7 +364,7 @@ private fun espnLeader(golfer: Golfer): EspnCompetitor =
         espnId = golfer.pgaPlayerId.orEmpty(),
         name = "${golfer.firstName} ${golfer.lastName}",
         order = 1,
-        scoreStr = "-5",
+        displayScore = "-5",
         scoreToPar = -5,
         totalStrokes = 67,
         roundScores = listOf(67),
@@ -373,7 +380,7 @@ private fun notTeedOff(
     order: Int,
 ): EspnCompetitor =
     espnLeader(golfer)
-        .copy(order = order, scoreStr = "E", scoreToPar = 0, totalStrokes = null, roundScores = emptyList())
+        .copy(order = order, displayScore = "E", scoreToPar = 0, totalStrokes = null, roundScores = emptyList())
 
 class ReportRoutesSpec : FunSpec({
 
@@ -467,9 +474,10 @@ class ReportRoutesSpec : FunSpec({
                 report.getValue("sideBetDetail").jsonArray.map { round ->
                     round.jsonObject.getValue("teams").jsonArray.map { it.jsonObject }
                 }
-            teamsByRound[0].map { it["teamName"] to it["outcome"] } shouldContainExactly
+            teamsByRound.getOrNull(0).shouldNotBeNull().map { it["teamName"] to it["outcome"] } shouldContainExactly
                 listOf(JsonPrimitive("BROWN") to JsonPrimitive("won"), JsonPrimitive("WOMBLE") to JsonPrimitive("lost"))
-            teamsByRound[1].map { it["outcome"] } shouldContainExactly listOf(JsonNull, JsonNull)
+            teamsByRound.getOrNull(1).shouldNotBeNull().map { it["outcome"] } shouldContainExactly
+                listOf(JsonNull, JsonNull)
         }
     }
 
@@ -660,9 +668,9 @@ class ReportRoutesSpec : FunSpec({
             // The two thirds arrive in the repository's order, which this does not pin.
             rows.map { it["players"]?.jsonArray?.single() to it["rostered"] } shouldContainExactlyInAnyOrder
                 listOf(
-                    wirePlayer("Scottie Scheffler", "BROWN") to JsonPrimitive(true),
-                    wirePlayer("Rory McIlroy", "WOMBLE") to JsonPrimitive(true),
-                    wirePlayer("Xander Schauffele") to JsonPrimitive(false),
+                    wirePlayer("Scottie Scheffler", "BROWN") to JsonPrimitive(value = true),
+                    wirePlayer("Rory McIlroy", "WOMBLE") to JsonPrimitive(value = true),
+                    wirePlayer("Xander Schauffele") to JsonPrimitive(value = false),
                 )
             rows.map { it.keys }.distinct() shouldContainExactly
                 listOf(
@@ -696,7 +704,8 @@ class ReportRoutesSpec : FunSpec({
                     setOf(wirePlayer("Scottie Scheffler", "BROWN"), wirePlayer("Rory McIlroy")),
                     setOf(wirePlayer("Xander Schauffele")),
                 )
-            rows.map { it["rostered"] } shouldContainExactly listOf(JsonPrimitive(true), JsonPrimitive(false))
+            rows.map { it["rostered"] } shouldContainExactly
+                listOf(JsonPrimitive(value = true), JsonPrimitive(value = false))
         }
     }
 
@@ -743,9 +752,9 @@ class ReportRoutesSpec : FunSpec({
             val body = client.get(url).bodyAsText()
 
             wireReport(body)["live"] shouldBe JsonNull
-            wireReport(body)["awaitingTeeOff"] shouldBe JsonPrimitive(true)
+            wireReport(body)["awaitingTeeOff"] shouldBe JsonPrimitive(value = true)
             wireLeaderboard(body).map { it["position"] } shouldContainExactly listOf(JsonPrimitive(1))
-            wireCell(wireReport(body), team = 0, round = 5)["inField"] shouldBe JsonPrimitive(false)
+            wireCell(wireReport(body), team = 0, round = 5)["inField"] shouldBe JsonPrimitive(value = false)
         }
     }
 
@@ -767,7 +776,7 @@ class ReportRoutesSpec : FunSpec({
             val body = client.get(url).bodyAsText()
 
             wireReport(body)["live"] shouldBe JsonNull
-            wireReport(body)["awaitingTeeOff"] shouldBe JsonPrimitive(true)
+            wireReport(body)["awaitingTeeOff"] shouldBe JsonPrimitive(value = true)
             wireLeaderboard(body).map { listOf(it["position"], it["scoreToPar"]) } shouldContainExactly
                 listOf(listOf(JsonNull, JsonNull))
         }
@@ -792,7 +801,7 @@ class ReportRoutesSpec : FunSpec({
             val report = wireReport(client.get(url).bodyAsText())
 
             listOf(0, 1).map { team -> wireCell(report, team, round = 5)["inField"] } shouldContainExactly
-                listOf(JsonPrimitive(true), JsonPrimitive(false))
+                listOf(JsonPrimitive(value = true), JsonPrimitive(value = false))
         }
     }
 
@@ -810,8 +819,8 @@ class ReportRoutesSpec : FunSpec({
             val url = "/api/v1/seasons/${SEASON_ID.value}/report/${MASTERS_ID.value}?live=true"
             val body = client.get(url).bodyAsText()
 
-            wireReport(body)["live"] shouldBe JsonPrimitive(true)
-            wireReport(body)["awaitingTeeOff"] shouldBe JsonPrimitive(false)
+            wireReport(body)["live"] shouldBe JsonPrimitive(value = true)
+            wireReport(body)["awaitingTeeOff"] shouldBe JsonPrimitive(value = false)
             wireLeaderboard(body).map { it["position"] } shouldContainExactly listOf(JsonPrimitive(1), JsonNull)
         }
     }
@@ -829,7 +838,7 @@ class ReportRoutesSpec : FunSpec({
         apiTest(configure) { client ->
             val body = client.get("/api/v1/seasons/${SEASON_ID.value}/report/${MASTERS_ID.value}").bodyAsText()
 
-            wireReport(body)["awaitingTeeOff"] shouldBe JsonPrimitive(false)
+            wireReport(body)["awaitingTeeOff"] shouldBe JsonPrimitive(value = false)
         }
     }
 
@@ -838,7 +847,7 @@ class ReportRoutesSpec : FunSpec({
             val body = client.get("/api/v1/seasons/${SEASON_ID.value}/report/${MASTERS_ID.value}").bodyAsText()
             val report = wireReport(body)
 
-            report["finalizable"] shouldBe JsonPrimitive(true)
+            report["finalizable"] shouldBe JsonPrimitive(value = true)
             report.keys shouldNotContain "earlierFinalized"
         }
     }
@@ -848,7 +857,7 @@ class ReportRoutesSpec : FunSpec({
         apiTest(reportFixture(initialTournaments = listOf(masters))) { client ->
             val body = client.get("/api/v1/seasons/${SEASON_ID.value}/report/${MASTERS_ID.value}").bodyAsText()
 
-            wireReport(body)["finalizable"] shouldBe JsonPrimitive(false)
+            wireReport(body)["finalizable"] shouldBe JsonPrimitive(value = false)
         }
     }
 
@@ -915,7 +924,7 @@ class ReportRoutesSpec : FunSpec({
             brown.keys shouldBe setOf("type", "teamId", "tied", "aheadOf")
             brown["type"] shouldBe JsonPrimitive("leader")
             brown["teamId"] shouldBe JsonPrimitive(TEAM_A.value.toString())
-            brown["tied"] shouldBe JsonPrimitive(false)
+            brown["tied"] shouldBe JsonPrimitive(value = false)
             wireGap(brown.getValue("aheadOf")) shouldBe Triple(2, false, 66.0)
             womble.keys shouldBe setOf("type", "teamId", "tied", "position", "behind", "behindLeader")
             womble["type"] shouldBe JsonPrimitive("chaser")
@@ -963,7 +972,7 @@ class ReportRoutesSpec : FunSpec({
         apiTest(reportFixture(initialTournaments = listOf(masters))) { client ->
             val response = client.get("/api/v1/seasons/${SEASON_ID.value}/player-rankings")
             response.status shouldBe HttpStatusCode.OK
-            wireReport(response.bodyAsText())["live"] shouldBe JsonPrimitive(false)
+            wireReport(response.bodyAsText())["live"] shouldBe JsonPrimitive(value = false)
         }
     }
 
