@@ -380,7 +380,7 @@ sealed interface TeamStanding {
     }
 }
 
-/** The absolute gap: the same distance whichever team is ahead. */
+/** [amount] is the distance between the two totals, whichever side this team is on. */
 @Serializable
 data class StandingGap(
     val position: Int,
