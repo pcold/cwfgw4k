@@ -63,6 +63,9 @@ private val SNAKE_CASE = Regex("""^[a-z][a-z0-9]*(_[a-z0-9]+)*$""")
 
 internal fun isSnakeCase(name: String): Boolean = SNAKE_CASE.matches(name)
 
+/** A Konsist location is `path:line:column`. The line is the number between the last two colons. */
+internal fun lineOf(location: String): Int = location.substringBeforeLast(':').substringAfterLast(':').toInt()
+
 /** Inherited `GIT_*` is removed so a caller's `GIT_DIR` cannot point the scan at another checkout. */
 internal fun trackedPaths(
     root: File,

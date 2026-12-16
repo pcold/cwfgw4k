@@ -91,8 +91,6 @@ private fun KoScope.sealedWireParents(): Set<TypeKey> =
 private fun KoScope.typeDeclarations(): List<KoClassAndInterfaceAndObjectDeclaration> =
     classesAndInterfacesAndObjects(includeNested = true, includeLocal = true)
 
-private fun String.lineNumber(): Int = substringBeforeLast(":").substringAfterLast(":").toInt()
-
 private fun KoClassAndInterfaceAndObjectDeclaration.isWireVariant(knownParents: Set<TypeKey>): Boolean {
     if (hasModifier(KoModifier.SEALED) || !serializable()) return false
     val packageName = packagee?.name
@@ -105,7 +103,7 @@ private fun KoClassAndInterfaceAndObjectDeclaration.serializable(): Boolean =
 private fun KoClassAndInterfaceAndObjectDeclaration.toDiscriminator(): WireDiscriminator =
     WireDiscriminator(
         path = containingFile.displayPath(),
-        line = location.lineNumber(),
+        line = lineOf(location),
         variant = name,
         serialName = discriminatorValue(),
     )

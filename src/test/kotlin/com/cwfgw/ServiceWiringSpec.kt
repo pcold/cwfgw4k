@@ -194,8 +194,6 @@ private fun KoFunctionDeclaration.toSpan(): Span {
     )
 }
 
-private fun lineOf(location: String): Int = location.substringBeforeLast(':').substringAfterLast(':').toInt()
-
 private fun KoFunctionDeclaration.ownerTypeName(): String? =
     generateSequence(containingDeclaration) { declaration -> declaration.enclosing() }
         .mapNotNull { declaration -> (declaration as? KoNameProvider)?.name }
