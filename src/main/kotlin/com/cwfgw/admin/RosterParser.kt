@@ -110,6 +110,9 @@ object RosterParser {
         return null
     }
 
+    private fun requiredCell(cells: List<String>, index: Int): String =
+        cells.getOrNull(index) ?: error("cell $index missing after the size check")
+
     private fun parseRow(
         line: String,
         separator: Char,
@@ -124,10 +127,10 @@ object RosterParser {
         if (cells.size != EXPECTED_HEADER.size && cells.size != EXPECTED_HEADER.size - 1) {
             return RowResult.Err("expected $expectedSizes $sepLabel cells, got ${cells.size}")
         }
-        val rawTeamNumber = cells.getOrNull(0) ?: error("team_number cell missing after the size check")
-        val rawTeamName = cells.getOrNull(1) ?: error("team_name cell missing after the size check")
-        val rawRound = cells.getOrNull(2) ?: error("round cell missing after the size check")
-        val rawPlayerNameCell = cells.getOrNull(3) ?: error("player_name cell missing after the size check")
+        val rawTeamNumber = requiredCell(cells, 0)
+        val rawTeamName = requiredCell(cells, 1)
+        val rawRound = requiredCell(cells, 2)
+        val rawPlayerNameCell = requiredCell(cells, 3)
         val teamNumber =
             rawTeamNumber.trim().toIntOrNull()
                 ?: return RowResult.Err("invalid team_number: '$rawTeamNumber'")
