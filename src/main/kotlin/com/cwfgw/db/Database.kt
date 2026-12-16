@@ -48,14 +48,9 @@ internal fun poolConfig(cfg: DbConfig): HikariConfig =
         idleTimeout = IDLE_CONNECTION_TIMEOUT_MS
         keepaliveTime = KEEPALIVE_DISABLED
         schema = cfg.schema
-        // Postgres JDBC defaults both timeouts to 0 = wait forever. With
-        // Cloud SQL via the in-process socket factory, occasional Broken
-        // Pipe events during connection setup can otherwise hang a JVM
-        // thread until Cloud Run kills the request at its 90s timeout.
-        // - connectTimeout: TCP+SSL handshake must complete in 10s.
-        // - socketTimeout: a single read (query, response) must complete
-        //   in 30s. Both bound the worst case so a stuck connection fails
-        //   fast as a 500 instead of pegging an instance into 504-land.
+        // Postgres JDBC timeouts default to 0, which waits forever, and a Cloud SQL socket setup can hang
+        // until Cloud Run's 90s limit. connectTimeout is 10s for the handshake and socketTimeout is 30s
+        // for one read, so a stuck connection fails as a 500 instead of holding the instance into a 504.
         addDataSourceProperty("connectTimeout", PG_CONNECT_TIMEOUT_SECONDS)
         addDataSourceProperty("socketTimeout", PG_SOCKET_TIMEOUT_SECONDS)
         metricsTrackerFactory = SlowAcquireMetricsTrackerFactory

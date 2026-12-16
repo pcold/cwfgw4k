@@ -18,20 +18,44 @@ cwfgw:
     active: true
   ChainDepth:
     active: true
+  CommentLength:
+    active: true
+    # Production only: test line comments were not swept.
+    excludes: ['**/src/test/**']
+  CommentedOutCode:
+    active: true
   ElseIfChain:
     active: true
   FullyQualifiedReference:
     active: true
   ListIndexing:
     active: true
+  MoneyAsBinaryFloat:
+    active: true
   NonLocalReturn:
     active: true
   PositionalBoolean:
     active: true
+  RouteDispatcherShape:
+    active: true
+    # A spec's inline route is the harness, not a domain HTTP surface.
+    excludes: ['**/src/test/**']
+  SealedResultError:
+    active: true
+  SilentQueryParam:
+    active: true
+    # The helper is the one place a parse may follow the read.
+    excludes: ['**/http/QueryParams.kt']
   ThrowingCast:
+    active: true
+  TransactorInWithContext:
     active: true
   TypeEncodedName:
     active: true
+  VarInProduction:
+    active: true
+    # A fake records what it was called with, and a var is how.
+    excludes: ['**/src/test/**']
 
 coroutines:
   GlobalCoroutineUsage:

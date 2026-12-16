@@ -595,7 +595,7 @@ class LiveOverlayServiceSpec : FunSpec({
         // Season aggregates DO update for the prior tournament's win.
         a.cells.single().seasonEarnings.compareTo(BigDecimal(18)) shouldBe 0
         a.cells.single().seasonTopTens shouldBe 1
-        // Previous bumped by zero-sum +18; subtotal = previous + (existing) weekly 0
+        // Previous was bumped by a zero-sum of 18. The subtotal is previous plus the existing weekly amount of 0.
         a.previous.compareTo(BigDecimal(18)) shouldBe 0
         overlaid.live shouldBe true
     }
