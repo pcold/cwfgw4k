@@ -37,7 +37,7 @@ import java.time.LocalDate
 
 /**
  * Real-DB coverage for [TournamentOpsService.finalizeAndReport]'s
- * atomicity invariant (CWF-25). Forces a mid-flow exception inside
+ * atomicity invariant. Forces a mid-flow exception inside
  * [ScoringService.calculateScoresIn] via a wrapping [ScoringRepository]
  * that throws on `upsertScore`. Verifies that the ESPN
  * `syncTournamentFromEvent` write performed earlier in the same

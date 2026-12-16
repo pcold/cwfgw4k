@@ -95,7 +95,7 @@ private class JooqTransactor(
 ) : Transactor {
     // Shared by `get`, `read` and `update` so the pool-size cap holds across all three:
     // a block waits here for a slot, never on another block in Hikari's `getConnection()`.
-    // Not jOOQ's `transactionCoroutine`: its Reactor bridge can deadlock (CWF-24).
+    // Not jOOQ's `transactionCoroutine`: its Reactor bridge can deadlock.
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(maxPoolSize)
 
     override suspend fun <A> get(block: context(TransactionContext) () -> A): A =
