@@ -139,8 +139,8 @@ class AdminService(
         val skipped = sortedMapOf<Int, SkippedEntry>()
         // Event-id order, not week order: two imports sharing events then take their unique-key entries in one order
         // rather than crossed, which would deadlock instead of answering EspnEventTaken.
-        for (position in labelled.indices.sortedBy { labelled[it].first.espnEventId }) {
-            val (entry, week) = labelled[position]
+        for ((position, weekEntry) in labelled.withIndex().sortedBy { it.value.first.espnEventId }) {
+            val (entry, week) = weekEntry
             val existing = linked[entry.espnEventId]
             if (existing != null) {
                 skipped[position] =
@@ -420,14 +420,9 @@ class AdminService(
     }
 }
 
-/**
- * Every team needs exactly one pick in each: the weekly ledger counts one pick per round into topTens but every
- * pick into the pot, so any other shape stops it summing to zero. Must agree with `WeeklyReportService`'s copy and
- * sit within `team_rosters_draft_round_in_range`, which refuses the rest as a 500.
- */
+/** One pick in each round: the weekly ledger counts that pick into topTens and every pick into the pot. */
 internal val DRAFT_ROUNDS: IntRange = 1..8
 
-/** Must sit within `team_rosters_ownership_pct_in_range`, which refuses the rest as a 500. */
 internal val OWNERSHIP_PCTS: IntRange = 1..100
 
 private fun findRosterProblems(teams: List<ConfirmedTeam>): List<ConfirmedRosterProblem> =

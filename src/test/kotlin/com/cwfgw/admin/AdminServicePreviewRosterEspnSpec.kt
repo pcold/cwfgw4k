@@ -228,7 +228,10 @@ class AdminServicePreviewRosterEspnSpec : FunSpec({
 
         result.matchedCount shouldBe 3
         result.unmatchedCount shouldBe 0
-        result.teams.single().picks.map { (it.match as PickMatch.MatchedEspn).golferName } shouldBe
+        result.teams.single().picks.map { pick ->
+            val match = pick.match as? PickMatch.MatchedEspn ?: error("the preview matched the ESPN row")
+            match.golferName
+        } shouldBe
             listOf("Niklas Nørgaard-Petersen", "Ludvig Åberg", "Rasmus Højgaard")
     }
 
@@ -238,7 +241,7 @@ class AdminServicePreviewRosterEspnSpec : FunSpec({
                 espnId = "team:5:1",
                 name = "Phantom Partner",
                 order = 1,
-                scoreStr = null,
+                displayScore = null,
                 scoreToPar = null,
                 totalStrokes = null,
                 roundScores = emptyList(),
@@ -461,7 +464,7 @@ private fun espnPlayer(
         espnId = espnId,
         name = name,
         order = 1,
-        scoreStr = null,
+        displayScore = null,
         scoreToPar = null,
         totalStrokes = null,
         roundScores = emptyList(),

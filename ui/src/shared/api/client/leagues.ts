@@ -1,4 +1,4 @@
-import type { CreateLeagueRequest, League } from '../types';
+import type { CreateLeagueRequest, League } from '@/shared/api/types';
 import { getJson, postJson } from './core';
 
 export const leaguesApi = {

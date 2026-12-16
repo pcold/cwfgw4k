@@ -1,0 +1,12 @@
+> Task :compileKotlin
+> Task :detekt FAILED
+/home/runner/work/cwfgw4k/cwfgw4k/src/main/kotlin/com/cwfgw/auth/SessionRepository.kt:142:5: The function sweep is too long (63). The maximum length is 50. [LongMethod]
+/home/runner/work/cwfgw4k/cwfgw4k/src/main/kotlin/com/cwfgw/auth/SessionRepository.kt:17:1: Line detected, which is longer than the defined maximum line length in the code style. [MaxLineLength]
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':detekt'.
+> Analysis failed with 2 weighted issues.
+
+BUILD FAILED in 2m 3s

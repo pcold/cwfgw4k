@@ -286,8 +286,6 @@ Rules:
   Business logic lives in the service layer.
 - **MUST** use the `ContentNegotiation` plugin with `kotlinx.serialization`.
   Respond with domain types directly.
-- **MUST NOT** install a DI framework. Wire dependencies via constructor
-  parameters and module-level setup.
 - **SHOULD** install only Ktor plugins actually used. Each `install()` must be
   justifiable.
 
@@ -307,9 +305,6 @@ Rules:
 - **MUST NOT** push HTTP error semantics into the domain or service layer.
   Services return `T?` for "not found"; routes bridge with
   `?: throw DomainError.NotFound("<label> ${id.value} not found")`.
-- **MUST NOT** make `String.toXId()` extensions throw `DomainError.Validation`.
-  They're pure domain primitives and must not depend on `com.cwfgw.http`;
-  the HTTP-aware throw belongs at the route boundary, not on the type.
 - **MUST** use `com.cwfgw.http.optionalQueryParam(name, parser)` for every
   optional query parameter that can be malformed. Writing
   `queryParameters[name]?.toXxx()` directly silently swallows garbage as
@@ -334,11 +329,6 @@ Rules:
   2 per function) counts throws in nested lambdas as part of the outer
   function, so aggregating parse-or-throw handlers in one fun hits the
   limit fast. `TournamentRoutes.kt` is the reference shape.
-- **MUST** use `installRequestLogging()` (not bare `install(CallLogging)`).
-  Its format — `cwfgw4k.request method=X route=Y status=Z duration_ms=N` with
-  path normalization (UUIDs → `:id`, numerics → `:n`, `/assets/*` bucketed)
-  — is load-bearing for Cloud Logging metric extraction. Changing the format
-  requires coordinating with the metric / dashboard config in `ops/`.
 
 ### jOOQ
 
@@ -349,16 +339,6 @@ Rules:
   returns domain types, not jOOQ records.
 - **MUST NOT** expose jOOQ-generated types outside the repository package.
   Map to domain types explicitly at the repository boundary.
-- **MUST NOT** wrap blocking JDBC calls in `withContext(Dispatchers.IO)` (or
-  any other dispatcher) inside repository or service code. JDBC runs inside
-  the `Transactor`'s bounded `Dispatchers.IO.limitedParallelism(maxPoolSize)`
-  view, set up once at construction; a second `withContext(Dispatchers.IO)`
-  on top would land the work on an *unbounded* slot, defeating the
-  connection-pool sizing. See the KDoc on `com.cwfgw.db.Transactor`.
-- **MUST NOT** capture a `DSLContext` in a repository constructor or pass one
-  through as a method argument. Repositories declare every read with
-  `context(ctx: TransactionContext)` and read the DSL via `ctx.dsl`. The
-  no-arg factory shape is `fun XRepository(): XRepository = JooqXRepository()`.
 - **MUST** declare every repository write (insert, update, delete, upsert) and
   any read that takes a row lock with `context(ctx: WriteTransactionContext)`.
   In production only `tx.update` provides it, so the same call inside
@@ -514,8 +494,6 @@ mean."
   hierarchies exposed over the wire. Document the discriminator in a comment.
 - **SHOULD** put custom `KSerializer` implementations in a dedicated package
   (e.g., `com.cwfgw.serialization`).
-- **MUST NOT** use `JsonObject` / `JsonElement` in production code paths.
-  Define a proper schema.
 
 ### Kotest
 

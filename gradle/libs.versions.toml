@@ -5,6 +5,7 @@ kotlinx-serialization = "1.13.0"
 kotlinx-coroutines = "1.11.0"
 kotlin-logging = "8.0.7"
 logback = "1.6.8"
+slf4j = "2.0.19"
 hikari = "7.1.0"
 postgres = "42.7.14"
 flyway = "13.14.0"
@@ -45,6 +46,7 @@ kotlinx-coroutines-debug = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-
 
 kotlin-logging = { module = "io.github.oshai:kotlin-logging-jvm", version.ref = "kotlin-logging" }
 logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
+slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
 
 hikari = { module = "com.zaxxer:HikariCP", version.ref = "hikari" }
 postgres = { module = "org.postgresql:postgresql", version.ref = "postgres" }

@@ -45,7 +45,7 @@ internal fun finishAt(
         tied = PayoutTable.tiedUnits(numTied = numTied, isTeamEvent = isTeamEvent) > 1,
     )
 
-/** The only place a finish becomes [ReportCell.positionStr], so the label cannot disagree with the typed fact. */
+/** The only place a finish becomes [ReportCell.positionLabel], so the label cannot disagree with the typed fact. */
 internal fun ReportCellFinish.label(): String = if (tied) "T$position" else position.toString()
 
 /** [lead] is the row whose position, score and rounds the slot shows; a team event's partners share them. */

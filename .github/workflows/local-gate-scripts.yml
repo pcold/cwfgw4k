@@ -1,0 +1,43 @@
+name: Local gate scripts
+
+# The scripts refuse a dirty tree, a formatter rewrite, a cached task, and a
+# mutation the named specs miss. Those refusals are the gate. This job drives
+# them with stub Gradle and npm, so a broken refusal fails here.
+
+on:
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: local-gate-scripts-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  scripts:
+    name: Local gate scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # mutation-check swallows a pgrep that is missing, so a missing tool has to fail here instead.
+      - name: Has the runner every tool the scripts call?
+        run: command -v flock pgrep jq git sh
+
+      - name: Does bin/gate still refuse what CI would?
+        run: bin/gate.test.sh
+
+      - name: Does bin/test-specs still prove each spec ran?
+        run: bin/test-specs.test.sh
+
+      - name: Does bin/mutation-check still pass only a red :test in the named specs?
+        run: bin/mutation-check.test.sh
+
+      - name: Does the gate digest still tell a test failure from a host failure?
+        run: .github/scripts/summarize-gate.test.sh

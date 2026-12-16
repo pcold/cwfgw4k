@@ -1,4 +1,4 @@
-import type { LoginRequest, User } from '../types';
+import type { LoginRequest, User } from '@/shared/api/types';
 import { ApiError, getJson, postJson, postNoContent } from './core';
 
 export const authApi = {

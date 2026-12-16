@@ -1,0 +1,17 @@
+> Task :compileKotlin
+> Task :ktlintMainSourceSetCheck FAILED
+/home/runner/work/cwfgw4k/cwfgw4k/src/main/kotlin/com/cwfgw/auth/AuthService.kt:88:1: Unexpected blank line(s) before "}" (standard:no-blank-line-before-rbrace)
+/home/runner/work/cwfgw4k/cwfgw4k/src/main/kotlin/com/cwfgw/auth/AuthService.kt:3:1: Imports must be ordered in lexicographic order without any empty lines in-between (standard:import-ordering)
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':ktlintMainSourceSetCheck'.
+> A failure occurred while executing org.jlleitschuh.gradle.ktlint.worker.ConsoleReportWorkAction
+   > KtLint found code style violations. Please see the following reports:
+     - /home/runner/work/cwfgw4k/cwfgw4k/build/reports/ktlint/ktlintMainSourceSetCheck/ktlintMainSourceSetCheck.txt
+
+* Try:
+> Run with --info or --debug option to get more log output.
+
+BUILD FAILED in 1m 12s

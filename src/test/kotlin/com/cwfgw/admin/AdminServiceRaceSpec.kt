@@ -206,7 +206,7 @@ private fun espnPlayer(
         espnId = espnId,
         name = name,
         order = 1,
-        scoreStr = null,
+        displayScore = null,
         scoreToPar = null,
         totalStrokes = null,
         roundScores = emptyList(),

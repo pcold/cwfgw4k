@@ -1,0 +1,19 @@
+Starting a Gradle Daemon
+> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
+INFO  io.ktor.test - request method=GET route=/health status=200 duration_ms=17
+
+> Task :test
+
+com.cwfgw.health.HealthRoutesSpec > reports the database as down when the probe fails FAILED
+    io.kotest.assertions.AssertionFailedError: expected:<"down"> but was:<"up">
+        at app//com.cwfgw.health.HealthRoutesSpec.invokeSuspend(HealthRoutesSpec.kt:40)
+
+> Task :test FAILED
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':test'.
+> There were failing tests. See the report at: file:///home/runner/work/cwfgw4k/cwfgw4k/build/reports/tests/test/index.html
+
+BUILD FAILED in 4m 12s
