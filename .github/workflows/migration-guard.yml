@@ -1,0 +1,41 @@
+name: Migration guard
+
+# Flyway checksums every applied migration. An edit or a rename of one that
+# already landed fails boot on every database that ran it. The test harness
+# migrates an empty database, so it never sees that.
+#
+# pull_request only. fetch-depth 0 is required. A depth of 1 has no merge
+# base, and the guard would fail every pull request.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migration-guard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    name: Migration guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The guard diffs against the merge base. One commit cannot.
+          fetch-depth: 0
+          # The job never pushes. The checkout token in .git/config would be
+          # a live credential on disk.
+          persist-credentials: false
+
+      - name: Does the guard still catch an edited landed migration?
+        run: .github/scripts/migration-guard.test.sh
+
+      - name: Refuse an edited landed migration or a reused version
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: .github/scripts/migration-guard.sh "$BASE_SHA"
