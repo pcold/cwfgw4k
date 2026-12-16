@@ -1,4 +1,4 @@
-import type { RosterTeam } from '../types';
+import type { RosterTeam } from '@/shared/api/types';
 import { getJson } from './core';
 
 export const teamsApi = {

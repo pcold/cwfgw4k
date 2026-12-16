@@ -1,4 +1,4 @@
-import type { CurrentTournament, FinalizedTournament, Tournament, UpdateTournamentRequest } from '../types';
+import type { CurrentTournament, FinalizedTournament, Tournament, UpdateTournamentRequest } from '@/shared/api/types';
 import { getJson, postJson, putJson } from './core';
 
 export const tournamentsApi = {

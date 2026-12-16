@@ -30,10 +30,8 @@ fun normalizeRoute(path: String): String =
     }
 
 /**
- * Emit one structured INFO log per request shaped for Cloud Logging log-based
- * metric extraction: `cwfgw4k.request method=X route=Y status=Z duration_ms=N`.
- * The matching metric regex and dashboard config live in `ops/` — changing
- * this format without updating that config will break the api-usage dashboard.
+ * The line this emits is the Cloud Logging metric in `ops/`. Changing it without that
+ * config breaks the api-usage dashboard.
  */
 internal fun Application.installRequestLogging() {
     install(CallLogging) {
