@@ -24,7 +24,6 @@ cat > "${template}/${config}" <<'EOF'
 export default defineConfig({
   test: {
     coverage: {
-      // Branches sit lower than the rest.
       thresholds: {
         lines: 93,
         statements: 93,

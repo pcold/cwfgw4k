@@ -4,9 +4,6 @@ name: Vitest threshold guard
 # one. It may not lower or drop one that the merge base already committed.
 # Judged against the merge base, so main raising a floor after this branch
 # forked does not fail a branch that never touched the file.
-#
-# fetch-depth 0 is required. A depth of 1 has no merge base, and the guard
-# would fail every pull request.
 
 on:
   pull_request:

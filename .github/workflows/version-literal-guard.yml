@@ -2,7 +2,7 @@ name: Version literal guard
 
 # A version written into a Gradle build script bypasses gradle/libs.versions.toml.
 # The allowlist is the set of literals that predate the guard, and it may only
-# shrink. fetch-depth 0 is required to see whether the list grew against the base.
+# shrink.
 
 on:
   pull_request:

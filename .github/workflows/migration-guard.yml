@@ -3,9 +3,6 @@ name: Migration guard
 # Flyway checksums every applied migration. An edit or a rename of one that
 # already landed fails boot on every database that ran it. The test harness
 # migrates an empty database, so it never sees that.
-#
-# pull_request only. fetch-depth 0 is required. A depth of 1 has no merge
-# base, and the guard would fail every pull request.
 
 on:
   pull_request:
