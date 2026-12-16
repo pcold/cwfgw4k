@@ -1,6 +1,8 @@
 package com.cwfgw.reports
 
+import com.cwfgw.http.appJson
 import com.cwfgw.teams.TeamId
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
@@ -11,6 +13,7 @@ import io.kotest.property.Arb
 import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.list
 import io.kotest.property.checkAll
+import kotlinx.serialization.serializer
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -197,6 +200,18 @@ class TeamStandingSpec : FunSpec({
         reordered.standings.map(TeamStanding::teamId) shouldContainExactly listOf(teamId(2), teamId(1))
         reordered.standings.firstOrNull() shouldBe
             TeamStanding.Leader(teamId = teamId(2), tied = false, aheadOf = gap(position = 2, amount = "10"))
+    }
+
+    test("a standing gap whose amount is negative is refused, and a decoded zero is a distance") {
+        shouldThrow<IllegalArgumentException> {
+            StandingGap(position = 2, tied = false, amount = BigDecimal("-0.01"))
+        }
+        shouldThrow<IllegalArgumentException> {
+            appJson.decodeFromString(serializer<StandingGap>(), """{"position":2,"tied":false,"amount":-1}""")
+        }
+
+        appJson.decodeFromString(serializer<StandingGap>(), """{"position":2,"tied":false,"amount":0}""") shouldBe
+            StandingGap(position = 2, tied = false, amount = BigDecimal.ZERO)
     }
 
     test("every standing ranks its own total against all the others, each gap the distance to the nearest total") {

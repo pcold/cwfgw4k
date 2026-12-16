@@ -6,11 +6,6 @@ import { aliasOf, captured, resolveToken, type Srgb } from '@/shared/test/tokenC
 import designMd from '../../DESIGN.md?raw';
 import indexCss from './index.css?raw';
 
-/**
- * Nothing in the build reads a colour token's value, so a shade that fails WCAG contrast passes typecheck,
- * lint and every component test.
- */
-
 /** A token used at a Tailwind opacity modifier (`bg-semantic-warning-tint/30`), composited over the surface below it. */
 interface Wash {
   readonly token: string;
@@ -194,6 +189,18 @@ const scaleValueIn = (typeClass: string, prefix: 'text-' | 'font-', scale: Reado
       .filter((utility) => utility.startsWith(prefix))
       .map((utility) => scale.get(utility.slice(prefix.length)) ?? 0),
   );
+
+describe('ink-strong against ink', () => {
+  const lighter = (strong: number, ink: number): boolean => strong > ink;
+
+  it('stays at least as dark as ink', () => {
+    expect(lighter(relativeLuminance(resolveToken('ink-strong')), relativeLuminance(resolveToken('ink')))).toBe(false);
+  });
+
+  it('fails when the strong step is the lighter one', () => {
+    expect(lighter(0.9, 0.1)).toBe(true);
+  });
+});
 
 describe('the text tokens declared in index.css', () => {
   // Without this the table goes quiet rather than red: a new text colour would simply have no row.
