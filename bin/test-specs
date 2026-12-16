@@ -76,10 +76,12 @@ for arg in ${gradle_args[@]+"${gradle_args[@]}"}; do
 done
 
 describe() {
-  local file="$1" package task
+  local file="$1" package task prefix
   package="$(sed -n 's/^package //p' "${file}" | head -1)"
   task=":test"
-  [[ "${file}" == src/test/* ]] || task=":${file%%/src/test/*}:test"
+  prefix="${file%%/src/test/*}"
+  # Each directory is its own Gradle project, so a/b/src/test is :a:b:test.
+  [[ "${file}" == src/test/* ]] || task=":${prefix//\//:}:test"
   echo "${task} ${package:+${package}.}$2"
 }
 
@@ -136,6 +138,7 @@ done <<<"${targets}"
 xml() {
   local project="${1%:test}"
   project="${project#:}"
+  project="${project//:/\/}"
   echo "${project:+${project}/}build/test-results/test/TEST-${2}.xml"
 }
 

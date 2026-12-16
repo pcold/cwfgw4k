@@ -59,7 +59,7 @@ project=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     :test) project="" ;;
-    :*:test) project="${1#:}"; project="${project%:test}/" ;;
+    :*:test) project="${1#:}"; project="${project%:test}"; project="${project//:/\/}/" ;;
     --tests)
       shift
       dir="${project}build/test-results/test"
@@ -106,6 +106,12 @@ check "ktlintFormat runs first, as its own invocation" nth_call 1 "ktlintFormat"
 check "every spec runs in one --tests union, each under its own project, with --rerun-tasks" nth_call 2 "${union}"
 check "a clean tree runs no lint" no_lint_call
 check "it reports each spec's count" says "com.ex.fm.BetaSpec: tests=2 time=0.31"
+
+fixture nested
+spec nested/child/src/test/kotlin/com/ex/GammaSpec.kt com.ex GammaSpec
+specs GammaSpec
+check "a two-level project is :nested:child:test" nth_call 2 ":nested:child:test --tests com.ex.GammaSpec :test --tests com.ex.sweep.SweptSpec --rerun-tasks"
+check "its TEST xml is read from nested/child/build" says "com.ex.GammaSpec: tests=2 time=0.31"
 
 fixture sweep
 specs AlphaSpec -- --max-workers=2
