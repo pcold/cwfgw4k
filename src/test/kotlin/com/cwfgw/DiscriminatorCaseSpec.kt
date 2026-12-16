@@ -93,10 +93,10 @@ private fun KoScope.typeDeclarations(): List<KoClassAndInterfaceAndObjectDeclara
 
 private fun String.lineNumber(): Int = substringBeforeLast(":").substringAfterLast(":").toInt()
 
-private fun KoClassAndInterfaceAndObjectDeclaration.isWireVariant(parents: Set<TypeKey>): Boolean {
+private fun KoClassAndInterfaceAndObjectDeclaration.isWireVariant(knownParents: Set<TypeKey>): Boolean {
     if (hasModifier(KoModifier.SEALED) || !serializable()) return false
     val packageName = packagee?.name
-    return parents().any { parent -> TypeKey(packageName, parent.name.substringAfterLast('.')) in parents }
+    return parents().any { parent -> TypeKey(packageName, parent.name.substringAfterLast('.')) in knownParents }
 }
 
 private fun KoClassAndInterfaceAndObjectDeclaration.serializable(): Boolean =
