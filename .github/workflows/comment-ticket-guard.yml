@@ -1,0 +1,32 @@
+name: Comment ticket guard
+
+# A ticket id in a source comment goes stale. The comment should state the
+# constraint. Strings are data and are not comments.
+
+on:
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: comment-ticket-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    name: Comment ticket guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Does a planted ticket id in a comment still fail?
+        run: .github/scripts/comment-ticket-guard.test.sh
+
+      - name: Reject ticket ids in source comments
+        run: python3 .github/scripts/comment-ticket-guard.py .

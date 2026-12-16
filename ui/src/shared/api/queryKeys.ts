@@ -113,7 +113,7 @@ export const queryKeys = {
 
   /**
    * `live` precedes the through-tournament here and follows it in `playerRankings`. Left apart
-   * deliberately (CWF-101): writers invalidate by `bySeason`, which is the same under either
+   * deliberately: writers invalidate by `bySeason`, which is the same under either
    * order, so converging buys nothing until an invalidation selects on `live`.
    */
   rankings: {
