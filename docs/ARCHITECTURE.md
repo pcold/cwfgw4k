@@ -6,8 +6,9 @@ once ESPN reports it finished. The app turns the results into payouts, the weekl
 side bets and the season standings. It overlays ESPN's live leaderboard while a tournament is in play.
 
 This document is the architectural reference: the domain, the persistence rules, the tournament lifecycle,
-the payout rules and the HTTP surface. It does not cover local setup (see [`DEV.md`](DEV.md)). Per-field wire
-shapes live in the Kotlin DTOs, not here.
+the payout rules and the HTTP surface. It does not cover the code-style contract (see
+[`.claude/CLAUDE.md`](../.claude/CLAUDE.md), [`src/CLAUDE.md`](../src/CLAUDE.md), [`ui/CLAUDE.md`](../ui/CLAUDE.md))
+or local setup (see [`DEV.md`](DEV.md)). Per-field wire shapes live in the Kotlin DTOs, not here.
 
 Every rule below names the code that implements it and, where one exists, the spec that pins it. When this
 document and the code disagree, the code is right and this document has a bug.

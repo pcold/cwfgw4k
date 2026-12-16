@@ -19,7 +19,7 @@ import java.math.BigDecimal
 /**
  * Depends on repositories directly, never on other services: a service call mid-flow opens its own
  * transaction on another connection, splitting the gate check, gather and write that [calculateScoresIn]
- * runs in one.
+ * runs in one. See `src/CLAUDE.md` → Cross-repo flows.
  */
 class ScoringService(
     private val repository: ScoringRepository,

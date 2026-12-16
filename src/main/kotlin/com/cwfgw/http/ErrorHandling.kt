@@ -42,7 +42,7 @@ data class RefusalBody(val refusal: String, val error: String)
 /**
  * Thrown at the route boundary only, where [installErrorHandling] maps each
  * variant to its status. A service returns `T?` or a `Result` over its own
- * sealed error, and the route bridges it.
+ * sealed error and the route bridges it: `src/CLAUDE.md` → Error Handling.
  */
 sealed class DomainError(message: String, cause: Throwable? = null) : RuntimeException(message, cause) {
     /** Maps to 404. */
