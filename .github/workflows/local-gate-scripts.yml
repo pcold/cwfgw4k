@@ -39,5 +39,11 @@ jobs:
       - name: Does bin/mutation-check still pass only a red :test in the named specs?
         run: bin/mutation-check.test.sh
 
+      - name: Does bin/ticket-worktree still refuse a bad branch or path?
+        run: bin/ticket-worktree.test.sh
+
+      - name: Does bin/pr-monitor still catch every watcher bug it shipped?
+        run: bin/pr-monitor.test.sh
+
       - name: Does the gate digest still tell a test failure from a host failure?
         run: .github/scripts/summarize-gate.test.sh

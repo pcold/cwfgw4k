@@ -1,0 +1,188 @@
+#!/usr/bin/env bash
+# Written so sh and zsh can parse this far: under either, $BASH_VERSION is unset and it stops here.
+if [ -z "${BASH_VERSION:-}" ]; then
+  echo "bin/pr-monitor: run it with bash (zsh's noclobber, -i aliases and grep function each kill the loop)" >&2
+  exit 2
+fi
+set -uo pipefail
+set +o noclobber
+
+cd "$(dirname "$0")/.." || exit 2
+
+usage() {
+  cat <<'EOF'
+Usage: bin/pr-monitor [--prefix <user>] [--state <file>] [--interval <seconds>] [--rounds <n>]
+
+Arm it under Claude Code's Monitor tool, never nohup or &: each line it prints is a wake.
+At startup it checks gh auth status and its first poll, then prints "armed: <n> PRs", or exits
+non-zero. Each round it prints, per open PR on a <user>/ branch:
+  PR #<n> — Verdict: <BLOCK|PROCEED WITH JUSTIFICATIONS|CLEAN> — read the review body and triage
+  PR #<n> — feedback moved with no verdict on it — open the thread      (once per run of such moves)
+  PR #<n> <MERGED|CLOSED|UNKNOWN> — ...                                    (it left the open set)
+  cannot read the PR list — the queue is NOT confirmed quiet               (three failed polls running)
+
+  --prefix    branch owner (default: the current branch's text before its first /)
+  --state     state file, resumed by a re-arm (default: <git common dir>/pr-monitor-<prefix>.state)
+  --interval  seconds between rounds (default: 60)
+  --rounds    stop after this many rounds (default: never)
+
+Exit: 2 usage or the wrong shell, 3 gh is not authenticated, 4 the first poll failed.
+EOF
+}
+
+say() { echo "bin/pr-monitor: $*"; }
+
+prefix="$(git branch --show-current 2>/dev/null | sed -n 's|/.*||p')"
+state=""
+interval=60
+rounds=-1
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    --prefix) prefix="${2:-}" && shift ;;
+    --state) state="${2:-}" && shift ;;
+    --interval) interval="${2:-}" && shift ;;
+    --rounds) rounds="${2:-}" && shift ;;
+    *)
+      usage >&2
+      exit 2
+      ;;
+  esac
+  shift
+done
+if [[ -z "${prefix}" ]]; then
+  say "no branch prefix: pass --prefix <user>" >&2
+  exit 2
+fi
+# The prefix lands in a jq string and a file name, so it is held to the characters a branch owner has.
+if [[ ! "${prefix}" =~ ^[A-Za-z0-9._-]+$ ]]; then
+  say "--prefix '${prefix}' is not a branch owner" >&2
+  exit 2
+fi
+if [[ ! "${interval}" =~ ^[0-9]+$ ]] || [[ ! "${rounds}" =~ ^(-1|[0-9]+)$ ]]; then
+  say "--interval and --rounds take a whole number of seconds and rounds" >&2
+  exit 2
+fi
+state="${state:-$(git rev-parse --path-format=absolute --git-common-dir)/pr-monitor-${prefix}.state}"
+
+if ! gh auth status > /dev/null 2>&1; then
+  say "gh is not authenticated; run gh auth login" >&2
+  exit 3
+fi
+
+# The CI review edits one summary comment in place, so the signal is the newest timestamp, never a count.
+# A null submitted_at would outsort every date. --jq runs per page, so take the max, and per_page is
+# explicit because --paginate documents none.
+stamp() {
+  local inline reviews toplevel
+  toplevel=$(gh api --paginate "repos/{owner}/{repo}/issues/$1/comments?per_page=100" \
+    --jq '.[].updated_at' 2> /dev/null) || return 1
+  inline=$(gh api --paginate "repos/{owner}/{repo}/pulls/$1/comments?per_page=100" \
+    --jq '.[].updated_at' 2> /dev/null) || return 1
+  reviews=$(gh api --paginate "repos/{owner}/{repo}/pulls/$1/reviews?per_page=100" \
+    --jq '.[].submitted_at // empty' 2> /dev/null) || return 1
+  printf '%s\n%s\n%s\n' "${toplevel}" "${inline}" "${reviews}" | awk 'NF' | sort | tail -1
+}
+
+# `gh pr view` reports the CI review's author as claude, and the review body carries no marker.
+review_body() {
+  gh pr view "$1" --json comments \
+    --jq '[.comments[]|select(.author.login=="claude")|.body]|last // ""'
+}
+
+# Two shapes ship: `**Verdict: CLEAN**` inline, and an older `### Verdict` heading with the token
+# on a line below it. So read a few lines past the last line naming a verdict.
+verdict_of() {
+  awk '
+    { line[NR] = $0; if ($0 ~ /Verdict/) last = NR }
+    END {
+      if (!last) exit
+      for (i = last; i <= last + 5 && i <= NR; i++) {
+        if (line[i] ~ /PROCEED WITH JUSTIFICATIONS/) { print "PROCEED WITH JUSTIFICATIONS"; exit }
+        if (line[i] ~ /BLOCK/) { print "BLOCK"; exit }
+        if (line[i] ~ /CLEAN/) { print "CLEAN"; exit }
+      }
+    }'
+}
+
+# gh pr list defaults to the thirty newest. A PR past that cut leaves this open set and wakes as if it closed.
+# Own branches only, so a dependabot PR does not wake it every bump.
+list_open() {
+  gh pr list --state open --limit 200 --json number,headRefName \
+    --jq ".[]|select(.headRefName|startswith(\"${prefix}/\"))|.number" > "${open}" 2> /dev/null
+}
+
+# Rows live in a file so a re-arm resumes. macOS bash 3.2 has no associative arrays. The verdict is multi-word, so it is last.
+touch "${state}"
+open="$(mktemp)"
+trap 'rm -f "${open}" "${state}.next"' EXIT
+
+if ! list_open; then
+  say "the first poll of gh pr list failed; nothing is armed" >&2
+  exit 4
+fi
+echo "armed: $(grep -c . "${open}") PRs"
+
+round() {
+  local n row was_stamp woke was_verdict now body verdict state_now
+
+  while read -r n _ <&3; do
+    grep -qx "${n}" "${open}" && continue
+    state_now=$(gh pr view "${n}" --json state --jq .state 2> /dev/null || echo UNKNOWN)
+    echo "PR #${n} ${state_now} — if MERGED: prune, pull main, start the next unblocked ticket; if CLOSED: ask"
+  done 3< "${state}"
+
+  : > "${state}.next"
+  while read -r n <&3; do
+    row=$(grep "^${n} " "${state}")
+    # First sight baselines at "-", never at what the PR already carries, so a review that
+    # finished before the first poll still wakes.
+    was_stamp=$(printf '%s' "${row}" | cut -d' ' -f2)
+    woke=$(printf '%s' "${row}" | cut -d' ' -f3)
+    was_verdict=$(printf '%s' "${row}" | cut -d' ' -f4-)
+    : "${was_stamp:=-}" "${woke:=-}" "${was_verdict:=-}"
+
+    # Carry the row forward. Dropping it makes the next round treat the PR as new.
+    if ! now=$(stamp "${n}") || ! body=$(review_body "${n}" 2> /dev/null); then
+      printf '%s %s %s %s\n' "${n}" "${was_stamp}" "${woke}" "${was_verdict}" >> "${state}.next"
+      continue
+    fi
+    : "${now:=-}"
+    verdict=$(printf '%s\n' "${body}" | verdict_of)
+    : "${verdict:=-}"
+
+    if [[ "${verdict}" != "${was_verdict}" ]] && [[ "${verdict}" != "-" ]]; then
+      echo "PR #${n} — Verdict: ${verdict} — read the review body and triage"
+      woke=verdict
+    elif [[ "${now}" != "${was_stamp}" ]] && [[ "${woke}" != "stamp" ]]; then
+      echo "PR #${n} — feedback moved with no verdict on it — open the thread"
+      woke=stamp
+    fi
+    printf '%s %s %s %s\n' "${n}" "${now}" "${woke}" "${verdict}" >> "${state}.next"
+  done 3< "${open}"
+  cat "${state}.next" > "${state}"
+}
+
+# A failed poll skips its round rather than reading as "all merged", and three running say so.
+polled=true
+failures=0
+while [[ "${rounds}" -ne 0 ]]; do
+  [[ "${polled}" == true ]] && round
+  rounds=$((rounds - 1))
+  [[ "${rounds}" -ne 0 ]] || break
+  sleep "${interval}"
+  if list_open; then
+    polled=true
+    failures=0
+  else
+    polled=false
+    failures=$((failures + 1))
+    if [[ "${failures}" -ge 3 ]]; then
+      echo "cannot read the PR list — the queue is NOT confirmed quiet"
+      failures=0
+    fi
+  fi
+done

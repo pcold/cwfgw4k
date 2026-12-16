@@ -121,6 +121,30 @@ jobs:
         if: steps.need.outputs.needed != 'false'
         run: .github/scripts/pr-title-body-check.test.sh
 
+      - name: Does a placeholder commit subject still fail?
+        if: steps.need.outputs.needed != 'false'
+        run: .github/scripts/commit-subject-guard.test.sh
+
+      - name: Does a second pull request for one ticket still fail?
+        if: steps.need.outputs.needed != 'false'
+        run: .github/scripts/ticket-unique-guard.test.sh
+
+      - name: Does a body that names another ticket still fail?
+        if: steps.need.outputs.needed != 'false'
+        run: .github/scripts/pr-body-ticket-guard.test.sh
+
+      - name: Does a title for a different ticket than the branch still fail?
+        if: steps.need.outputs.needed != 'false'
+        run: .github/scripts/pr-title-guard.test.sh
+
+      - name: Does a large diff still warn without failing?
+        if: steps.need.outputs.needed != 'false'
+        run: .github/scripts/pr-size-annotation.test.sh
+
+      - name: Does a new dependency the body does not name still fail?
+        if: steps.need.outputs.needed != 'false'
+        run: .github/scripts/dependency-declaration-guard.test.sh
+
       # 25 and not the runner's default: gradle/gradle-daemon-jvm.properties
       # pins the daemon to it, and nothing here provisions a toolchain.
       - name: Set up JDK 25
