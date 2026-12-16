@@ -29,7 +29,7 @@ public class TransactorInWithContext(
             Finding(
                 Entity.from(expression),
                 "a Transactor call inside withContext; drop the withContext, because the Transactor already " +
-                    "confines JDBC to the dispatcher its DispatcherStrategy names",
+                    "confines JDBC to its pool-sized dispatcher",
             ),
         )
     }
