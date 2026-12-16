@@ -84,13 +84,13 @@ wrong, not the rule — the code gets reworked.
 
   ```kotlin
   // WRONG — the line beneath it already says this
-  // The league name (CWF-28) — one lookup off the season's leagueId.
+  // The league name — one lookup off the season's leagueId.
   val league = leagues.findById(season.leagueId)
 
   // RIGHT — the reason for a choice the reader would otherwise undo
-  // A real plan year, not a dangling random id: gather reads the row to resolve
-  // the effective date, so a fabricated id would silently resolve to null.
-  val planYear = planYears.insert(...)
+  // A real season, not a dangling random id: cleanSeasonResults reads the row,
+  // so a fabricated id would silently resolve to null.
+  val season = seasons.create(...)
   ```
 
   Appending a because-clause to a restatement does not convert it into
