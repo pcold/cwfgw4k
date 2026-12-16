@@ -46,6 +46,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.runBlocking
@@ -335,7 +336,7 @@ private fun liveMasters(leaderEspnId: String): EspnTournament =
                     espnId = leaderEspnId,
                     name = "Scottie Scheffler",
                     order = 1,
-                    scoreStr = "-12",
+                    displayScore = "-12",
                     scoreToPar = -12,
                     totalStrokes = 270,
                     roundScores = listOf(68, 68, 67),
@@ -458,7 +459,7 @@ private fun espnRow(
         espnId = espnId,
         name = name,
         order = position,
-        scoreStr = "${position - 13}",
+        displayScore = "${position - 13}",
         scoreToPar = position - 13,
         totalStrokes = 203,
         roundScores = listOf(68, 68, 67),
@@ -474,7 +475,7 @@ private fun notTeedOffRow(
     name: String,
 ): EspnCompetitor =
     espnRow(espnId = espnId, name = name, position = 1)
-        .copy(scoreStr = "E", scoreToPar = 0, totalStrokes = null, roundScores = emptyList())
+        .copy(displayScore = "E", scoreToPar = 0, totalStrokes = null, roundScores = emptyList())
 
 /** An in-progress Masters whose whole ESPN field is [field]; each of [picks] is a team's round-1 golfer. */
 private fun liveFieldFixture(
@@ -645,10 +646,10 @@ class WeeklyReportServiceSpec : FunSpec({
                     ),
             )
 
-        val undraftedList = fixture.service.getReport(SEASON_ID, MASTERS_ID).orFail().undraftedTopTens
+        val undraftedFinishers = fixture.service.getReport(SEASON_ID, MASTERS_ID).orFail().undraftedTopTens
 
-        undraftedList shouldHaveSize 1
-        undraftedList.single().name shouldBe "R. McIlroy"
+        undraftedFinishers shouldHaveSize 1
+        undraftedFinishers.single().name shouldBe "R. McIlroy"
     }
 
     test("getReport renders a tied position with a 'T' prefix on every cell that shares it") {
@@ -675,8 +676,8 @@ class WeeklyReportServiceSpec : FunSpec({
         val report = fixture.service.getReport(SEASON_ID, MASTERS_ID).orFail()
         val teamA = report.teams.single { it.teamId == TEAM_A.id }
         val teamB = report.teams.single { it.teamId == TEAM_B.id }
-        teamA.cells.first { it.round == 1 }.positionStr shouldBe "T1"
-        teamB.cells.first { it.round == 1 }.positionStr shouldBe "T1"
+        teamA.cells.first { it.round == 1 }.positionLabel shouldBe "T1"
+        teamB.cells.first { it.round == 1 }.positionLabel shouldBe "T1"
         teamA.cells.first { it.round == 1 }.finish shouldBe ReportCellFinish(position = 1, tied = true)
     }
 
@@ -684,14 +685,14 @@ class WeeklyReportServiceSpec : FunSpec({
         val cells = zurichWithPairsSharingFirst(pairs = 1).roundOneCells()
 
         cells.map { it.finish } shouldContainExactly List(2) { ReportCellFinish(position = 1, tied = false) }
-        cells.map { it.positionStr } shouldContainExactly listOf("1", "1")
+        cells.map { it.positionLabel } shouldContainExactly listOf("1", "1")
     }
 
     test("getReport marks a team event's pair tied when a second pair shares its position") {
         val cells = zurichWithPairsSharingFirst(pairs = 2).roundOneCells()
 
         cells.map { it.finish } shouldContainExactly List(2) { ReportCellFinish(position = 1, tied = true) }
-        cells.map { it.positionStr } shouldContainExactly listOf("T1", "T1")
+        cells.map { it.positionLabel } shouldContainExactly listOf("T1", "T1")
     }
 
     test("getReport sideBetDetail emits one row per configured side-bet round (default 5,6,7,8)") {
@@ -1066,7 +1067,7 @@ class WeeklyReportServiceSpec : FunSpec({
         a.weeklyTotal.compareTo(BigDecimal(36)) shouldBe 0
         b.weeklyTotal.compareTo(BigDecimal(-36)) shouldBe 0
         a.topTenCount shouldBe 2
-        a.cells.first { it.round == 1 }.positionStr shouldBe "2x"
+        a.cells.first { it.round == 1 }.positionLabel shouldBe "2x"
         a.cells.first { it.round == 1 }.finish shouldBe null
     }
 
@@ -1086,12 +1087,12 @@ class WeeklyReportServiceSpec : FunSpec({
                     ),
             )
 
-        val undraftedList = fixture.service.getSeasonReport(SEASON_ID).orFail().undraftedTopTens
+        val undraftedFinishers = fixture.service.getSeasonReport(SEASON_ID).orFail().undraftedTopTens
 
-        undraftedList shouldHaveSize 1
-        undraftedList.single().name shouldBe "R. McIlroy"
+        undraftedFinishers shouldHaveSize 1
+        undraftedFinishers.single().name shouldBe "R. McIlroy"
         // Sony pos 1 = $18, Masters pos 5 = $7 → $25 total
-        undraftedList.single().payout.compareTo(BigDecimal(25)) shouldBe 0
+        undraftedFinishers.single().payout.compareTo(BigDecimal(25)) shouldBe 0
     }
 
     // ========== getRankings ==========
@@ -1137,8 +1138,8 @@ class WeeklyReportServiceSpec : FunSpec({
         val a = rankings.teams.single { it.teamId == TEAM_A.id }
         a.subtotal.compareTo(BigDecimal(36)) shouldBe 0
         a.series.map { it.compareTo(BigDecimal(0)) } shouldContainExactly listOf(1, 1)
-        a.series[0].compareTo(BigDecimal(18)) shouldBe 0
-        a.series[1].compareTo(BigDecimal(36)) shouldBe 0
+        a.series.getOrNull(0).shouldNotBeNull().compareTo(BigDecimal(18)) shouldBe 0
+        a.series.getOrNull(1).shouldNotBeNull().compareTo(BigDecimal(36)) shouldBe 0
     }
 
     test("getRankings respects the through cutoff and excludes later tournaments") {
@@ -1487,7 +1488,7 @@ class WeeklyReportServiceSpec : FunSpec({
                             espnId = "espn-p1",
                             name = "Scottie Scheffler",
                             order = 1,
-                            scoreStr = "-12",
+                            displayScore = "-12",
                             scoreToPar = -12,
                             totalStrokes = 270,
                             roundScores = listOf(68, 68, 67),
@@ -1513,7 +1514,7 @@ class WeeklyReportServiceSpec : FunSpec({
         report.live shouldBe true
         val a = report.teams.single { it.teamId == TEAM_A.id }
         a.cells.first { it.round == 1 }.earnings.compareTo(BigDecimal(18)) shouldBe 0
-        a.cells.first { it.round == 1 }.positionStr shouldBe "1"
+        a.cells.first { it.round == 1 }.positionLabel shouldBe "1"
         a.cells.first { it.round == 1 }.finish shouldBe ReportCellFinish(position = 1, tied = false)
         // Zero-sum: A weekly = 18*2-18 = +18; B weekly = 0*2-18 = -18
         a.weeklyTotal.compareTo(BigDecimal(18)) shouldBe 0
@@ -1545,7 +1546,7 @@ class WeeklyReportServiceSpec : FunSpec({
         val brownCell = fixture.roundOneCells(live = true).single { it.golferId == scottie.id }
 
         brownCell.finish shouldBe ReportCellFinish(position = 2, tied = true)
-        brownCell.positionStr shouldBe "T2"
+        brownCell.positionLabel shouldBe "T2"
     }
 
     test("getReport with live=true leaves a golfer two teams share untied when he leads alone") {
@@ -1559,7 +1560,7 @@ class WeeklyReportServiceSpec : FunSpec({
         val cells = fixture.roundOneCells(live = true)
 
         cells.map { it.finish } shouldContainExactly List(2) { ReportCellFinish(position = 1, tied = false) }
-        cells.map { it.positionStr } shouldContainExactly listOf("1", "1")
+        cells.map { it.positionLabel } shouldContainExactly listOf("1", "1")
     }
 
     test("getReport with live=true leaves a team event's rostered partners untied when their pair leads alone") {
@@ -1575,7 +1576,7 @@ class WeeklyReportServiceSpec : FunSpec({
         val cells = fixture.roundOneCells(live = true)
 
         cells.map { it.finish } shouldContainExactly List(2) { ReportCellFinish(position = 1, tied = false) }
-        cells.map { it.positionStr } shouldContainExactly listOf("1", "1")
+        cells.map { it.positionLabel } shouldContainExactly listOf("1", "1")
     }
 
     test("getReport with live=true populates the liveLeaderboard from ESPN's full competitor list") {
@@ -1593,7 +1594,7 @@ class WeeklyReportServiceSpec : FunSpec({
                             espnId = "p1",
                             name = "Leader",
                             order = 1,
-                            scoreStr = "-12",
+                            displayScore = "-12",
                             scoreToPar = -12,
                             totalStrokes = 270,
                             roundScores = listOf(68, 68, 67),
@@ -1606,7 +1607,7 @@ class WeeklyReportServiceSpec : FunSpec({
                             espnId = "p2",
                             name = "Runner-up",
                             order = 2,
-                            scoreStr = "-10",
+                            displayScore = "-10",
                             scoreToPar = -10,
                             totalStrokes = 272,
                             roundScores = listOf(68, 68, 68),
@@ -1664,7 +1665,7 @@ class WeeklyReportServiceSpec : FunSpec({
                             espnId = "espn-p1",
                             name = "Scottie Scheffler",
                             order = 1,
-                            scoreStr = "-12",
+                            displayScore = "-12",
                             scoreToPar = -12,
                             totalStrokes = 270,
                             roundScores = listOf(68, 68, 67),
@@ -1933,7 +1934,7 @@ class WeeklyReportServiceSpec : FunSpec({
                             espnId = "espn-p1",
                             name = "Scottie Scheffler",
                             order = 1,
-                            scoreStr = "-12",
+                            displayScore = "-12",
                             scoreToPar = -12,
                             totalStrokes = 270,
                             roundScores = listOf(68, 68, 67),

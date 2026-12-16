@@ -255,7 +255,7 @@ private fun kotlinSources(relative: String): List<Path> =
     }
 
 private fun baselineIds(xml: String): Set<String> =
-    Regex("""<ID>(.*?)</ID>""", RegexOption.DOT_MATCHES_ALL).findAll(xml).map { match -> match.groupValues[1] }.toSet()
+    Regex("""<ID>(.*?)</ID>""", RegexOption.DOT_MATCHES_ALL).findAll(xml).map { match -> match.captured(1) }.toSet()
 
 private fun admitsNewFinding(
     pinned: Set<String>,
@@ -324,7 +324,7 @@ private fun unescape(
             out.append(char)
             index += 1
         } else {
-            index += appendEscape(out, text, index, unicode)
+            index += appendEscape(out, text, index, unicode = unicode)
         }
     }
     return out.toString()
@@ -372,7 +372,7 @@ private val DRAFT_ROUND_AXIS = Regex("""\[\s*1\s*,\s*2\s*,\s*3\s*,\s*4\s*,\s*5\s
 
 private fun uiDraftRounds(source: String): List<Int> {
     val match = Regex("""export const DRAFT_ROUNDS = \[([^\]]+)]""").find(source) ?: error("no DRAFT_ROUNDS")
-    return match.groupValues[1].split(",").map { part -> part.trim().toInt() }
+    return match.captured(1).split(",").map { part -> part.trim().toInt() }
 }
 
 private fun draftRoundAxisFiles(files: List<Pair<String, String>>): List<String> =
@@ -400,12 +400,12 @@ private fun rosterRangesAgree(
     val rounds =
         Regex("""const val ROUNDS_PER_REPORT = (\d+)""").find(report)?.groupValues?.get(1)?.toInt() ?: return false
     val between = Regex("""draft_round BETWEEN (\d+) AND (\d+)""").find(sql) ?: return false
-    val sqlDraft = between.groupValues[1].toInt()..between.groupValues[2].toInt()
+    val sqlDraft = between.captured(1).toInt()..between.captured(2).toInt()
     val bounds = Regex("""ownership_pct > (\d+) AND ownership_pct <= (\d+)""").find(sql) ?: return false
     return draft == sqlDraft &&
         rounds == draft.last &&
-        ownership.first == bounds.groupValues[1].toInt() + 1 &&
-        ownership.last == bounds.groupValues[2].toInt()
+        ownership.first == bounds.captured(1).toInt() + 1 &&
+        ownership.last == bounds.captured(2).toInt()
 }
 
 private fun intRange(
@@ -413,7 +413,7 @@ private fun intRange(
     name: String,
 ): IntRange {
     val match = Regex("""val $name: IntRange = (\d+)\.\.(\d+)""").find(source) ?: error("no $name")
-    return match.groupValues[1].toInt()..match.groupValues[2].toInt()
+    return match.captured(1).toInt()..match.captured(2).toInt()
 }
 
 private fun namesAppJson(text: String): Boolean = Regex("""\bappJson\b""").containsMatchIn(text)
@@ -438,7 +438,7 @@ private fun primaryConstructor(
 
 private fun dependsOnAnotherService(constructor: String): Boolean =
     Regex(""":\s*([A-Za-z0-9.]+)""").findAll(constructor).any { match ->
-        match.groupValues[1].substringAfterLast('.').endsWith("Service")
+        match.captured(1).substringAfterLast('.').endsWith("Service")
     }
 
 private fun readsProcessEnvironment(source: String): Boolean {
@@ -452,7 +452,7 @@ private fun poolMetricFields(source: String): Set<String> {
 }
 
 private fun slowTxKinds(source: String): Set<String> =
-    Regex("""override val kind: String = "([^"]+)"""").findAll(source).map { match -> match.groupValues[1] }.toSet()
+    Regex("""override val kind: String = "([^"]+)"""").findAll(source).map { match -> match.captured(1) }.toSet()
 
 private fun slowTxPrefix(source: String): Boolean = "cwfgw4k.db.slow_tx kind=" in source && "duration_ms=" in source
 
@@ -462,8 +462,11 @@ private fun cacheEventTokens(): Set<String> =
         "src/main/kotlin/com/cwfgw/cache/ResponseCacheInvalidation.kt",
     ).flatMap { relative -> eventTokens(read(relative)) }.toSet()
 
+private fun MatchResult.captured(index: Int): String =
+    groupValues.getOrNull(index) ?: error("pattern group $index is present on a successful match")
+
 private fun eventTokens(source: String): Set<String> =
-    Regex("""event=([A-Za-z0-9_-]+)""").findAll(source).map { match -> match.groupValues[1] }.toSet()
+    Regex("""event=([A-Za-z0-9_-]+)""").findAll(source).map { match -> match.captured(1) }.toSet()
 
 private fun extractorBody(yaml: String): String {
     val line = yaml.lineSequence().first { candidate -> "REGEXP_EXTRACT" in candidate && "event=" in candidate }

@@ -12,6 +12,26 @@ cwfgw:
     active: true
     # Production only: a spec's message is read by the person whose spec failed, off a fixture they wrote.
     excludes: ['**/src/test/**']
+  ApplyOnDataClass:
+    active: true
+  CaughtExceptionLogging:
+    active: true
+  ChainDepth:
+    active: true
+  ElseIfChain:
+    active: true
+  FullyQualifiedReference:
+    active: true
+  ListIndexing:
+    active: true
+  NonLocalReturn:
+    active: true
+  PositionalBoolean:
+    active: true
+  ThrowingCast:
+    active: true
+  TypeEncodedName:
+    active: true
 
 coroutines:
   GlobalCoroutineUsage:

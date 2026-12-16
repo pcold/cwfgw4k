@@ -14,8 +14,6 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaPropertySymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolModality
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
-import org.jetbrains.kotlin.analysis.api.types.KaDefinitelyNotNullType
-import org.jetbrains.kotlin.analysis.api.types.KaFlexibleType
 import org.jetbrains.kotlin.analysis.api.types.KaType
 import org.jetbrains.kotlin.analysis.api.types.KaTypeParameterType
 import org.jetbrains.kotlin.lexer.KtTokens
@@ -135,17 +133,8 @@ private fun messageArgumentIndex(callable: String, argumentCount: Int): Int? =
 private fun messageArgumentOf(expression: KtCallExpression, callable: String): KtExpression? {
     val arguments = expression.valueArguments
     val index = messageArgumentIndex(callable, arguments.size) ?: return null
-    return arguments[index].getArgumentExpression()
+    return arguments.getOrNull(index)?.getArgumentExpression()
 }
-
-/**
- * Resolved, never spelled: this repo's loggers are variously `log`, `poolMetricsLog`
- * and `acquireLog`, and matching a receiver's name would be the
- * forgeable check this rule exists to replace.
- */
-@OptIn(KaExperimentalApi::class)
-private fun KaSession.resolvedCallableName(expression: KtCallExpression): String? =
-    expression.resolveSymbol()?.callableId?.asSingleFqName()?.asString()
 
 private const val MAX_TYPE_DEPTH = 5
 
@@ -184,18 +173,6 @@ private fun KaSession.unsafeReason(expression: KtExpression): String? {
     }
     return if (rendersSafely(type, depth = 0)) null else readableName(type)
 }
-
-/**
- * A value read off a Java API arrives as a flexible `String!`, which is neither a class type
- * nor a String to `isStringType` — so without this it lands in the catch-all and is reported
- * as an opaque type rather than as the unconstant String it is.
- */
-private fun KaSession.normalized(type: KaType): KaType =
-    when (val expanded = type.fullyExpandedType) {
-        is KaFlexibleType -> expanded.lowerBound
-        is KaDefinitelyNotNullType -> expanded.original
-        else -> expanded
-    }
 
 /** Phrased to slot into "`$x` is …", so the finding names the type rather than the expression. */
 private fun KaSession.readableName(type: KaType): String =

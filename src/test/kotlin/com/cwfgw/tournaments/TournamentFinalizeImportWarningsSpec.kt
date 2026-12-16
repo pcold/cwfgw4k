@@ -223,7 +223,7 @@ private fun finisher(
         espnId = espnId,
         name = name,
         order = position,
-        scoreStr = "-$position",
+        displayScore = "-$position",
         scoreToPar = -position,
         totalStrokes = 280,
         roundScores = listOf(70, 70, 70, 70),
