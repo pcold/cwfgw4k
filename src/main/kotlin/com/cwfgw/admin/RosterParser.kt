@@ -110,6 +110,7 @@ object RosterParser {
         return null
     }
 
+    @Suppress("ListIndexing") // the size check left 4 or 5 cells, and these reads stay inside that
     private fun parseRow(
         line: String,
         separator: Char,

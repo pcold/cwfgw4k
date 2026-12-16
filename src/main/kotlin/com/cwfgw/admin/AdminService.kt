@@ -126,6 +126,7 @@ class AdminService(
             Result.Ok(importSchedule(seasonId, entries))
         }
 
+    @Suppress("ListIndexing") // every index is taken from labelled.indices
     context(ctx: WriteTransactionContext)
     private fun importSchedule(
         seasonId: SeasonId,

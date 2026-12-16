@@ -806,12 +806,12 @@ private fun buildSeasonCells(
         val entry = roster.firstOrNull { it.draftRound == round } ?: return@map emptyCell(round)
         val (earnings, topTens) = cumulative[teamId to entry.golferId] ?: (BigDecimal.ZERO to 0)
         val golferName = golfersById[entry.golferId]?.lastName?.uppercase() ?: "?"
-        val positionStr = if (topTens > 0) "${topTens}x" else null
+        val positionLabel = if (topTens > 0) "${topTens}x" else null
         ReportCell(
             round = round,
             golferName = golferName,
             golferId = entry.golferId,
-            positionStr = positionStr,
+            positionLabel = positionLabel,
             finish = null,
             earnings = earnings,
             ownershipPct = entry.ownershipPct,
@@ -1032,7 +1032,7 @@ private fun cellForEntry(
         round = round,
         golferName = golferName,
         golferId = entry.golferId,
-        positionStr = finish?.label(),
+        positionLabel = finish?.label(),
         finish = finish,
         earnings = score?.points ?: BigDecimal.ZERO,
         ownershipPct = entry.ownershipPct,
@@ -1047,7 +1047,7 @@ private fun emptyCell(round: Int): ReportCell =
         round = round,
         golferName = null,
         golferId = null,
-        positionStr = null,
+        positionLabel = null,
         finish = null,
         earnings = BigDecimal.ZERO,
         ownershipPct = BigDecimal(100),

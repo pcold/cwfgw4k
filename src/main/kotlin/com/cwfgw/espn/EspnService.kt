@@ -779,7 +779,7 @@ internal fun buildLivePreviewForEvent(
 
     val teamPreviews =
         ctx.teams.map { team ->
-            buildTeamPreview(team, matchedCompetitors, tiedCounts, ctx, multiplier, isTeamEvent)
+            buildTeamPreview(team, matchedCompetitors, tiedCounts, ctx, multiplier, isTeamEvent = isTeamEvent)
         }
 
     return Result.Ok(

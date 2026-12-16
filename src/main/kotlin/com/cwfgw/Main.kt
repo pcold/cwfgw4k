@@ -129,6 +129,7 @@ internal fun buildHttpClient(): HttpClient {
     }
 }
 
+@Suppress("CaughtExceptionLogging") // warnUnreadableKeychain logs the throwable at warn and returns null
 private fun systemKeychainTrustManager(): X509TrustManager? {
     val apple = Security.getProvider("Apple") ?: return null
     return try {
@@ -153,7 +154,8 @@ private fun warnUnreadableKeychain(failure: Exception): X509TrustManager? {
 
 private fun defaultJdkTrustManager(): X509TrustManager? {
     val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
-    tmf.init(null as KeyStore?)
+    val defaultStore: KeyStore? = null
+    tmf.init(defaultStore)
     return firstX509(tmf)
 }
 
