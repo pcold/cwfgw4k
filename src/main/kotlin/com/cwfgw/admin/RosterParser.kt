@@ -118,10 +118,8 @@ object RosterParser {
         separator: Char,
     ): RowResult {
         val cells = line.split(separator)
-        // Accept the trailing ownership_pct column being either present (5
-        // cells, possibly empty) or omitted entirely (4 cells); both forms
-        // map to the 100 default. Spreadsheet exports frequently strip the
-        // last empty column.
+        // A trailing ownership_pct cell may be present or omitted. Both mean the 100 default,
+        // including an empty cell. Spreadsheet export often drops that last empty column.
         val expectedSizes = "${EXPECTED_HEADER.size - 1} or ${EXPECTED_HEADER.size}"
         val sepLabel = if (separator == '\t') "tab-separated" else "comma-separated"
         if (cells.size != EXPECTED_HEADER.size && cells.size != EXPECTED_HEADER.size - 1) {

@@ -61,10 +61,8 @@ private class JooqSeasonRepository : SeasonRepository {
             .fetchOne()
             ?.let(::toSeason)
 
-    // The seasons-row insert plus per-position payouts and per-round side-bet
-    // rounds need to be atomic. Callers reach this through tx.update { }, so
-    // ctx.dsl is already transactional — every statement here joins that
-    // outer transaction without a nested transactionResult.
+    // The season row, its payout rows, and its side-bet rounds commit together.
+    // Callers use tx.update, so ctx.dsl is that transaction. Do not open a nested one.
     context(ctx: WriteTransactionContext)
     override fun create(request: CreateSeasonRequest): Season {
         val seasonNumber = request.seasonNumber ?: nextSeasonNumber(request.leagueId, request.seasonYear)

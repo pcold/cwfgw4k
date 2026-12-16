@@ -14,7 +14,7 @@ import com.cwfgw.http.appJson
 import com.cwfgw.http.installCompression
 import com.cwfgw.http.installErrorHandling
 import com.cwfgw.http.installRequestLogging
-import com.cwfgw.http.spaFallback
+import com.cwfgw.http.spaFallbackRoutes
 import com.cwfgw.http.staticRoutes
 import com.cwfgw.leagues.leagueRoutes
 import com.cwfgw.reports.reportRoutes
@@ -56,7 +56,7 @@ fun Application.module(
         apiRoutes(services)
         if (services.debugEnabled) debugRoutes()
         staticRoutes()
-        spaFallback()
+        spaFallbackRoutes()
     }
 }
 

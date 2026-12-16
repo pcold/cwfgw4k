@@ -166,7 +166,7 @@ class WeeklyReportService(
      * column rolls up across every completed tournament. [ReportScope.Season]
      * tells the UI which of the two it has; the "tournament" info block is
      * an id-less placeholder. Never live: the All Tournaments rollups count
-     * finalized results alone (CWF-215).
+     * finalized results alone.
      */
     suspend fun getSeasonReport(seasonId: SeasonId): Result<WeeklyReport, ReportError> =
         tx.read {

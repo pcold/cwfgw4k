@@ -112,11 +112,9 @@ class RequestCache(
         }
 
         log.info { "cwfgw4k.cache event=miss route=$routeTemplate" }
-        // Throwable, cancellation included: every exit must complete [ours] or coalesced waiters hang. Completing it
-        // in `finally` instead loses the loader's own exception, which waiters re-throw so a coalesced 404 stays one.
-        //
-        // The fetch enter/exit/error trio bookends [fetch]: a wedge outside DebugProbes' view (jOOQ Reactor
-        // bridge, Caffeine CompletableFuture) shows only as an enter with no exit.
+        // Every exit, cancellation included, must complete ours or coalesced waiters hang, and finally
+        // would drop the loader exception that waiters rethrow. The fetch enter, exit, and error lines
+        // bookend the fetch, so a wedge outside DebugProbes shows only as an enter with no exit.
         @Suppress("TooGenericExceptionCaught")
         try {
             val fetchStarted = System.currentTimeMillis()

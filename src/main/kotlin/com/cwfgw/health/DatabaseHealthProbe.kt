@@ -8,7 +8,7 @@ private val log = KotlinLogging.logger {}
 
 /**
  * Queues on the [Transactor] behind every request rather than skipping it: a saturated pool slowing
- * `/health` is the signal, not a reason for a side door (CWF-70).
+ * `/health` is the signal, not a reason for a side door.
  */
 class DatabaseHealthProbe(
     private val repository: HealthRepository,

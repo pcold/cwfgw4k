@@ -10,6 +10,7 @@ import com.lemonappdev.konsist.api.provider.modifier.KoVisibilityModifierProvide
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import java.io.File
 
 internal val appSources: KoScope by lazy { Konsist.scopeFromProduction(moduleName = "root", sourceSetName = "main") }
 
@@ -57,6 +58,48 @@ internal fun KoBaseDeclaration.isPrivateOrInsidePrivate(): Boolean =
             else -> (declaration as? KoContainingDeclarationProvider)?.containingDeclaration
         }
     }.any { (it as? KoVisibilityModifierProvider)?.hasPrivateModifier == true }
+
+private val SNAKE_CASE = Regex("""^[a-z][a-z0-9]*(_[a-z0-9]+)*$""")
+
+internal fun isSnakeCase(name: String): Boolean = SNAKE_CASE.matches(name)
+
+/** A Konsist location is `path:line:column`. The line is the number between the last two colons. */
+internal fun lineOf(location: String): Int = location.substringBeforeLast(':').substringAfterLast(':').toInt()
+
+/** Inherited `GIT_*` is removed so a caller's `GIT_DIR` cannot point the scan at another checkout. */
+internal fun trackedPaths(
+    root: File,
+    predicate: (String) -> Boolean = { true },
+): List<String> =
+    git(root, "ls-files", "-z")
+        .split('\u0000')
+        .filter { path -> path.isNotEmpty() && predicate(path) }
+        .sorted()
+
+internal fun git(
+    root: File,
+    vararg args: String,
+): String {
+    val command =
+        buildList {
+            add("git")
+            addAll(args)
+        }
+    val process =
+        ProcessBuilder(command)
+            .directory(root)
+            .redirectErrorStream(true)
+            .apply {
+                val names = environment().keys.filter { name -> name.startsWith("GIT_") }
+                names.forEach { name -> environment().remove(name) }
+                environment()["GIT_CONFIG_GLOBAL"] = "/dev/null"
+                environment()["GIT_CONFIG_NOSYSTEM"] = "1"
+            }.start()
+    val output = process.inputStream.bufferedReader().use { reader -> reader.readText() }
+    val status = process.waitFor()
+    check(status == 0) { "git ${args.joinToString(" ")} exited $status under ${root.path}: $output" }
+    return output
+}
 
 /**
  * [allowlist] may only shrink. The twin fails when an entry no longer breaks, so a fixed offender is deleted from

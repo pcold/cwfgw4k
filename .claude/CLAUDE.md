@@ -127,8 +127,8 @@ wrong, not the rule — the code gets reworked.
   the code cannot say; the budget is what catches it.
   - Argumentation is deleted: name the rejected alternative an editor would
     reach for and the constraint that rules it out, not the case against it.
-  - History is pointed to — a `docs/*.md` section, or for a decision record a
-    ticket cited per the rule below — never retold.
+  - History is pointed to — a `docs/*.md` section — never retold in a comment,
+    and never by a ticket id.
   - The summary opener the test above calls a restatement by construction is
     deleted, never trimmed to fit.
 
@@ -154,14 +154,11 @@ wrong, not the rule — the code gets reworked.
 
   The budget caps the *length* of a catalog entry's doc and of cross-module
   KDoc; it waives neither the catalog rule nor the KDoc rule below.
-- **MUST NOT** annotate code with a ticket id (`CWF-NNN`) as a matter of
-  course. Lineage already lives in `git blame`, the commit, and the PR;
-  a ticket id in a comment is a second copy that rots and that reads as
-  justification for a comment which would otherwise be deleted. Cite a
-  ticket only when a reader needs the *decision record* to understand a
-  non-obvious constraint — a rejected alternative, an ESPN quirk, a
-  deliberate deferral — and then cite it once, at the type or function that
-  owns the constraint, never on each line of a change.
+- **MUST NOT** put a ticket id (`CWF-` plus digits) in a source comment.
+  Lineage already lives in `git blame`, the commit, and the PR. A ticket id
+  in a comment is a second copy that rots, and it reads as justification for
+  a comment which would otherwise be deleted. State the constraint itself.
+  `.github/scripts/comment-ticket-guard.py` rejects that pattern in comments.
 - **MUST** size doc comments to what the declaration cannot say itself. A
   new entry in an existing catalog, enum, or field set matches the length of
   its siblings, within the budget above; if it needs materially more prose
