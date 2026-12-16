@@ -41,7 +41,6 @@ data class ReportCell(
     val round: Int,
     val golferName: String?,
     val golferId: GolferId?,
-    /** The scoreboard reads the wire name `positionStr`. */
     @SerialName("positionStr")
     val positionLabel: String?,
     /**

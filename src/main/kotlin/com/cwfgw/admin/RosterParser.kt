@@ -110,7 +110,6 @@ object RosterParser {
         return null
     }
 
-    @Suppress("ListIndexing") // the size check left 4 or 5 cells, and these reads stay inside that
     private fun parseRow(
         line: String,
         separator: Char,
@@ -125,15 +124,16 @@ object RosterParser {
         if (cells.size != EXPECTED_HEADER.size && cells.size != EXPECTED_HEADER.size - 1) {
             return RowResult.Err("expected $expectedSizes $sepLabel cells, got ${cells.size}")
         }
+        val (rawTeamNumber, rawTeamName, rawRound, rawPlayerNameCell) = cells
         val teamNumber =
-            cells[0].trim().toIntOrNull()
-                ?: return RowResult.Err("invalid team_number: '${cells[0]}'")
-        val teamName = cells[1].trim().uppercase()
+            rawTeamNumber.trim().toIntOrNull()
+                ?: return RowResult.Err("invalid team_number: '$rawTeamNumber'")
+        val teamName = rawTeamName.trim().uppercase()
         if (teamName.isEmpty()) return RowResult.Err("team_name is empty")
         val round =
-            cells[2].trim().toIntOrNull()
-                ?: return RowResult.Err("invalid round: '${cells[2]}'")
-        val rawPlayerName = cells[3].trim()
+            rawRound.trim().toIntOrNull()
+                ?: return RowResult.Err("invalid round: '$rawRound'")
+        val rawPlayerName = rawPlayerNameCell.trim()
         if (rawPlayerName.isEmpty()) return RowResult.Err("player_name is empty")
         val playerName = rawPlayerName.toInitCap()
         val ownership =

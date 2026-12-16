@@ -130,11 +130,10 @@ private fun messageArgumentIndex(callable: String, argumentCount: Int): Int? =
         else -> null
     }.takeIf { index -> index == null || index < argumentCount }
 
-@Suppress("ListIndexing") // index is kept only when it is < arguments.size
 private fun messageArgumentOf(expression: KtCallExpression, callable: String): KtExpression? {
     val arguments = expression.valueArguments
     val index = messageArgumentIndex(callable, arguments.size) ?: return null
-    return arguments[index].getArgumentExpression()
+    return arguments.getOrNull(index)?.getArgumentExpression()
 }
 
 private const val MAX_TYPE_DEPTH = 5

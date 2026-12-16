@@ -4,6 +4,7 @@ import com.cwfgw.seasons.SeasonRules
 import com.cwfgw.teams.TeamId
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.bigdecimal.shouldBeGreaterThanOrEquals
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.bigDecimal
@@ -297,8 +298,8 @@ class PayoutTableSpec : FunSpec({
         ) { position, multiplierInt ->
             val multiplier = BigDecimal(multiplierInt)
 
-            @Suppress("ListIndexing") // position is drawn from 1..DEFAULT_PAYOUTS.size
-            val expected = SeasonRules.DEFAULT_PAYOUTS[position - 1].multiply(multiplier)
+            val expected =
+                SeasonRules.DEFAULT_PAYOUTS.getOrNull(position - 1).shouldNotBeNull().multiply(multiplier)
             PayoutTable.tieSplitPayout(position, 1, multiplier, DEFAULT_RULES) shouldBe expected
         }
     }
