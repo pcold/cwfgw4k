@@ -41,9 +41,10 @@ data class ReportCell(
     val round: Int,
     val golferName: String?,
     val golferId: GolferId?,
-    val positionStr: String?,
+    @SerialName("positionStr")
+    val positionLabel: String?,
     /**
-     * Set exactly where [positionStr] is a finish label, which a season cell's top-ten count is not. Position
+     * Set exactly where [positionLabel] is a finish label, which a season cell's top-ten count is not. Position
      * and tie state are read from here, never parsed back out of that label.
      */
     val finish: ReportCellFinish?,

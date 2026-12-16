@@ -12,6 +12,7 @@ import java.util.UUID
  * that raw value is caller input, which is neither echoed nor logged. The standard
  * "log at WARN with throwable" rule applies elsewhere; this is the carve-out.
  */
+@Suppress("CaughtExceptionLogging") // a malformed UUID is absence, and the raw value is caller input
 fun String.toUUIDOrNull(): UUID? =
     try {
         UUID.fromString(this)

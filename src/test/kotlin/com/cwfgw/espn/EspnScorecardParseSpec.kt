@@ -11,7 +11,8 @@ import io.kotest.matchers.shouldBe
 /** Port Royal's pars, holes 1 to 18. */
 private val COURSE_PARS = listOf(4, 5, 3, 4, 4, 4, 5, 3, 4, 4, 4, 4, 3, 4, 4, 3, 5, 4)
 
-private fun parOf(hole: Int): Int = COURSE_PARS[hole - 1]
+private fun parOf(hole: Int): Int =
+    COURSE_PARS.getOrNull(hole - 1) ?: error("hole $hole is outside 1..${COURSE_PARS.size}")
 
 /** One hole as ESPN writes it; [toPar] defaults to what [strokes] scores on the course. */
 private fun espnHole(

@@ -30,7 +30,7 @@ data class EspnCompetitor(
     val espnId: String,
     val name: String,
     val order: Int,
-    val scoreStr: String?,
+    val displayScore: String?,
     val scoreToPar: Int?,
     val totalStrokes: Int?,
     val roundScores: List<Int>,

@@ -139,8 +139,8 @@ class AdminService(
         val skipped = sortedMapOf<Int, SkippedEntry>()
         // Event-id order, not week order: two imports sharing events then take their unique-key entries in one order
         // rather than crossed, which would deadlock instead of answering EspnEventTaken.
-        for (position in labelled.indices.sortedBy { labelled[it].first.espnEventId }) {
-            val (entry, week) = labelled[position]
+        for ((position, weekEntry) in labelled.withIndex().sortedBy { it.value.first.espnEventId }) {
+            val (entry, week) = weekEntry
             val existing = linked[entry.espnEventId]
             if (existing != null) {
                 skipped[position] =

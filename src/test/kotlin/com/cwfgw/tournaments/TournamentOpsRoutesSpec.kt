@@ -113,7 +113,7 @@ private fun competitor(
         espnId = espnId,
         name = name,
         order = order,
-        scoreStr = "-$order",
+        displayScore = "-$order",
         scoreToPar = -order,
         totalStrokes = 280,
         roundScores = listOf(70, 70, 70, 70),

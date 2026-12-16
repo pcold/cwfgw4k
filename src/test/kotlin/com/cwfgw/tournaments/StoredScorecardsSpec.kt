@@ -14,7 +14,11 @@ private fun roundOf(
 ): RoundScorecard? =
     RoundScorecard.of(
         round = round,
-        played = strokes.mapIndexed { index, taken -> HoleScore(hole = index + 1, par = PARS[index], strokes = taken) },
+        played =
+            strokes.mapIndexed { index, taken ->
+                val par = PARS.getOrNull(index) ?: error("a stored round has at most ${PARS.size} holes")
+                HoleScore(hole = index + 1, par = par, strokes = taken)
+            },
         unplayedPar = { hole -> PARS.getOrNull(hole - 1) },
     )
 

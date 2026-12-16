@@ -110,6 +110,9 @@ object RosterParser {
         return null
     }
 
+    private fun requiredCell(cells: List<String>, index: Int): String =
+        cells.getOrNull(index) ?: error("cell $index missing after the size check")
+
     private fun parseRow(
         line: String,
         separator: Char,
@@ -124,15 +127,19 @@ object RosterParser {
         if (cells.size != EXPECTED_HEADER.size && cells.size != EXPECTED_HEADER.size - 1) {
             return RowResult.Err("expected $expectedSizes $sepLabel cells, got ${cells.size}")
         }
+        val rawTeamNumber = requiredCell(cells, 0)
+        val rawTeamName = requiredCell(cells, 1)
+        val rawRound = requiredCell(cells, 2)
+        val rawPlayerNameCell = requiredCell(cells, 3)
         val teamNumber =
-            cells[0].trim().toIntOrNull()
-                ?: return RowResult.Err("invalid team_number: '${cells[0]}'")
-        val teamName = cells[1].trim().uppercase()
+            rawTeamNumber.trim().toIntOrNull()
+                ?: return RowResult.Err("invalid team_number: '$rawTeamNumber'")
+        val teamName = rawTeamName.trim().uppercase()
         if (teamName.isEmpty()) return RowResult.Err("team_name is empty")
         val round =
-            cells[2].trim().toIntOrNull()
-                ?: return RowResult.Err("invalid round: '${cells[2]}'")
-        val rawPlayerName = cells[3].trim()
+            rawRound.trim().toIntOrNull()
+                ?: return RowResult.Err("invalid round: '$rawRound'")
+        val rawPlayerName = rawPlayerNameCell.trim()
         if (rawPlayerName.isEmpty()) return RowResult.Err("player_name is empty")
         val playerName = rawPlayerName.toInitCap()
         val ownership =
