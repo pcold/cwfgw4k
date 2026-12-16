@@ -1,0 +1,38 @@
+name: Version literal guard
+
+# A version written into a Gradle build script bypasses gradle/libs.versions.toml.
+# The allowlist is the set of literals that predate the guard, and it may only
+# shrink. fetch-depth 0 is required to see whether the list grew against the base.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: version-literal-guard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    name: Version literal guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Growth is judged against the base commit. One commit cannot.
+          fetch-depth: 0
+          # The job never pushes. The checkout token in .git/config would be
+          # a live credential on disk.
+          persist-credentials: false
+
+      - name: Does the guard still catch a version literal?
+        run: .github/scripts/version-literal-guard.test.sh
+
+      - name: Refuse a version literal outside the catalog
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: .github/scripts/version-literal-guard.sh "$BASE_SHA"
