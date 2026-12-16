@@ -107,6 +107,34 @@ edit "${block_commented}" 's/branches: 89.5/branches: 50, \/\/* branches: 89.5 *
 block_gone="$(fresh block-gone)"
 edit "${block_gone}" '/thresholds: {/,/},/d'
 
+decoy="$(fresh decoy)"
+cat > "${decoy}/${config}" <<'EOF'
+export default defineConfig({
+  coverageThresholds: {
+    lines: 1,
+    statements: 1,
+    functions: 1,
+    branches: 1,
+  },
+  coveragethresholds: {
+    lines: 1,
+    statements: 1,
+    functions: 1,
+    branches: 1,
+  },
+  test: {
+    coverage: {
+      thresholds: {
+        lines: 93,
+        statements: 93,
+        functions: 93,
+        branches: 89.5,
+      },
+    },
+  },
+});
+EOF
+
 expect 0 "thresholds unchanged"                          "${untouched}"
 expect 0 "a threshold raised"                            "${raised}"
 expect 0 "thresholds added"                              "${added}"
@@ -120,6 +148,7 @@ expect 1 "a threshold dropped"                           "${dropped}"
 expect 1 "the thresholds block removed"                  "${block_gone}"
 expect 1 "a lowered threshold hidden behind a line comment" "${commented}"
 expect 1 "a lowered threshold hidden behind a block comment" "${block_commented}"
+expect 0 "a coverageThresholds decoy is not the floor" "${decoy}"
 
 if [ "${failures}" -ne 0 ]; then
     echo "::error::${failures} case(s) of the vitest threshold guard's own behaviour failed"

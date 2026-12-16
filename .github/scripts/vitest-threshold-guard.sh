@@ -47,7 +47,7 @@ thresholds() {
             print out
         }' |
     awk '
-        /thresholds[[:space:]]*:[[:space:]]*\{/ { inside = 1; $0 = substr($0, index($0, "{") + 1) }
+        /(^|[^A-Za-z0-9_])thresholds[[:space:]]*:[[:space:]]*\{/ { inside = 1; $0 = substr($0, index($0, "{") + 1) }
         inside {
             closed = index($0, "}")
             text = text " " (closed ? substr($0, 1, closed - 1) : $0)

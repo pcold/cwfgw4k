@@ -73,7 +73,7 @@ if [ -n "${duplicates}" ]; then
 fi
 
 if [ "${status}" -eq 0 ]; then
-    echo "migrations landed by ${merge_base:0:12} are untouched and $(wc -l <<< "${all_names}" | tr -d ' ') versions are unique"
+    echo "migrations landed by ${merge_base:0:12} are untouched and $(printf '%s\n' "${all_names}" | grep -c .) versions are unique"
 fi
 
 exit "${status}"

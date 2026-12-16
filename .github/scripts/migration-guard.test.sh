@@ -57,6 +57,21 @@ expect() {
     fi
 }
 
+expect_phrase() {
+    local wanted="$1" phrase="$2" name="$3" repo="$4"
+    local actual
+    cases=$((cases + 1))
+    (cd "${repo}" && "${guard}" main) > "${work}/output" 2>&1
+    actual=$?
+    if [ "${actual}" -eq "${wanted}" ] && grep -F -q -- "${phrase}" "${work}/output"; then
+        echo "ok    ${name}"
+    else
+        echo "::error::${name}: wanted exit ${wanted} and '${phrase}', got ${actual}"
+        sed 's/^/          /' "${work}/output"
+        failures=$((failures + 1))
+    fi
+}
+
 untouched="$(fresh untouched)"
 
 added="$(fresh added)"
@@ -113,6 +128,14 @@ cp "${same_name}/${migrations}/sub/V3__s.sql" "${same_name}/${migrations}/other/
 unreadable="$(fresh unreadable)"
 printf 'create table d (id int);\n' > "${unreadable}/${migrations}/V11.1__d.sql"
 
+empty="${work}/empty"
+mkdir -p "${empty}"
+in_repo "${empty}" init -q -b main
+printf 'none\n' > "${empty}/README"
+in_repo "${empty}" add -A
+in_repo "${empty}" commit -q -m empty
+in_repo "${empty}" checkout -q -b pr
+
 expect 1 "a landed migration's mode changed"           "${mode_only}"
 expect 0 "a new migration in a subfolder"               "${nested_added}"
 expect 1 "a landed migration in a subfolder edited"     "${nested_edited}"
@@ -130,6 +153,7 @@ expect 1 "a new version main took after the fork"       "${races_main}"
 expect 1 "two new migrations on one version"            "${two_new}"
 expect 1 "a zero-padded copy of a landed version"       "${zero_padded}"
 expect 1 "a version that is not an integer"             "${unreadable}"
+expect_phrase 0 "0 versions are unique" "no migrations count as zero versions" "${empty}"
 
 if [ "${failures}" -ne 0 ]; then
     echo "::error::${failures} case(s) of the migration guard's own behaviour failed"
