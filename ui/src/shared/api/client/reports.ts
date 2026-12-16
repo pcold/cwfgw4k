@@ -1,4 +1,4 @@
-import type { GolferHistory, PlayerRankings, Rankings, WeeklyReport } from '../types';
+import type { GolferHistory, PlayerRankings, Rankings, WeeklyReport } from '@/shared/api/types';
 import { getJson } from './core';
 
 export const reportsApi = {

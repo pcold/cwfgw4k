@@ -124,6 +124,104 @@ class ArchitectureSpec : FunSpec({
             uiTopLevelBuckets().shouldBeEmpty()
         }
     }
+
+    test("CallLogging is named only in RequestLogging") {
+        val leaks = production.files.flatMap { file -> file.linesWhere { line -> bareCallLogging(file.name, line) } }
+
+        withClue("call installRequestLogging(); it is the only install(CallLogging)") {
+            leaks.shouldBeEmpty()
+        }
+    }
+
+    test("a CallLogging mention outside RequestLogging is a leak, and the wrapper is not") {
+        bareCallLogging("Routes", "install(CallLogging) { }") shouldBe true
+        bareCallLogging("RequestLogging", "install(CallLogging) { }") shouldBe false
+        bareCallLogging("Routes", "installRequestLogging()") shouldBe false
+    }
+
+    test("the request log line keeps the Cloud Logging metric shape") {
+        val source = Files.readString(repoRoot.resolve("src/main/kotlin/com/cwfgw/http/RequestLogging.kt"))
+
+        withClue("ops/ matches this line; change the dashboard in the same change") {
+            requestLogShape(source) shouldBe true
+        }
+    }
+
+    test("a log line without method, route, status, and duration_ms is not that metric") {
+        requestLogShape("cwfgw4k.request method=GET route=/health status=200 duration_ms=1") shouldBe true
+        requestLogShape("install(CallLogging) { level = Level.INFO }") shouldBe false
+    }
+
+    test("String.toXId does not mention DomainError or the http package") {
+        val leaks =
+            production
+                .functions()
+                .filter { function ->
+                    STRING_ID_PARSER.matches(function.name) && function.receiverType?.name == "String"
+                }.filter { function -> idParserMentionsHttp(function.text) }
+                .map { function -> "${function.containingFile.projectPath} → ${function.name}" }
+
+        withClue("String.toXId returns null; the route throws DomainError.Validation") {
+            leaks.shouldBeEmpty()
+        }
+    }
+
+    test("an id parser that names DomainError is a leak") {
+        idParserMentionsHttp("fun String.toTeamId(): TeamId? = null") shouldBe false
+        idParserMentionsHttp("fun String.toTeamId(): TeamId? = throw DomainError.Validation(\"bad\")") shouldBe true
+        idParserMentionsHttp("import com.cwfgw.http.DomainError") shouldBe true
+    }
+
+    test("JDBC is not wrapped in withContext inside a repository or service") {
+        val leaks =
+            production.files
+                .filter { file -> repositoryOrService(file.name) }
+                .flatMap { file -> file.linesWhere { line -> jdbcDispatcherHop(file.name, line) } }
+
+        withClue("JDBC stays on Transactor's pool-sized dispatcher; withContext(Dispatchers.IO) there is unbounded") {
+            leaks.shouldBeEmpty()
+        }
+    }
+
+    test("withContext around JDBC is a leak, and BCrypt on Dispatchers.Default is not") {
+        jdbcDispatcherHop("TeamRepository", "withContext(Dispatchers.IO) { query() }") shouldBe true
+        jdbcDispatcherHop("TeamRepository", "withContext(hashing) { query() }") shouldBe true
+        jdbcDispatcherHop("TeamService", "withContext(Dispatchers.IO) { query() }") shouldBe true
+        jdbcDispatcherHop("AuthService", "withContext(hashing) { BCrypt.verifyer() }") shouldBe false
+        jdbcDispatcherHop("DebugRoutes", "withContext(Dispatchers.IO) { dump() }") shouldBe false
+    }
+
+    test("a repository does not name DSLContext") {
+        val leaks =
+            production.files
+                .filter { file -> file.isRepository() }
+                .flatMap { file -> file.linesWhere { line -> dslContextInRepository(file.name, line) } }
+
+        withClue("read ctx.dsl inside context(ctx: TransactionContext); do not take a DSLContext") {
+            leaks.shouldBeEmpty()
+        }
+    }
+
+    test("a DSLContext parameter on a repository is a leak") {
+        dslContextInRepository("TeamRepository", "class Jooq(private val dsl: DSLContext)") shouldBe true
+        dslContextInRepository("TeamRepository", "val rows = ctx.dsl.selectFrom(TEAMS)") shouldBe false
+        dslContextInRepository("TeamService", "class Svc(private val dsl: DSLContext)") shouldBe false
+    }
+
+    test("production code does not name JsonObject or JsonElement") {
+        val leaks = production.files.flatMap { file -> file.linesWhere { line -> jsonAstType(line) } }
+
+        withClue("define a @Serializable schema; JsonObject and JsonElement are not a domain type") {
+            leaks.shouldBeEmpty()
+        }
+    }
+
+    test("JsonObject is a leak and encodeJsonElement is not") {
+        jsonAstType("val body: JsonObject = JsonObject(emptyMap())") shouldBe true
+        jsonAstType("fun read(): JsonElement = error(\"x\")") shouldBe true
+        jsonAstType("encoder.encodeJsonElement(JsonUnquotedLiteral(text))") shouldBe false
+        jsonAstType("decoder.decodeJsonElement().jsonPrimitive.content") shouldBe false
+    }
 })
 
 private val STRING_ID_PARSER = Regex("""to[A-Z][A-Za-z0-9]*Id""")
@@ -193,6 +291,53 @@ private fun KoFileDeclaration.importsWhere(predicate: (String) -> Boolean): List
 private fun KoFileDeclaration.linesMatching(pattern: Regex): List<String> =
     text.lines().mapIndexedNotNull { index, line ->
         pattern.find(line)?.let { match -> "$projectPath:${index + 1} → ${match.value}" }
+    }
+
+private val CALL_LOGGING = Regex("""\bCallLogging\b""")
+
+private val WITH_CONTEXT = Regex("""\bwithContext\s*\(""")
+
+private val DISPATCHERS_IO = Regex("""\bwithContext\s*\(\s*Dispatchers\.IO\b""")
+
+private val DSL_CONTEXT = Regex("""\bDSLContext\b""")
+
+private val JSON_AST_TYPE = Regex("""\bJson(?:Object|Element)\b""")
+
+private val REQUEST_LOG_SHAPE =
+    Regex("""cwfgw4k\.request method=\S+ route=\S+ status=\S+ duration_ms=\S+""")
+
+private fun bareCallLogging(
+    declarationName: String,
+    line: String,
+): Boolean = declarationName != "RequestLogging" && CALL_LOGGING.containsMatchIn(line)
+
+private fun requestLogShape(source: String): Boolean = REQUEST_LOG_SHAPE.containsMatchIn(source)
+
+private fun idParserMentionsHttp(text: String): Boolean = "DomainError" in text || "com.cwfgw.http" in text
+
+private fun repositoryOrService(declarationName: String): Boolean =
+    declarationName.endsWith("Repository") || declarationName.endsWith("Service")
+
+private fun jdbcDispatcherHop(
+    declarationName: String,
+    line: String,
+): Boolean =
+    when {
+        declarationName.endsWith("Repository") -> WITH_CONTEXT.containsMatchIn(line)
+        declarationName.endsWith("Service") -> DISPATCHERS_IO.containsMatchIn(line)
+        else -> false
+    }
+
+private fun dslContextInRepository(
+    declarationName: String,
+    line: String,
+): Boolean = declarationName.endsWith("Repository") && DSL_CONTEXT.containsMatchIn(line)
+
+private fun jsonAstType(line: String): Boolean = JSON_AST_TYPE.containsMatchIn(line)
+
+private fun KoFileDeclaration.linesWhere(predicate: (String) -> Boolean): List<String> =
+    text.lines().mapIndexedNotNull { index, line ->
+        if (predicate(line)) "$projectPath:${index + 1}" else null
     }
 
 /**

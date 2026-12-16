@@ -22,13 +22,21 @@ const PRODUCTION_FILE = 'src/main.tsx';
 const TEST_FILE = 'src/App.test.tsx';
 const CLIENT_FILE = 'src/shared/api/client/core.ts';
 const BUTTON_FILE = 'src/shared/components/Button.tsx';
+const CLIENT_SLICE_FILE = 'src/shared/api/client/auth.ts';
+const DESIGN_DOC_FILE = 'src/index.css.test.ts';
 const GOVERNED_FILES: readonly string[] = [PRODUCTION_FILE, TEST_FILE, CLIENT_FILE, BUTTON_FILE];
+const WARMED_FILES: readonly string[] = [...GOVERNED_FILES, CLIENT_SLICE_FILE, DESIGN_DOC_FILE];
 
 const BANNED_IMPORT_LINES: readonly string[] = [
   "import { debounce } from 'lodash';",
   "import { fireEvent } from '@testing-library/react';",
   "import { css } from '@emotion/css';",
   "import styles from './App.module.css';",
+  "import { createStore } from 'redux';",
+  "import { create } from 'zustand';",
+  "import { atom } from 'jotai';",
+  "import { Formik } from 'formik';",
+  "import { useForm } from 'react-hook-form';",
 ];
 
 const ANGLE_BRACKET_CAST_LINE = "export const count = <number>JSON.parse('1');";
@@ -131,7 +139,7 @@ const lintFixture = async (lines: readonly string[], hostFile: string): Promise<
 
 // A fixture stands in for a file that really exists: the project service cannot resolve a synthetic path.
 beforeAll(async () => {
-  for (const hostFile of GOVERNED_FILES) {
+  for (const hostFile of WARMED_FILES) {
     await eslint.lintText('export {};', { filePath: uiPath(hostFile) });
   }
 }, COLD_START_TIMEOUT_MS);
@@ -276,5 +284,62 @@ describe('the filled-button ban in eslint.config.js', () => {
     const messages = await lintFixture(fillLines, hostFile);
 
     expect(fillReports(messages, fillLines)).toEqual([]);
+  });
+});
+
+const QUERY_KEY_LITERAL_LINES: readonly string[] = [
+  "export const listed = { queryKey: ['golfers'] };",
+  "export const asserted = { queryKey: ['golfers'] as const };",
+];
+
+const QUERY_KEY_INDIRECT_LINES: readonly string[] = [
+  "const key = ['golfers'] as const;",
+  'export const listed = { queryKey: key };',
+];
+
+const PARENT_IMPORT_LINE = "import type { User } from '../types';";
+const ALIAS_IMPORT_LINE = "import type { User } from '@/shared/api/types';";
+const DESIGN_DOC_IMPORT_LINE = "import designMd from '../../DESIGN.md?raw';";
+const SLICE_IMPORT_LINE = "import { getJson } from '@/shared/api/client/core';";
+const API_OBJECT_IMPORT_LINE = "import { api } from '@/shared/api/client';";
+
+describe('query keys, parent imports, and api slices in eslint.config.js', () => {
+  it.each(WARMED_FILES)('reports a queryKey array literal in %s', async (hostFile) => {
+    const messages = await lintFixture(QUERY_KEY_LITERAL_LINES, hostFile);
+
+    expect(reportedLines(messages, 'no-restricted-syntax', QUERY_KEY_LITERAL_LINES)).toEqual(QUERY_KEY_LITERAL_LINES);
+  });
+
+  it('allows a queryKey that is not an array literal', async () => {
+    const messages = await lintFixture(QUERY_KEY_INDIRECT_LINES, PRODUCTION_FILE);
+
+    expect(reportedLines(messages, 'no-restricted-syntax', QUERY_KEY_INDIRECT_LINES)).toEqual([]);
+  });
+
+  it('reports a parent import and allows the alias', async () => {
+    const lines = [PARENT_IMPORT_LINE, ALIAS_IMPORT_LINE];
+    const messages = await lintFixture(lines, CLIENT_SLICE_FILE);
+
+    expect(reportedLines(messages, 'no-restricted-syntax', lines)).toEqual([PARENT_IMPORT_LINE]);
+  });
+
+  it('allows the design-doc raw import, which sits outside the @/ root', async () => {
+    const messages = await lintFixture([DESIGN_DOC_IMPORT_LINE], DESIGN_DOC_FILE);
+
+    expect(reportedLines(messages, 'no-restricted-syntax', [DESIGN_DOC_IMPORT_LINE])).toEqual([]);
+  });
+
+  it.each([PRODUCTION_FILE, TEST_FILE, BUTTON_FILE])('reports an api slice import in %s', async (hostFile) => {
+    const messages = await lintFixture([SLICE_IMPORT_LINE], hostFile);
+
+    expect(reportedLines(messages, 'no-restricted-imports', [SLICE_IMPORT_LINE])).toEqual([SLICE_IMPORT_LINE]);
+  });
+
+  it('allows the api object and a slice file importing its sibling core', async () => {
+    const objectMessages = await lintFixture([API_OBJECT_IMPORT_LINE], PRODUCTION_FILE);
+    const siblingMessages = await lintFixture(["import { getJson } from './core';"], CLIENT_SLICE_FILE);
+
+    expect(reportedLines(objectMessages, 'no-restricted-imports', [API_OBJECT_IMPORT_LINE])).toEqual([]);
+    expect(reportedLines(siblingMessages, 'no-restricted-imports', ["import { getJson } from './core';"])).toEqual([]);
   });
 });

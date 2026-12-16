@@ -1,4 +1,4 @@
-import { notifySessionExpired } from '../sessionExpiry';
+import { notifySessionExpired } from '@/shared/api/sessionExpiry';
 
 const BASE = '/api/v1';
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { onSessionExpired } from '../sessionExpiry';
+import { onSessionExpired } from '@/shared/api/sessionExpiry';
 import { ApiError, deleteNoContent, getJson, postJson } from './core';
 import { api } from './index';
 
