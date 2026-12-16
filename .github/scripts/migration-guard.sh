@@ -30,14 +30,16 @@ status=0
 # --no-renames turns a rename into a delete of the landed file. Lowercase `a`
 # excludes additions, leaving every kind of change to a file the base holds.
 # Content-identical M is a mode change. Flyway ignores the bit, so the fix is
-# restoring it rather than writing a new migration.
+# restoring it. A delete is the same repair: put the landed file back. A
+# content edit is a new migration.
 while IFS=$'\t' read -r change path; do
     if [ "${change}" = "M" ] && [ -f "${path}" ] && cmp -s <(git show "${merge_base}:${path}") "${path}"; then
         echo "::error::${path} landed before this branch and its mode changed; restore the original mode"
-        status=1
-        continue
+    elif [ "${change}" = "D" ]; then
+        echo "::error::${path} landed before this branch and was deleted; restore it instead of removing it"
+    else
+        echo "::error::${path} landed before this branch and is changed (${change}); write a new migration instead"
     fi
-    echo "::error::${path} landed before this branch and is changed (${change}); write a new migration instead"
     status=1
 done < <(git diff --name-status --no-renames --diff-filter=a "${merge_base}" -- ":(glob)${migrations}/**/V*.sql")
 

@@ -148,7 +148,11 @@ expect 1 "a landed migration's SQL edited"              "${body_edited}"
 expect 1 "only a landed migration's comment edited"     "${comment_edited}"
 expect 1 "a landed migration edited and committed"      "${committed_edit}"
 expect 1 "a landed migration deleted"                   "${deleted}"
+expect_phrase 1 "V2__b.sql landed before this branch and was deleted; restore it" \
+    "a deleted migration says to restore the file" "${deleted}"
 expect 1 "a landed migration renamed"                   "${renamed}"
+expect_phrase 1 "V2__b.sql landed before this branch and was deleted; restore it" \
+    "a renamed migration says to restore the landed file" "${renamed}"
 expect 1 "a new version main took after the fork"       "${races_main}"
 expect 1 "two new migrations on one version"            "${two_new}"
 expect 1 "a zero-padded copy of a landed version"       "${zero_padded}"
