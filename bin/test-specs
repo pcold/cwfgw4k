@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+# Runs whole Kotest specs by simple name, plus every Sweep-tagged spec, and proves each one ran.
+# See `bin/test-specs --help`.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+usage() {
+  cat <<'EOF'
+Usage: bin/test-specs <SpecName>... [-- <gradle arg>...]
+
+  1. resolves each simple spec name to its fully-qualified name and Gradle project through
+     git ls-files (untracked included), and adds every spec whose body calls tags(Sweep)
+  2. waits for the machine's Gradle lock, which bin/gate shares
+  3. runs ./gradlew ktlintFormat on its own
+  4. runs one ./gradlew <project>:test --tests <FQN>... --rerun-tasks over the union
+  5. fails unless every spec wrote a fresh TEST-<FQN>.xml with tests>0 and a non-zero time
+  6. runs ./gradlew ktlintKotlinScriptCheck for a changed .kts and ktlintCheck detekt for a
+     changed .kt, changed meaning against the merge base with origin/main, untracked files included
+
+Names are simple class names: a wildcard or a comma list is refused, since Gradle and Kotest
+both answer one with a green run of nothing. For one test inside a spec, call ./gradlew with
+-Dkotest.filter.tests directly.
+
+Exit: 0 passed, 1 the test run was red, 2 usage, 3 a spec ran no tests, 4 the lint run was red.
+
+Env:
+  CWF_GRADLE_LOCK  the Gradle lock (default: /tmp/cwf-gradle.lock)
+
+The lock is bin/gate's; its Lock section says how it is taken with flock(1) and without it.
+Never run `flock <lock> bin/test-specs`: it takes the lock again on a new descriptor and waits
+on its own wrapper forever.
+EOF
+}
+
+say() { echo "bin/test-specs: $*"; }
+refuse() {
+  say "$1" >&2
+  exit 2
+}
+
+names=()
+gradle_args=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    --)
+      shift
+      gradle_args=("$@")
+      break
+      ;;
+    *) names+=("$1") ;;
+  esac
+  shift
+done
+
+[[ ${#names[@]} -gt 0 ]] || {
+  usage >&2
+  exit 2
+}
+
+for name in "${names[@]}"; do
+  case "${name}" in
+    *[*?]*) refuse "'${name}' is a wildcard; --tests matches nothing with one. Name each spec." ;;
+    *,*) refuse "'${name}' is a comma list; it matches nothing. Pass each spec as its own argument." ;;
+  esac
+  [[ "${name}" =~ ^[A-Z][A-Za-z0-9_]*$ ]] || refuse "'${name}' is not a simple spec class name"
+done
+for arg in ${gradle_args[@]+"${gradle_args[@]}"}; do
+  case "${arg}" in
+    --tests* | *kotest.filter.*) refuse "'${arg}' narrows the run; bin/test-specs owns the filter" ;;
+  esac
+done
+
+describe() {
+  local file="$1" package task
+  package="$(sed -n 's/^package //p' "${file}" | head -1)"
+  task=":test"
+  [[ "${file}" == src/test/* ]] || task=":${file%%/src/test/*}:test"
+  echo "${task} ${package:+${package}.}$2"
+}
+
+resolve() {
+  local name="$1" file sources=()
+  while IFS= read -r file; do
+    sources+=("${file}")
+  done < <(git ls-files -co --exclude-standard -- "src/test/*/${name}.kt" "*/src/test/*/${name}.kt")
+  file="$(grep -slE "^(internal )?class ${name}\b" ${sources[@]+"${sources[@]}"} /dev/null || true)"
+  case "$(grep -c . <<<"${file}")" in
+    0) refuse "no test source declares class ${name}" ;;
+    1) ;;
+    *) refuse "class ${name} is declared in more than one test source: ${file//$'\n'/ }" ;;
+  esac
+  describe "${file}" "${name}"
+}
+
+# sweep: by the class each tagged file declares, not its file name. -s, because ls-files also lists
+# a tracked file deleted from the worktree.
+sweep() {
+  local file classes
+  git ls-files -co --exclude-standard -- 'src/test/*.kt' '*/src/test/*.kt' |
+    { xargs grep -slE '^[[:space:]]*tags\(([^)]*, *)?Sweep\b' || true; } |
+    while IFS= read -r file; do
+      classes="$(sed -nE 's/^(internal )?class ([A-Za-z0-9_]+).*/\2/p' "${file}")"
+      [[ "$(grep -c . <<<"${classes}")" -eq 1 ]] ||
+        refuse "${file} calls tags(Sweep) but declares $(grep -c . <<<"${classes}") top-level classes"
+      describe "${file}" "${classes}"
+    done
+}
+
+targets="$(
+  for name in "${names[@]}"; do resolve "${name}"; done
+  sweep
+)"
+targets="$(LC_ALL=C sort -u <<<"${targets}")"
+say "specs: $(cut -d' ' -f2 <<<"${targets}" | tr '\n' ' ')"
+
+# shellcheck source=bin/lib/gradle-lock.sh
+. bin/lib/gradle-lock.sh
+take_gradle_lock "$(gradle_lock_path)"
+
+./gradlew ktlintFormat ${gradle_args[@]+"${gradle_args[@]}"}
+
+# Sorted by task, so each task's --tests follow it: an option binds to the task before it.
+test_command=()
+previous=""
+while read -r task fqn; do
+  [[ "${task}" == "${previous}" ]] || test_command+=("${task}")
+  test_command+=(--tests "${fqn}")
+  previous="${task}"
+done <<<"${targets}"
+
+xml() {
+  local project="${1%:test}"
+  project="${project#:}"
+  echo "${project:+${project}/}build/test-results/test/TEST-${2}.xml"
+}
+
+# Deleted first, so a report that exists afterwards is this run's.
+while read -r task fqn; do rm -f "$(xml "${task}" "${fqn}")"; done <<<"${targets}"
+if ! ./gradlew "${test_command[@]}" --rerun-tasks ${gradle_args[@]+"${gradle_args[@]}"}; then
+  say "RED: the test run failed"
+  exit 1
+fi
+
+unrun=0
+while read -r task fqn; do
+  report="$(xml "${task}" "${fqn}")"
+  suite="$(grep -m1 '<testsuite ' "${report}" 2>/dev/null || true)"
+  tests="$(sed -nE 's/.* tests="([0-9]+)".*/\1/p' <<<"${suite}")"
+  time="$(sed -nE 's/.* time="([0-9.]+)".*/\1/p' <<<"${suite}")"
+  if [[ -z "${suite}" ]]; then
+    say "${fqn} wrote no ${report}; the filter matched nothing" >&2
+    unrun=1
+  elif [[ "${tests:-0}" -eq 0 ]] || [[ ! "${time}" =~ [1-9] ]]; then
+    say "${fqn} ran no test bodies (tests=${tests:-?} time=${time:-?})" >&2
+    unrun=1
+  else
+    say "${fqn}: tests=${tests} time=${time}"
+  fi
+done <<<"${targets}"
+[[ "${unrun}" -eq 0 ]] || exit 3
+
+base="$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD)"
+changed="$({
+  git diff --name-only "${base}"
+  git ls-files --others --exclude-standard
+})"
+lint=()
+grep -qE '\.kts$' <<<"${changed}" && lint+=(ktlintKotlinScriptCheck)
+grep -qE '\.kt$' <<<"${changed}" && lint+=(ktlintCheck detekt)
+if [[ ${#lint[@]} -gt 0 ]]; then
+  if ! ./gradlew "${lint[@]}" ${gradle_args[@]+"${gradle_args[@]}"}; then
+    say "RED: ${lint[*]} failed"
+    exit 4
+  fi
+fi
+
+say "PASSED"

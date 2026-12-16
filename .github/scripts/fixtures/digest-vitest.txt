@@ -1,0 +1,26 @@
+> Task :uiTest
+
+> ui@0.0.0 test:coverage
+> vitest run --coverage
+
+ ✓ src/features/auth/LoginModal.test.tsx (3 tests) 5ms
+ ❯ src/features/auth/LoginModal.test.tsx (4 tests | 1 failed) 80ms
+   × rejects an empty password 40ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/auth/LoginModal.test.tsx > LoginModal > rejects an empty password
+TestingLibraryElementError: Unable to find an element with the text: Password is required
+
+ Test Files  1 failed | 12 passed (13)
+      Tests  1 failed | 40 passed (41)
+
+> Task :uiTest FAILED
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':uiTest'.
+> Process 'command '/home/runner/work/cwfgw4k/cwfgw4k/.gradle/nodejs/node-v24.4.0-linux-x64/bin/npm'' finished with non-zero exit value 1
+
+BUILD FAILED in 1m 11s

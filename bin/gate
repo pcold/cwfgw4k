@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# The local twin of CI's `gradle check` job, run over the committed tree. See `bin/gate --help`.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+usage() {
+  cat <<'EOF'
+Usage: bin/gate [<gradle arg>...]
+
+Verifies the committed tree the way CI's gradle check job does:
+  1. refuses a dirty tree, then waits for the machine's Gradle lock (see Lock)
+  2. runs npm ci in ui/ when ui/package-lock.json changed since this worktree's last gate
+  3. runs ./gradlew ktlintFormat and npm run format, and stops if either rewrote a file
+  4. deletes every module's TEST-*.xml, then runs ./gradlew check --rerun-tasks into this
+     branch's log, which it overwrites
+  5. fails if the tree changed under the run, if .github/scripts/assert-gate-tasks-ran-bare.sh
+     rejects the log, or if the log's BUILD line is not BUILD SUCCESSFUL
+  6. on a red run, copies every TEST-*.xml this run wrote to a timestamped directory, and, when
+     .github/scripts/summarize-gate.sh is present, prints its digest of the log
+
+Every ./gradlew call gets -g <gate home> and the gradle args given here, e.g.
+  bin/gate --max-workers=2 -PtestForks=1
+
+Exit: 0 passed, 1 red, 3 dirty tree, 4 a formatter rewrote files,
+      5 the tree changed during the gate.
+
+Env:
+  CWF_GATE_GRADLE_HOME  Gradle user home for -g (default: ~/.gradle-gate)
+  CWF_GRADLE_LOCK       the Gradle lock (default: /tmp/cwf-gradle.lock)
+
+Lock: bin/gate and bin/test-specs queue on one lock per machine.
+  With flock(1) on PATH, they flock the lock file itself, as `flock <lock> ./gradlew` does, so
+  they queue with every other build on the box. Never run `flock <lock> bin/gate`: the gate takes
+  the lock again on a new descriptor and waits on its own wrapper forever.
+  Without flock (macOS), they mkdir <lock>.d and write their pid into it, remove it on exit or
+  HUP/INT/TERM, and take it over when that pid is dead, or when the dir has had no pid for over a
+  minute.
+  The two forms do not see each other, so a machine keeps every build on one: a flock and a
+  <lock>.d can both be held at once.
+EOF
+}
+
+case "${1:-}" in
+  -h | --help)
+    usage
+    exit 0
+    ;;
+esac
+
+say() { echo "bin/gate: $*"; }
+
+# shellcheck source=bin/lib/gradle-lock.sh
+. bin/lib/gradle-lock.sh
+
+dirt() { git status --porcelain --untracked-files=all; }
+
+if [[ -n "$(dirt)" ]]; then
+  say "the tree is dirty; commit or remove these first, since the gate verifies a commit:" >&2
+  dirt >&2
+  exit 3
+fi
+
+common_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
+state_dir="${common_dir}/cwf-gate"
+branch="$(git branch --show-current)"
+branch_key="${branch:-detached-$(git rev-parse --short HEAD)}"
+branch_key="${branch_key//\//_}"
+log="${state_dir}/logs/${branch_key}.log"
+gate_home="${CWF_GATE_GRADLE_HOME:-${HOME}/.gradle-gate}"
+mkdir -p "${state_dir}/logs" "${gate_home}"
+
+take_gradle_lock "$(gradle_lock_path)"
+
+gradle() { ./gradlew -g "${gate_home}" "$@"; }
+
+# Per worktree, because node_modules is.
+npm_stamp="$(git rev-parse --path-format=absolute --git-dir)/cwf-gate-npm-lock"
+lock_hash="$(git hash-object ui/package-lock.json)"
+if [[ ! -d ui/node_modules ]] || [[ "$(cat "${npm_stamp}" 2>/dev/null)" != "${lock_hash}" ]]; then
+  say "ui/package-lock.json changed since this worktree's last gate; running npm ci"
+  (cd ui && npm ci)
+  echo "${lock_hash}" > "${npm_stamp}"
+fi
+
+gradle ktlintFormat "$@"
+(cd ui && npm run format)
+if [[ -n "$(dirt)" ]]; then
+  say "the formatters rewrote these files; review and commit them, then gate again:" >&2
+  dirt >&2
+  exit 4
+fi
+
+commit="$(git rev-parse HEAD)"
+tree="$(git rev-parse 'HEAD^{tree}')"
+say "verifying tree ${tree} (commit ${commit}) on ${branch_key}"
+say "log: ${log}"
+
+# Copied aside on red, and fed to summarize-gate.sh when that script is present.
+test_results() {
+  find . \( -name node_modules -o -name .git \) -prune -o -path '*/build/*test-results*/TEST-*.xml' -type f -print
+}
+
+# Deleted first, so a red before :test copies no earlier run's failures.
+test_results | while IFS= read -r suite; do rm -f "${suite}"; done
+
+set +e
+gradle check --rerun-tasks "$@" 2>&1 | tee "${log}"
+gradle_status="${PIPESTATUS[0]}"
+set -e
+
+red() {
+  local results
+  results="${state_dir}/results/${branch_key}-$(date +%Y%m%dT%H%M%S)"
+  mkdir -p "${results}"
+  test_results | while IFS= read -r suite; do
+    mkdir -p "${results}/$(dirname "${suite}")"
+    cp "${suite}" "${results}/${suite}"
+  done
+  if [[ -f .github/scripts/summarize-gate.sh ]]; then
+    GATE_RESULT=failure .github/scripts/summarize-gate.sh "${log}" . > "${log}.digest.md"
+    cat "${log}.digest.md"
+  fi
+  say "test results copied to ${results}"
+  say "RED: $1. Log: ${log}"
+  exit "${2:-1}"
+}
+
+if [[ -n "$(dirt)" ]] || [[ "$(git rev-parse 'HEAD^{tree}')" != "${tree}" ]]; then
+  dirt >&2
+  red "the tree changed during the gate, so this run verified no commit" 5
+fi
+
+build_line="$(grep -m1 -E '^BUILD (SUCCESSFUL|FAILED)' "${log}" || true)"
+if [[ "${build_line}" != "BUILD SUCCESSFUL"* ]] || [[ "${gradle_status}" -ne 0 ]]; then
+  red "${build_line:-the log has no BUILD line} (gradle exit ${gradle_status})"
+fi
+
+if ! .github/scripts/assert-gate-tasks-ran-bare.sh settings.gradle.kts "${log}"; then
+  red "a gate task did not run bare"
+fi
+
+say "PASSED tree ${tree} (commit ${commit}): ${build_line}"
