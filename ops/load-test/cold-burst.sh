@@ -4,7 +4,7 @@
 # staging environment at the same CPU/memory profile as prod, force a
 # fresh instance for each iteration, fire a tiny burst of parallel
 # requests against the report endpoints, and record per-request HTTP
-# code + latency. Used to verify CWF-24 and to bisect any future regress.
+# code + latency. Used to verify the dispatcher fix and to bisect any future regress.
 #
 # What the wedge actually is: jOOQ's transactionCoroutine bridges the
 # reactive transaction publisher to coroutines on top of blocking JDBC.
@@ -15,8 +15,8 @@
 # on. The awaiting coroutines are parked on a Reactor subscriber
 # (not a Kotlin-native suspension), so DebugProbes can't see them.
 # Symptoms: requests log cache event=fetch-enter and then nothing for
-# 90s; no thread carries app code; Hikari sits idle. Fixed by CWF-24
-# (wrap Transactor methods in withContext(Dispatchers.IO)).
+# 90s; no thread carries app code; Hikari sits idle. The fix wraps
+# Transactor methods in withContext(Dispatchers.IO).
 #
 # This is concurrency-shaped, not cold-shaped. Cold start was the
 # reliable repro because per-request latency is higher on a cold
@@ -41,11 +41,11 @@
 # we want to exercise.
 #
 # Default profile matches prod (1Gi / 2 vCPU, min-instances=0,
-# concurrency=20). Pass `-C 1` to drop to the sharper pre-CWF-24 profile
+# concurrency=20). Pass `-C 1` to drop to the sharper one-vCPU profile
 # for regression testing — the wedge is structurally still possible at
 # either CPU count (Dispatchers.Default = max(2, #CPUs) = 2 in both
 # cases), but the 1-vCPU profile widens the overlap window so a
-# regressed CWF-24 fix fails fast and obviously instead of probabilistically.
+# regressed dispatcher fix fails fast and obviously instead of probabilistically.
 #
 # Cost: roughly $1-2 base (Cloud SQL clone), plus a few minutes of
 # Cloud Run time. Far cheaper than running stress for an hour.
@@ -69,8 +69,8 @@ IMAGE_REPO=${REGION}-docker.pkg.dev/${PROJECT}/cwfgw4k/cwfgw4k:latest
 ITERATIONS=3
 PARALLEL=4
 MEMORY=1Gi
-# Defaults match current prod (1Gi / 2 vCPU after CWF-24). Pass `-C 1` to
-# repro the dispatcher-starvation wedge at the sharper pre-CWF-24 profile
+# Defaults match current prod (1Gi / 2 vCPU). Pass `-C 1` to
+# repro the dispatcher-starvation wedge at the sharper one-vCPU profile
 # — useful as a regression check that the fix still holds.
 CPU=2
 CONCURRENCY=20
@@ -88,7 +88,7 @@ while [[ $# -gt 0 ]]; do
     -c) CONCURRENCY=$2; shift 2 ;;
     -s) SEASON_ID=$2; shift 2 ;;
     -T) TOURNAMENT_ID=$2; shift 2 ;;
-    # CWF-23 bisect: `live` hits ?live=true (the wedge path); `nonlive` hits the
+    # Mode bisect: `live` hits ?live=true (the wedge path); `nonlive` hits the
     # same routes without the overlay query so the burst exercises only
     # gatherReport/jOOQ. Wedge in both modes → jOOQ transactionCoroutine bridge;
     # wedge only in live → the live-overlay path (ESPN/Caffeine).
@@ -191,7 +191,7 @@ echo "==> season=$SEASON_ID tournament=$TOURNAMENT_ID (?live=true overlays it on
 # loads the overlay's context, and the ESPN previews (via Caffeine) run after
 # it closes. The rollups carry no `through`, so they never overlay and go
 # through the response cache, as every target does in `nonlive` mode.
-# Comparing wedge rates between the two modes is the CWF-23 bisect.
+# Comparing wedge rates between the two modes is the live/nonlive bisect.
 case $MODE in
   live) QS="?live=true" ;;
   nonlive) QS="" ;;

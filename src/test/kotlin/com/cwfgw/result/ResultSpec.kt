@@ -24,11 +24,12 @@ class ResultSpec : FunSpec({
     }
 
     test("getOrElse on Err invokes the handler with the error") {
+        val err: Result<Int, TestError> = Result.Err(TestError.Malformed("nope"))
         val out: Int =
-            (Result.Err(TestError.Malformed("nope")) as Result<Int, TestError>).getOrElse { err ->
-                when (err) {
+            err.getOrElse { failure ->
+                when (failure) {
                     TestError.Missing -> 0
-                    is TestError.Malformed -> err.reason.length
+                    is TestError.Malformed -> failure.reason.length
                 }
             }
 
@@ -43,8 +44,9 @@ class ResultSpec : FunSpec({
 
     test("map on Err passes through without invoking the transform") {
         var transformCalls = 0
+        val err: Result<Int, TestError> = Result.Err(TestError.Missing)
         val out: Result<Int, TestError> =
-            (Result.Err(TestError.Missing) as Result<Int, TestError>).map {
+            err.map {
                 transformCalls += 1
                 it + 1
             }
@@ -68,8 +70,9 @@ class ResultSpec : FunSpec({
 
     test("flatMap on Err passes through without invoking the transform") {
         var transformCalls = 0
+        val err: Result<Int, TestError> = Result.Err(TestError.Missing)
         val out: Result<Int, TestError> =
-            (Result.Err(TestError.Missing) as Result<Int, TestError>).flatMap {
+            err.flatMap {
                 transformCalls += 1
                 Result.Ok(it + 1)
             }

@@ -163,29 +163,22 @@ These are the most-often-missed patterns. Grep / scan for each.
 
 **Backend (Kotlin):**
 
-- `!!` anywhere in production code, and `.let { it!! }` workarounds.
 - `var` in production code (not test fixtures, not tight loops with
   justification).
-- `var` properties on data classes (always wrong).
 - A private-constructor `data class` without `@ConsistentCopyVisibility`
   (src/CLAUDE.md → Data Classes and Sealed Hierarchies).
 - `return` from inside a non-inline lambda (non-local return).
 - Missing KDoc on new public types/functions that cross module boundaries.
 - Embedded type names in identifiers (e.g. `employeeList: List<Employee>`,
   `managerOpt: Employee?`).
-- `runCatching { }`, `runBlocking { }` outside main/tests, catching `Throwable`
-  or bare `Exception` outside `installErrorHandling()`.
 - New Gradle dependencies / version catalog entries introduced silently.
-- `as` unsafe casts (use `as?` with null handling, or restructure).
-- `.first()` / `.single()` / `list[0]` on collections that may be empty.
+- `list[0]` on a collection that may be empty.
 - `lateinit` outside framework-imposed initialization.
-- `@Throws`, `arrow.*` imports, `kotlin.Result<T>` as a return type, `String`
-  or `Throwable` as the error type in `Result<T, E>`.
+- `String` or `Throwable` as the error type in `Result<T, E>`.
 - Failures told apart by message text instead of error type, or a business
   rule refused as `Validation(message)` (src/CLAUDE.md → Error Handling).
 - `JsonObject` / `JsonElement` in production code paths.
 - Positional booleans at call sites.
-- Space before colon in declarations.
 - Missing explicit return type on a public function.
 - Trailing-lambda used where it isn't the conceptual body of the call.
 - Inline FQN references instead of imports (`org.jooq.DSLContext` in a
@@ -219,35 +212,20 @@ These are the most-often-missed patterns. Grep / scan for each.
   `optionalQueryParam(name, parser)`.
 - Caught exceptions logged below WARN, or not logged with the throwable
   attached (root logger is INFO; DEBUG goes nowhere).
-- Subpackages within a domain (routes/, services/, repos/) — the package layout
-  is flat by domain.
 - A per-spec seed helper over `ApiFixture`, or a fixture helper written as a
   member instead of a top-level extension (src/CLAUDE.md → Kotest).
 
 **Frontend (TypeScript / React):**
 
-- `any` type, `as` casts outside the two documented boundary exceptions (JSON
-  deserialization in shared/api/client/core.ts and Testing Library DOM narrowing in
-  test files), `!` non-null assertions.
-- `React.FC` / `React.FunctionComponent`.
 - `useEffect` used to derive state, fetch data, or reset state on prop change
   (use a derived const, TanStack Query, or a `key` prop).
 - `useState(prop)` copying a prop into state.
-- Index keys on list items in non-static lists.
 - Direct state mutation (e.g. `array.push`, `obj.field = x` on state).
-- `data-testid` queries where an accessible role / label / text exists.
-- `fireEvent` used instead of `userEvent` for interaction.
-- `useQuery` called conditionally instead of via `enabled`.
+- `useQuery` called conditionally instead of via `enabled`. The rules-of-hooks
+  lint rejects the conditional call; it does not name `enabled`.
 - `useState` / Context holding API response data instead of TanStack Query.
-- Mixed value/type imports without `import type` (verbatimModuleSyntax is on).
-- Missing return type on exported functions.
-- `==` / `!=` instead of `===` / `!==`.
 - `// @ts-ignore` / `// @ts-expect-error`, or any other suppression comment,
   without an explanatory comment.
-- Generic `pages/`, `components/`, or `hooks/` top-level buckets; catch-all
-  `utils.ts` / `helpers.ts`.
-- Direct `fetch` in components instead of routing through
-  `@/shared/api/client`.
 - A business fact derived in the UI from API rows, or a copy of a rule the
   server enforces (ui/CLAUDE.md → Where Logic Lives).
 

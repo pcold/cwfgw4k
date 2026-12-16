@@ -598,6 +598,12 @@ rule set. The UI lives in `ui/src`, with one folder per screen under `features/`
 - **Gate.** `.github/workflows/check.yml` runs `./gradlew check --rerun-tasks` on pull requests and pushes to
   `main`, and `main` requires it to pass. It skips the Gradle run, still reporting success, for a pull request
   whose every changed file is a `.md`, and for a push to `main` whose exact tree an earlier run already passed.
+- **Secret scan.** `.github/workflows/secret-scan.yml` runs on pull requests. It fails if gitleaks finds a
+  credential in git history reachable from the pull request, including a credential added and then removed in
+  that pull request. It is not a required status check.
+- **Dependency review.** `.github/workflows/dependency-review.yml` runs on pull requests. It fails when the diff
+  introduces a dependency, of any scope, with a known vulnerability rated moderate or higher. It is not a
+  required status check; `main` still requires only `gradle check`.
 - **Deploy.** `.github/workflows/deploy.yml` starts when Check succeeds on a push to `main`, or by manual
   dispatch with a sha. The job runs in the `production` environment, which holds it for a required reviewer's
   approval. It authenticates with Workload Identity Federation, builds the fat jar, pushes the image to

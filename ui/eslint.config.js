@@ -11,11 +11,10 @@ import testingLibrary from 'eslint-plugin-testing-library';
 import globals from 'globals';
 
 /**
- * Mechanizes MUST rules from ui/CLAUDE.md, as ktlint and detekt do for the backend. Wired into
- * `./gradlew check` through the `uiLint` Gradle task.
+ * UI rules a lint can decide. Wired into `./gradlew check` through the `uiLint` Gradle task.
  */
 
-// ui/CLAUDE.md → What We Do Not Use: banning the import turns "discuss before adding" into a red build.
+// An import of one of these fails the build. Adding one means editing this list.
 const BANNED_IMPORT_PATTERNS = [
   'lodash',
   'lodash/*',
@@ -44,37 +43,40 @@ const BANNED_IMPORT_PATTERNS = [
 // `satisfies` is a different node, so it never matches.
 const AS_CAST_SELECTOR = 'TSAsExpression:not([typeAnnotation.typeName.name="const"])';
 
-const AS_CAST_MESSAGE =
-  'Avoid `as` casts (ui/CLAUDE.md). Use a type guard or restructure; `as const` and `satisfies` are allowed.';
+const AS_CAST_MESSAGE = 'Avoid `as` casts. Use a type guard or restructure; `as const` and `satisfies` are allowed.';
 
-// The one `as` ui/CLAUDE.md grants test files. A partial fixture or an `as never` mock return is
-// still a cast, so the test block subtracts these from the ban rather than dropping it.
+// DOM narrowing is the one `as` a test file may use. A partial fixture or an `as never` mock return
+// is still a cast, so the test block subtracts these from the ban rather than dropping it.
 const DOM_NARROWING_TYPES = 'HTML[A-Za-z]*Element|SVG[A-Za-z]*Element|Element|Node|DocumentFragment|Document|Window';
 
 const TEST_AS_CAST_MESSAGE =
-  'Avoid `as` casts in tests too (ui/CLAUDE.md); DOM narrowing such as `as HTMLInputElement` is the ' +
-  'only exception. Build a real fixture, or narrow the type the code under test asks for.';
+  'Avoid `as` casts in tests too; DOM narrowing such as `as HTMLInputElement` is the only exception. ' +
+  'Build a real fixture, or narrow the type the code under test asks for.';
 
 const IMPORT_RESTRICTIONS = {
   paths: [
     {
       name: '@testing-library/react',
       importNames: ['fireEvent'],
-      message: 'Use userEvent over fireEvent (ui/CLAUDE.md → Testing).',
+      message: 'Use userEvent over fireEvent. fireEvent skips the focus and key events a real browser fires.',
     },
   ],
   patterns: [
     {
       group: BANNED_IMPORT_PATTERNS,
+      message: 'This dependency is banned. Prefer Context + TanStack Query, Tailwind, Intl, or a small inline helper.',
+    },
+    {
+      group: ['@/shared/api/client/*'],
       message:
-        'Excluded by ui/CLAUDE.md → What We Do Not Use. Discuss before adding; ' +
-        'prefer Context + TanStack Query, Tailwind, Intl, or a small inline helper.',
+        'Call the API through the `api` object from src/shared/api/client/index.ts. ' +
+        'A slice or client/core.ts is imported only by that object.',
     },
   ],
 };
 
 const TESTID_MESSAGE =
-  'Query by accessible role/label/text, not data-testid (ui/CLAUDE.md → Testing). ' +
+  'Query by accessible role, label, or text, not data-testid. ' +
   'If there is genuinely no accessible selector, add an eslint-disable with a one-line reason.';
 
 // The lookbehind guards the prefix position: it is what stops the `text-gray-500` inside `subtext-gray-500`.
@@ -104,11 +106,11 @@ const RAW_COLOR_VALUE_PATTERN =
 const COLOR_LITERAL_PATTERN = `^\\s*(?:#[0-9a-fA-F]{3,8}|${COLOR_FUNCTION}.*)\\s*$`;
 
 const RAW_COLOR_MESSAGE =
-  "Name the colour with a token from src/index.css's `@theme` block (ui/CLAUDE.md → Styling): " +
+  "Name the colour with a token from src/index.css's `@theme` block: " +
   '`text-ink-muted`, not `text-gray-400`. A shade no token names gets a token there first.';
 
 const RAW_COLOR_VALUE_MESSAGE =
-  "Name the colour with a token from src/index.css's `@theme` block (ui/CLAUDE.md → Styling): a utility " +
+  "Name the colour with a token from src/index.css's `@theme` block: a utility " +
   'such as `fill-ink-muted`, or `var(--color-ink-muted)` where only a value fits, never a hex, a ramp variable ' +
   'or a `--brand-*` palette variable.';
 
@@ -135,6 +137,62 @@ const FILLED_BUTTON_RESTRICTIONS = [
   { selector: `Literal[value=/${FILLED_BUTTON_FILL_PATTERN}/]`, message: FILLED_BUTTON_FILL_MESSAGE },
   { selector: `TemplateElement[value.raw=/${FILLED_BUTTON_FILL_PATTERN}/]`, message: FILLED_BUTTON_FILL_MESSAGE },
 ];
+
+const REACT_FC_MESSAGE =
+  'Type the props inline (`function Name(props: NameProps)`). `React.FC` and `FunctionComponent` add an implicit children prop.';
+
+const REACT_FC_RESTRICTIONS = [
+  {
+    selector: 'TSTypeReference[typeName.name=/^(?:FC|FunctionComponent)$/]',
+    message: REACT_FC_MESSAGE,
+  },
+  {
+    selector: 'TSTypeReference[typeName.right.name=/^(?:FC|FunctionComponent)$/]',
+    message: REACT_FC_MESSAGE,
+  },
+];
+
+const CLASS_COMPONENT_MESSAGE =
+  'Use a function component. React catches render errors only through a class, and ErrorBoundary.tsx is that class.';
+
+const CLASS_COMPONENT_RESTRICTIONS = [
+  {
+    selector: 'ClassDeclaration[superClass.name=/^(?:Component|PureComponent)$/]',
+    message: CLASS_COMPONENT_MESSAGE,
+  },
+  {
+    selector: 'ClassDeclaration[superClass.property.name=/^(?:Component|PureComponent)$/]',
+    message: CLASS_COMPONENT_MESSAGE,
+  },
+];
+
+const QUERY_KEY_LITERAL_MESSAGE =
+  'Build the query key with `queryKeys` from src/shared/api/queryKeys.ts. ' +
+  'A literal array drifts from the invalidation that must reach it.';
+
+const QUERY_KEY_RESTRICTIONS = [
+  {
+    selector: "Property[key.name='queryKey'][value.type='ArrayExpression']",
+    message: QUERY_KEY_LITERAL_MESSAGE,
+  },
+  {
+    selector:
+      "Property[key.name='queryKey'][value.type='TSAsExpression']" + "[value.expression.type='ArrayExpression']",
+    message: QUERY_KEY_LITERAL_MESSAGE,
+  },
+];
+
+// `../../DESIGN.md?raw` cannot use `@/`: the alias roots at `src/`, and the design doc is the parent of `ui/`.
+const PARENT_IMPORT_RESTRICTION = {
+  selector: 'ImportDeclaration[source.value=/^\\.\\./]:not([source.value=/DESIGN\\.md\\?raw$/])',
+  message: 'Use the `@/` alias for a parent import. A relative import is only for a sibling in the same directory.',
+};
+
+const FETCH_RESTRICTION = {
+  name: 'fetch',
+  message:
+    'Call the API through the typed `api` object from src/shared/api/client/index.ts. `fetch` is called only in client/core.ts.',
+};
 
 export default tseslint.config(
   { ignores: ['dist', 'coverage', 'test-report', 'node_modules'] },
@@ -192,23 +250,47 @@ export default tseslint.config(
         },
       ],
       'import-x/no-duplicates': 'error',
+      'no-restricted-globals': ['error', FETCH_RESTRICTION],
       'no-restricted-imports': ['error', IMPORT_RESTRICTIONS],
       'no-restricted-syntax': [
         'error',
         { selector: AS_CAST_SELECTOR, message: AS_CAST_MESSAGE },
         ...PALETTE_RESTRICTIONS,
         ...FILLED_BUTTON_RESTRICTIONS,
+        ...REACT_FC_RESTRICTIONS,
+        ...CLASS_COMPONENT_RESTRICTIONS,
+        ...QUERY_KEY_RESTRICTIONS,
+        PARENT_IMPORT_RESTRICTION,
       ],
     },
   },
   {
-    // The one file that spells the filled fills. The `as` ban and the palette are restated, as for tests.
+    // React still has no hook for getDerivedStateFromError. The class ban is the only selector left out.
+    files: ['src/shared/components/ErrorBoundary.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        { selector: AS_CAST_SELECTOR, message: AS_CAST_MESSAGE },
+        ...PALETTE_RESTRICTIONS,
+        ...FILLED_BUTTON_RESTRICTIONS,
+        ...REACT_FC_RESTRICTIONS,
+        ...QUERY_KEY_RESTRICTIONS,
+        PARENT_IMPORT_RESTRICTION,
+      ],
+    },
+  },
+  {
+    // The one file that spells the filled fills. The other selectors are restated, as for tests.
     files: ['src/shared/components/Button.tsx'],
     rules: {
       'no-restricted-syntax': [
         'error',
         { selector: AS_CAST_SELECTOR, message: AS_CAST_MESSAGE },
         ...PALETTE_RESTRICTIONS,
+        ...REACT_FC_RESTRICTIONS,
+        ...CLASS_COMPONENT_RESTRICTIONS,
+        ...QUERY_KEY_RESTRICTIONS,
+        PARENT_IMPORT_RESTRICTION,
       ],
     },
   },
@@ -233,6 +315,10 @@ export default tseslint.config(
         { selector: 'MemberExpression[property.name=/ByTestId$/]', message: TESTID_MESSAGE },
         { selector: 'CallExpression[callee.name=/ByTestId$/]', message: TESTID_MESSAGE },
         ...PALETTE_RESTRICTIONS,
+        ...REACT_FC_RESTRICTIONS,
+        ...CLASS_COMPONENT_RESTRICTIONS,
+        ...QUERY_KEY_RESTRICTIONS,
+        PARENT_IMPORT_RESTRICTION,
       ],
     },
   },
@@ -241,6 +327,8 @@ export default tseslint.config(
     // module every endpoint call goes through.
     files: ['src/shared/api/client/core.ts'],
     rules: {
+      // This file is the one `fetch`. Turning the global off here does not turn it off anywhere else.
+      'no-restricted-globals': 'off',
       'no-restricted-syntax': [
         'error',
         {
@@ -248,11 +336,15 @@ export default tseslint.config(
             `${AS_CAST_SELECTOR}:not(FunctionDeclaration[id.name="decodeJson"] ` +
             'TSAsExpression[expression.name="parsed"][typeAnnotation.typeName.name="T"])',
           message:
-            "The only `as` this file may use is decodeJson's `parsed as T` JSON boundary " +
-            '(ui/CLAUDE.md). Any other cast belongs behind a type guard.',
+            "The only `as` this file may use is decodeJson's `parsed as T` JSON boundary. " +
+            'Any other cast belongs behind a type guard.',
         },
         ...PALETTE_RESTRICTIONS,
         ...FILLED_BUTTON_RESTRICTIONS,
+        ...REACT_FC_RESTRICTIONS,
+        ...CLASS_COMPONENT_RESTRICTIONS,
+        ...QUERY_KEY_RESTRICTIONS,
+        PARENT_IMPORT_RESTRICTION,
       ],
     },
   },

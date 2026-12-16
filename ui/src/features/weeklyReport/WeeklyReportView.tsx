@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { ReportCell, ReportTeamColumn, WeeklyReport } from '@/shared/api/types';
+import { DRAFT_ROUNDS } from '@/shared/util/draftRounds';
 import { formatDollarsAndCents, formatUnsignedDollarsAndCents, formatWholeDollars } from '@/shared/util/money';
 import { TAP_TARGET_CLASS } from '@/shared/components/formControls';
 import LateRowTag from '@/shared/components/LateRowTag';
@@ -14,11 +15,10 @@ import TeamStrip from '@/shared/components/TeamStrip';
 import WonLostNetCards from '@/shared/components/WonLostNetCards';
 import { isMyTeam } from '@/features/myTeam/myTeamModel';
 import {
-  ROUNDS,
   cellEarnings,
   isSeasonReport,
-  sideBetAmountByRound,
   sideBetRowLabel,
+  sideBetStake,
   sideBetWinnersByRound,
   teamCellsByRound,
   topTensLabel,
@@ -257,7 +257,7 @@ interface PhoneReportProps {
   readonly team: ReportTeamColumn;
   readonly seasonMode: boolean;
   readonly winnersByRound: ReadonlyMap<number, ReadonlySet<string>>;
-  readonly sideBetAmounts: ReadonlyMap<number, number>;
+  readonly sideBetRules: WeeklyReport['sideBetRules'];
   readonly onSelectTeam: (teamId: string) => void;
   readonly onGolferClick: ((golferId: string) => void) | undefined;
   /** @see LiveOverlayQuery.selectionKey */
@@ -269,7 +269,7 @@ function PhoneReport({
   team,
   seasonMode,
   winnersByRound,
-  sideBetAmounts,
+  sideBetRules,
   onSelectTeam,
   onGolferClick,
   selectionKey,
@@ -282,12 +282,12 @@ function PhoneReport({
       <TeamStrip teams={teams} selectedTeamId={team.teamId} onSelect={onSelectTeam} />
       <SeasonCard team={team} seasonMode={seasonMode} pulseScope={pulseScope} />
       <ol aria-label="Picks" className={CARD_LIST_CLASS}>
-        {ROUNDS.map((round) => (
+        {DRAFT_ROUNDS.map((round) => (
           <PickCard
             key={round}
             round={round}
             cell={cells.get(round)}
-            lateRow={sideBetAmounts.has(round)}
+            lateRow={sideBetStake(sideBetRules, round) !== undefined}
             leadsLateRow={winnersByRound.get(round)?.has(team.teamId) ?? false}
             showSeasonLine={!seasonMode}
             onGolferClick={onGolferClick}
@@ -327,7 +327,6 @@ function WeeklyReportView({
   const seasonMode = isSeasonReport(report);
   const showSeasonFooter = !seasonMode;
   const winnersByRound = sideBetWinnersByRound(sideBetDetail);
-  const sideBetAmounts = sideBetAmountByRound(report.sideBetRules);
   const teamsByRound = teams.map((t) => ({ team: t, cells: teamCellsByRound(t) }));
   const gridTeams = teams.map((team, i) => ({ teamId: team.teamId, number: i + 1, name: team.teamName }));
 
@@ -339,7 +338,7 @@ function WeeklyReportView({
           team={selectedTeam}
           seasonMode={seasonMode}
           winnersByRound={winnersByRound}
-          sideBetAmounts={sideBetAmounts}
+          sideBetRules={report.sideBetRules}
           onSelectTeam={onSelectTeam}
           onGolferClick={onGolferClick}
           selectionKey={selectionKey}
@@ -350,9 +349,9 @@ function WeeklyReportView({
         <table className={REPORT_GRID_TABLE_CLASS}>
           <ReportGridHead cornerLabel="TEAM #" teams={gridTeams} />
           <tbody>
-            {ROUNDS.map((round) => {
+            {DRAFT_ROUNDS.map((round) => {
               const winners = winnersByRound.get(round) ?? new Set<string>();
-              const sideBetAmount = sideBetAmounts.get(round);
+              const sideBetAmount = sideBetStake(report.sideBetRules, round);
               return (
                 <tr key={round}>
                   <ReportGridRoundLabel round={round} lateRow={sideBetAmount !== undefined}>

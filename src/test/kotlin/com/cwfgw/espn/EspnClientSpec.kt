@@ -8,6 +8,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.comparables.shouldBeLessThanOrEqualTo
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.property.Arb
@@ -94,8 +95,8 @@ private fun scoreboard(
     }
     """.trimIndent()
 
-// Build a (scoreStr, scoreToPar) pair consistently so generated fixtures match the real parser's round-trip.
-private data class ScoreFixture(val scoreStr: String, val scoreToPar: Int)
+// Build a (displayScore, scoreToPar) pair consistently so generated fixtures match the real parser's round-trip.
+private data class ScoreFixture(val displayScore: String, val scoreToPar: Int)
 
 private fun arbScore(): Arb<ScoreFixture> =
     Arb.int(-20..20).map { n ->
@@ -105,13 +106,13 @@ private fun arbScore(): Arb<ScoreFixture> =
                 n > 0 -> "+$n"
                 else -> n.toString()
             }
-        ScoreFixture(scoreStr = str, scoreToPar = n)
+        ScoreFixture(displayScore = str, scoreToPar = n)
     }
 
 private fun leaderboardCompetitor(
     espnId: String,
     order: Int,
-    scoreStr: String,
+    displayScore: String,
     scoreToPar: Int,
     pairKey: String? = null,
 ): EspnCompetitor =
@@ -119,7 +120,7 @@ private fun leaderboardCompetitor(
         espnId = espnId,
         name = "Player $espnId",
         order = order,
-        scoreStr = scoreStr,
+        displayScore = displayScore,
         scoreToPar = scoreToPar,
         totalStrokes = null,
         roundScores = emptyList(),
@@ -136,7 +137,7 @@ private fun arbCompetitors(): Arb<List<EspnCompetitor>> =
                 espnId = "c-$idx",
                 name = "Player $idx",
                 order = idx + 1,
-                scoreStr = score.scoreStr,
+                displayScore = score.displayScore,
                 scoreToPar = score.scoreToPar,
                 totalStrokes = null,
                 roundScores = emptyList(),
@@ -194,7 +195,7 @@ class EspnClientSpec : FunSpec({
 
         c.espnId shouldBe "42"
         c.name shouldBe "Scottie Scheffler"
-        c.scoreStr shouldBe "-15"
+        c.displayScore shouldBe "-15"
         c.scoreToPar shouldBe -15
         c.totalStrokes shouldBe 266
         c.roundScores shouldContainExactly listOf(65, 67, 68, 66)
@@ -512,9 +513,9 @@ class EspnClientSpec : FunSpec({
         }
     }
 
-    test("assignPositions: while live, any two competitors with the same scoreStr share a position") {
+    test("assignPositions: while live, any two competitors with the same displayScore share a position") {
         checkAll(arbCompetitors()) { competitors ->
-            val byScore = assignPositions(competitors, completed = false).groupBy { it.scoreStr }
+            val byScore = assignPositions(competitors, completed = false).groupBy { it.displayScore }
             byScore.values.forEach { sharedScoreGroup ->
                 sharedScoreGroup.map { it.position }.distinct().size shouldBe 1
             }
@@ -538,9 +539,9 @@ class EspnClientSpec : FunSpec({
     // ----- assignPositions: playoff resolution of a tie for the lead -----
 
     test("assignPositions: a completed tie for the lead is broken by order into 1st and 2nd") {
-        val poston = leaderboardCompetitor(espnId = "poston", order = 1, scoreStr = "-12", scoreToPar = -12)
-        val gerard = leaderboardCompetitor(espnId = "gerard", order = 2, scoreStr = "-12", scoreToPar = -12)
-        val clark = leaderboardCompetitor(espnId = "clark", order = 3, scoreStr = "-11", scoreToPar = -11)
+        val poston = leaderboardCompetitor(espnId = "poston", order = 1, displayScore = "-12", scoreToPar = -12)
+        val gerard = leaderboardCompetitor(espnId = "gerard", order = 2, displayScore = "-12", scoreToPar = -12)
+        val clark = leaderboardCompetitor(espnId = "clark", order = 3, displayScore = "-11", scoreToPar = -11)
 
         val positioned =
             assignPositions(listOf(gerard, poston, clark), completed = true)
@@ -552,11 +553,12 @@ class EspnClientSpec : FunSpec({
     }
 
     test("assignPositions: a completed multi-way playoff gives the losers a shared 2nd behind the winner") {
-        val penge = leaderboardCompetitor(espnId = "penge", order = 1, scoreStr = "-16", scoreToPar = -16)
-        val thorbjornsen = leaderboardCompetitor(espnId = "thorbjornsen", order = 2, scoreStr = "-16", scoreToPar = -16)
-        val li = leaderboardCompetitor(espnId = "li", order = 3, scoreStr = "-16", scoreToPar = -16)
-        val greyserman = leaderboardCompetitor(espnId = "greyserman", order = 4, scoreStr = "-16", scoreToPar = -16)
-        val koivun = leaderboardCompetitor(espnId = "koivun", order = 5, scoreStr = "-14", scoreToPar = -14)
+        val penge = leaderboardCompetitor(espnId = "penge", order = 1, displayScore = "-16", scoreToPar = -16)
+        val thorbjornsen =
+            leaderboardCompetitor(espnId = "thorbjornsen", order = 2, displayScore = "-16", scoreToPar = -16)
+        val li = leaderboardCompetitor(espnId = "li", order = 3, displayScore = "-16", scoreToPar = -16)
+        val greyserman = leaderboardCompetitor(espnId = "greyserman", order = 4, displayScore = "-16", scoreToPar = -16)
+        val koivun = leaderboardCompetitor(espnId = "koivun", order = 5, displayScore = "-14", scoreToPar = -14)
 
         val positioned =
             assignPositions(listOf(li, greyserman, penge, koivun, thorbjornsen), completed = true)
@@ -572,8 +574,8 @@ class EspnClientSpec : FunSpec({
     test("assignPositions: an unfinished tie for the lead stays shared (order is only tee-time live)") {
         val leaders =
             listOf(
-                leaderboardCompetitor(espnId = "a", order = 1, scoreStr = "-12", scoreToPar = -12),
-                leaderboardCompetitor(espnId = "b", order = 2, scoreStr = "-12", scoreToPar = -12),
+                leaderboardCompetitor(espnId = "a", order = 1, displayScore = "-12", scoreToPar = -12),
+                leaderboardCompetitor(espnId = "b", order = 2, displayScore = "-12", scoreToPar = -12),
             )
 
         assignPositions(leaders, completed = false).map { it.position } shouldContainExactly listOf(1, 1)
@@ -582,13 +584,37 @@ class EspnClientSpec : FunSpec({
     test("assignPositions: a completed team-event playoff keeps partners together at 1st and 2nd") {
         val winners =
             listOf(
-                leaderboardCompetitor(espnId = "w1", order = 1, scoreStr = "-25", scoreToPar = -25, pairKey = "team:w"),
-                leaderboardCompetitor(espnId = "w2", order = 1, scoreStr = "-25", scoreToPar = -25, pairKey = "team:w"),
+                leaderboardCompetitor(
+                    espnId = "w1",
+                    order = 1,
+                    displayScore = "-25",
+                    scoreToPar = -25,
+                    pairKey = "team:w",
+                ),
+                leaderboardCompetitor(
+                    espnId = "w2",
+                    order = 1,
+                    displayScore = "-25",
+                    scoreToPar = -25,
+                    pairKey = "team:w",
+                ),
             )
         val runnersUp =
             listOf(
-                leaderboardCompetitor(espnId = "r1", order = 2, scoreStr = "-25", scoreToPar = -25, pairKey = "team:r"),
-                leaderboardCompetitor(espnId = "r2", order = 2, scoreStr = "-25", scoreToPar = -25, pairKey = "team:r"),
+                leaderboardCompetitor(
+                    espnId = "r1",
+                    order = 2,
+                    displayScore = "-25",
+                    scoreToPar = -25,
+                    pairKey = "team:r",
+                ),
+                leaderboardCompetitor(
+                    espnId = "r2",
+                    order = 2,
+                    displayScore = "-25",
+                    scoreToPar = -25,
+                    pairKey = "team:r",
+                ),
             )
 
         val positioned =
@@ -601,11 +627,11 @@ class EspnClientSpec : FunSpec({
     }
 
     test("assignPositions: a completed tie below the lead stays a genuine shared finish") {
-        val winner = leaderboardCompetitor(espnId = "winner", order = 1, scoreStr = "-13", scoreToPar = -13)
+        val winner = leaderboardCompetitor(espnId = "winner", order = 1, displayScore = "-13", scoreToPar = -13)
         val tiedForSecond =
             listOf(
-                leaderboardCompetitor(espnId = "x", order = 2, scoreStr = "-11", scoreToPar = -11),
-                leaderboardCompetitor(espnId = "y", order = 3, scoreStr = "-11", scoreToPar = -11),
+                leaderboardCompetitor(espnId = "x", order = 2, displayScore = "-11", scoreToPar = -11),
+                leaderboardCompetitor(espnId = "y", order = 3, displayScore = "-11", scoreToPar = -11),
             )
 
         val positioned =
@@ -668,8 +694,8 @@ class EspnClientSpec : FunSpec({
         val entries = parseCalendar(json)
 
         entries.map { it.id } shouldContainExactly listOf("401580001", "401580999")
-        entries[1].label shouldBe "Masters Tournament"
-        entries[1].startDate shouldBe "2026-04-09T00:00Z"
+        entries.getOrNull(1).shouldNotBeNull().label shouldBe "Masters Tournament"
+        entries.getOrNull(1).shouldNotBeNull().startDate shouldBe "2026-04-09T00:00Z"
     }
 
     test("parseCalendar drops entries that are missing any of id, label, or startDate") {

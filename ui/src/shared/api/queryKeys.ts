@@ -1,9 +1,8 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 
 /**
- * A root spelled at a call site can drift from the reader it must reach, and nothing fails but a
- * page that stays stale. Each narrower key spreads the wider one, so an invalidation by prefix
- * cannot drift from the keys beneath it.
+ * Each narrower key spreads the wider one, so an invalidation by prefix cannot drift from the
+ * keys beneath it.
  */
 export const queryKeys = {
   /** @see queryKeys */
@@ -114,7 +113,7 @@ export const queryKeys = {
 
   /**
    * `live` precedes the through-tournament here and follows it in `playerRankings`. Left apart
-   * deliberately (CWF-101): writers invalidate by `bySeason`, which is the same under either
+   * deliberately: writers invalidate by `bySeason`, which is the same under either
    * order, so converging buys nothing until an invalidation selects on `live`.
    */
   rankings: {

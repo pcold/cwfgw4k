@@ -49,7 +49,7 @@ private fun espnCompetitor(
         espnId = espnId,
         name = name,
         order = position,
-        scoreStr = scoreToPar.toString(),
+        displayScore = scoreToPar.toString(),
         scoreToPar = scoreToPar,
         totalStrokes = 280,
         roundScores = listOf(70, 70, 70, 70),
@@ -307,7 +307,7 @@ class EspnServiceSpec : FunSpec({
     }
 
     test("non-team competitor with an ambiguous last name does not collide into a rostered golfer") {
-        // Regression for CWF-35: a co-sanctioned event brings in a player ESPN has never sent us
+        // Regression: a co-sanctioned event brings in a player ESPN has never sent us
         // before ("Junghwan Lee"). He shares a surname with both a rostered golfer ("Min Woo Lee")
         // and an unrostered one ("K.H. Lee"). Before the fix, the ambiguous last-name fallback
         // applied its "prefer the rostered golfer" heuristic to every competitor, so Junghwan Lee's

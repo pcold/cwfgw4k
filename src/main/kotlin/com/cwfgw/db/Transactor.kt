@@ -59,10 +59,6 @@ internal fun DataAccessException.isLockTimeout(): Boolean = sqlState() == LOCK_N
 
 private val log = KotlinLogging.logger("com.cwfgw.db.Transactor")
 
-/**
- * [kind] is the `kind=` token on `cwfgw4k.db.slow_tx` that `ops/` searches for; renaming a variant must not
- * rename it.
- */
 private sealed interface TransactionMode {
     val kind: String
 
@@ -76,7 +72,6 @@ private sealed interface TransactionMode {
         fun prelude(txDsl: DSLContext)
     }
 
-    /** @see Transactor.read */
     data object Snapshot : Transactional {
         override val kind: String = "read"
 
@@ -85,7 +80,6 @@ private sealed interface TransactionMode {
         }
     }
 
-    /** @see Transactor.update */
     data object BoundedWrite : Transactional {
         override val kind: String = "update"
 
@@ -101,7 +95,7 @@ private class JooqTransactor(
 ) : Transactor {
     // Shared by `get`, `read` and `update` so the pool-size cap holds across all three:
     // a block waits here for a slot, never on another block in Hikari's `getConnection()`.
-    // Not jOOQ's `transactionCoroutine`: its Reactor bridge can deadlock (CWF-24).
+    // Not jOOQ's `transactionCoroutine`: its Reactor bridge can deadlock.
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(maxPoolSize)
 
     override suspend fun <A> get(block: context(TransactionContext) () -> A): A =
@@ -135,10 +129,6 @@ private class JooqTransactor(
             }
         }
 
-    /**
-     * `ops/alerts/cwfgw4k-5xx-rate.yaml` and `ops/load-test/soak.sh` send a
-     * reader to search the logs for `cwfgw4k.db.slow_tx`; rename it there too.
-     */
     private suspend inline fun <A> timed(
         kind: String,
         crossinline block: suspend () -> A,

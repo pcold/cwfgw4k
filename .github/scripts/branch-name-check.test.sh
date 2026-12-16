@@ -14,6 +14,14 @@ workflow="${repo}/.github/workflows/branch-name-check.yml"
 work="$(mktemp -d)"
 trap 'rm -rf "${work}"' EXIT
 
+stub_bin="${work}/bin"
+mkdir -p "${stub_bin}"
+cat > "${stub_bin}/gh" <<'EOF'
+#!/bin/sh
+echo 0
+EOF
+chmod +x "${stub_bin}/gh"
+
 failures=0
 cases=0
 tip="5f2c2a6c0ad4ea273e68d54e579803dfc90911cd"
@@ -40,16 +48,28 @@ mkdir "${elsewhere}"
 
 # pre_push <ref line>... — the lines git writes to the hook's stdin for one push.
 pre_push() {
-    (cd "${elsewhere}" && printf '%s\n' "$@" | "${hook}" origin git@github.com:pcold/cwfgw4k.git)
+    (
+        cd "${elsewhere}"
+        PATH="${stub_bin}:${PATH}"
+        printf '%s\n' "$@" | "${hook}" origin git@github.com:pcold/cwfgw4k.git
+    )
 }
 
 # Git ends every line it writes; a line piped to the hook by hand need not end.
 unterminated_push() {
-    (cd "${elsewhere}" && printf '%s' "$1" | "${hook}" origin git@github.com:pcold/cwfgw4k.git)
+    (
+        cd "${elsewhere}"
+        PATH="${stub_bin}:${PATH}"
+        printf '%s' "$1" | "${hook}" origin git@github.com:pcold/cwfgw4k.git
+    )
 }
 
 nothing_to_push() {
-    (cd "${elsewhere}" && "${hook}" origin git@github.com:pcold/cwfgw4k.git < /dev/null)
+    (
+        cd "${elsewhere}"
+        PATH="${stub_bin}:${PATH}"
+        "${hook}" origin git@github.com:pcold/cwfgw4k.git < /dev/null
+    )
 }
 
 # The form Actions gives a Linux step that names no shell.
@@ -110,6 +130,10 @@ either 1 "pcold/cwf-65-"
 either 1 "pcold/cwf-x-foo"
 either 1 "a/pcold/cwf-65-x"
 either 1 "dependabot/npm_and_yarn/ui/foo-1.2.3"
+# The script above still rejects the name. The job if is what skips it, and
+# that line is not the script the cases run.
+expect 0 "workflow: a dependabot/ head branch skips the job" \
+    grep -F "startsWith(github.head_ref, 'dependabot/')" "${workflow}"
 
 expect 0 "hook:     a push to main" \
     pre_push "refs/heads/main ${tip} refs/heads/main ${tip}"

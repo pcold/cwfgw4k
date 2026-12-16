@@ -38,7 +38,7 @@ internal val ROOT_FILES: Set<String> =
 /**
  * The index is `no-cache` so a stale shell never pins users to an old asset manifest. Hashed Vite output
  * under `/assets/` is content-addressed, so immutable for a year; the [ROOT_FILES] keep their names across
- * releases, so they get a day. Compose [spaFallback] after this so asset misses 404 rather than serve the shell.
+ * releases, so they get a day. Compose [spaFallbackRoutes] after this so asset misses 404 rather than serve the shell.
  */
 fun Route.staticRoutes() {
     get("/") { serveIndex() }
@@ -53,7 +53,7 @@ fun Route.staticRoutes() {
  * Anything under `/api/` returns 404 so genuine API misses surface instead of
  * being masked by the SPA fallback.
  */
-fun Route.spaFallback() {
+fun Route.spaFallbackRoutes() {
     get("{path...}") { serveShellOrApiMiss() }
 }
 

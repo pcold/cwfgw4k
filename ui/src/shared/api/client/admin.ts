@@ -7,7 +7,7 @@ import type {
   SeasonImportResult,
   SeasonSchedulePreviewResult,
   UploadSeasonRequest,
-} from '../types';
+} from '@/shared/api/types';
 import { getJson, postJson, postText } from './core';
 
 export const adminApi = {

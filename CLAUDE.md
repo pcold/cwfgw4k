@@ -54,3 +54,10 @@ standalone entry points for those specific tasks when invoked directly; they
 are not part of the review or ticket-coordination gates.
 
 The code style guide lives in [`.claude/CLAUDE.md`](.claude/CLAUDE.md).
+
+## Pstack models
+
+Pstack skills read model roles from `~/.cursor/rules/pstack-models.mdc`.
+That home file is absent for a cloud agent, and `.cursor/rules/*.mdc` is not injected with CLAUDE.md.
+Before a pstack skill picks a model, read `.cursor/rules/pstack-models.mdc` and use its role lines.
+Those lines override the defaults written in the skill.

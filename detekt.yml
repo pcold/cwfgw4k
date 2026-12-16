@@ -2,6 +2,8 @@
 # ruleset it did not load, so this block is also the check that the module reached the
 # `detektPlugins` classpath of whichever module is being analyzed.
 cwfgw:
+  ForbiddenKotlinResult:
+    active: true
   KDocLength:
     active: true
     # Production only: the sweeps that brought KDoc under budget never reached tests.
@@ -9,6 +11,50 @@ cwfgw:
   UnsafeMessageInterpolation:
     active: true
     # Production only: a spec's message is read by the person whose spec failed, off a fixture they wrote.
+    excludes: ['**/src/test/**']
+  ApplyOnDataClass:
+    active: true
+  CaughtExceptionLogging:
+    active: true
+  ChainDepth:
+    active: true
+  CommentLength:
+    active: true
+    # Production only: test line comments were not swept.
+    excludes: ['**/src/test/**']
+  CommentedOutCode:
+    active: true
+  ElseIfChain:
+    active: true
+  FullyQualifiedReference:
+    active: true
+  ListIndexing:
+    active: true
+  MoneyAsBinaryFloat:
+    active: true
+  NonLocalReturn:
+    active: true
+  PositionalBoolean:
+    active: true
+  RouteDispatcherShape:
+    active: true
+    # A spec's inline route is the harness, not a domain HTTP surface.
+    excludes: ['**/src/test/**']
+  SealedResultError:
+    active: true
+  SilentQueryParam:
+    active: true
+    # The helper is the one place a parse may follow the read.
+    excludes: ['**/http/QueryParams.kt']
+  ThrowingCast:
+    active: true
+  TransactorInWithContext:
+    active: true
+  TypeEncodedName:
+    active: true
+  VarInProduction:
+    active: true
+    # A fake records what it was called with, and a var is how.
     excludes: ['**/src/test/**']
 
 coroutines:
@@ -48,26 +94,39 @@ style:
     active: false
   VarCouldBeVal:
     active: true
+  ForbiddenAnnotation:
+    active: true
+    annotations:
+      - value: 'kotlin.jvm.Throws'
+        reason: 'Kotlin does not check @Throws. Delete it; this codebase has no Java callers to inform.'
   ForbiddenImport:
     active: true
     forbiddenImports:
       - value: 'org.springframework.**'
-        reason: 'Spring is excluded by CLAUDE.md — use Ktor.'
+        reason: 'Use Ktor. Spring is not a dependency of this codebase.'
       - value: 'com.fasterxml.jackson.**'
-        reason: 'Jackson is excluded by CLAUDE.md — use kotlinx.serialization.'
+        reason: 'Use kotlinx.serialization. Jackson is not a dependency of this codebase.'
       - value: 'arrow.**'
-        reason: 'Arrow is excluded by CLAUDE.md without explicit discussion.'
+        reason: 'Use com.cwfgw.result.Result or T?. Arrow is not a dependency of this codebase.'
       - value: 'javax.persistence.**'
-        reason: 'JPA is excluded by CLAUDE.md — use jOOQ.'
+        reason: 'Use jOOQ. JPA is not a dependency of this codebase.'
       - value: 'jakarta.persistence.**'
-        reason: 'JPA is excluded by CLAUDE.md — use jOOQ.'
+        reason: 'Use jOOQ. JPA is not a dependency of this codebase.'
+      - value: 'org.koin.**'
+        reason: 'Wire dependencies by constructor. A DI framework is not a dependency of this codebase.'
+      - value: 'dagger.**'
+        reason: 'Wire dependencies by constructor. A DI framework is not a dependency of this codebase.'
+      - value: 'com.google.dagger.**'
+        reason: 'Wire dependencies by constructor. A DI framework is not a dependency of this codebase.'
   ForbiddenMethodCall:
     active: true
     # Production only: in a spec, `.single()` over an empty collection throwing is the assertion failure.
     excludes: ['**/src/test/**']
     methods:
       - value: 'kotlinx.coroutines.runBlocking'
-        reason: 'runBlocking is forbidden outside main entrypoints and tests (CLAUDE.md).'
+        reason: 'runBlocking is forbidden outside main entrypoints and tests. Tests are excluded; suppress it only on a main entry point.'
+      - value: 'kotlin.runCatching'
+        reason: 'runCatching catches Throwable, including cancellation. Catch the specific failure, or return com.cwfgw.result.Result.'
       - value: 'org.jooq.DSLContext.transactionResult'
         reason: 'Transactions are opened only by com.cwfgw.db.Transactor, on its pool-sized dispatcher (src/CLAUDE.md → jOOQ).'
       - value: 'org.jooq.DSLContext.transaction'
@@ -81,9 +140,9 @@ style:
       - value: 'org.jooq.DSLContext.startTransaction'
         reason: 'Transactions are opened only by com.cwfgw.db.Transactor, on its pool-sized dispatcher (src/CLAUDE.md → jOOQ).'
       - value: 'kotlin.collections.single'
-        reason: 'Take the one element only from a collection whose size the reader can see proven; suppress at the declaration where it is, use singleOrNull where it is not (src/CLAUDE.md → Collections).'
+        reason: 'Take the one element only from a collection whose size the reader can see proven; suppress at the declaration where it is, use singleOrNull where it is not.'
       - value: 'kotlin.collections.first'
-        reason: 'Take the head only from a collection whose size the reader can see proven; suppress at the declaration where it is, use firstOrNull where it is not (src/CLAUDE.md → Collections).'
+        reason: 'Take the head only from a collection whose size the reader can see proven; suppress at the declaration where it is, use firstOrNull where it is not.'
   AbstractClassCanBeConcreteClass:
     active: true
   AbstractClassCanBeInterface:

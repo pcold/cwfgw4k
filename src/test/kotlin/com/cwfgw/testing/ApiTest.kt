@@ -27,6 +27,7 @@ import com.cwfgw.tournamentLinks.FakeTournamentLinkRepository
 import com.cwfgw.tournamentLinks.TournamentLinkRepository
 import com.cwfgw.tournaments.FakeTournamentRepository
 import com.cwfgw.tournaments.TournamentRepository
+import com.cwfgw.users.AuthService
 import com.cwfgw.users.AuthSetup
 import com.cwfgw.users.FakeUserRepository
 import com.cwfgw.users.LoginRequest
@@ -34,7 +35,6 @@ import com.cwfgw.users.LoginThrottle
 import com.cwfgw.users.NewUser
 import com.cwfgw.users.UserRepository
 import com.cwfgw.users.UserRole
-import com.cwfgw.users.UsersSupport
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.cookies.HttpCookies
@@ -171,7 +171,7 @@ fun ApiFixture.seedUser(
     role: UserRole,
 ) {
     runBlocking {
-        val hash = UsersSupport.from(userRepository, transactor, TEST_BCRYPT_COST).authService.hashPassword(password)
+        val hash = AuthService(userRepository, transactor, cost = TEST_BCRYPT_COST).hashPassword(password)
         with(noopTransactionContext) {
             userRepository.create(NewUser(username = username, passwordHash = hash, role = role))
         }

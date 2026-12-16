@@ -157,8 +157,17 @@ val codegenSourceDir: File = layout.projectDirectory.dir("src/jooqCodegen/kotlin
 // commit misses on the directory name alone.
 val projectRoot: File = layout.projectDirectory.asFile
 
+// A copy on only one classpath leaves the other pulling from Docker Hub.
+val testcontainersResources = layout.projectDirectory.dir("src/testcontainers")
+
 sourceSets {
-    create("jooqCodegen")
+    create("jooqCodegen") {
+        resources.srcDir(testcontainersResources)
+    }
+}
+
+sourceSets.named("test") {
+    resources.srcDir(testcontainersResources)
 }
 
 dependencies {
@@ -280,14 +289,10 @@ tasks.named("compileKotlin") {
     dependsOn(generateJooq)
 }
 
-// dev.detekt 2.0.0-alpha.6: an alpha, but a build-time analyzer whose
-// failure mode is a broken build rather than broken production. Move to 2.0.0 stable when it ships.
 detekt {
     buildUponDefaultConfig = true
     allRules = false
     config.setFrom(files("$rootDir/detekt.yml"))
-    // What main raised when the current rule set and its cwfgw rules were adopted. It only
-    // shrinks: regenerate it with `./gradlew :detektBaseline` after a fix, never to admit a new finding.
     baseline = file("$rootDir/detekt-baseline.xml")
     ignoreFailures = false
 }
@@ -391,9 +396,8 @@ tasks.named("test") {
     dependsOn("ktlintCheck", "detekt")
 }
 
-// --- Frontend (ui/) ---
 // node-gradle downloads its own Node so CI and a fresh checkout can run npm tasks without
-// a separate toolchain step. uiInstall/uiTest/uiBuild mirror the Scala project.
+// a separate toolchain step.
 node {
     download.set(true)
     version.set("24.15.0")
@@ -547,10 +551,6 @@ tasks.named<JavaExec>("run") {
     loadDevEnv()
 }
 
-// Local-dev convenience: reset the docker-compose Postgres to a clean state and run SeedMain
-// against it. SeedMain re-uses the same AppConfig as the running app, so the docker compose
-// defaults must match application.yaml's DB defaults (cwfgw4k / cwfgw4k / cwfgw4k).
-//
 // The docker compose calls and the pg_isready poll are inlined inside doFirst rather than
 // extracted to script-level helpers because the configuration cache cannot serialize
 // references from a task action back to the build script object.

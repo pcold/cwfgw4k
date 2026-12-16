@@ -108,12 +108,42 @@ jobs:
         if: steps.need.outputs.needed != 'false'
         run: .github/scripts/branch-name-check.test.sh
 
+      # A decision that mentions the wrong login, or that copies a review body
+      # into the shell, still exits zero if nothing asserts it.
+      - name: Does review feedback still route to the pull request author?
+        if: steps.need.outputs.needed != 'false'
+        run: .github/scripts/review-feedback.test.sh
+
       # pr-title-body-check.yml only ever sees the one pull request that
       # triggered it. This drives the script over the titles and bodies it
       # has to accept and reject.
       - name: Does the title and body check still reject an empty template?
         if: steps.need.outputs.needed != 'false'
         run: .github/scripts/pr-title-body-check.test.sh
+
+      - name: Does a placeholder commit subject still fail?
+        if: steps.need.outputs.needed != 'false'
+        run: .github/scripts/commit-subject-guard.test.sh
+
+      - name: Does a second pull request for one ticket still fail?
+        if: steps.need.outputs.needed != 'false'
+        run: .github/scripts/ticket-unique-guard.test.sh
+
+      - name: Does a body that names another ticket still fail?
+        if: steps.need.outputs.needed != 'false'
+        run: .github/scripts/pr-body-ticket-guard.test.sh
+
+      - name: Does a title for a different ticket than the branch still fail?
+        if: steps.need.outputs.needed != 'false'
+        run: .github/scripts/pr-title-guard.test.sh
+
+      - name: Does a large diff still warn without failing?
+        if: steps.need.outputs.needed != 'false'
+        run: .github/scripts/pr-size-annotation.test.sh
+
+      - name: Does a new dependency the body does not name still fail?
+        if: steps.need.outputs.needed != 'false'
+        run: .github/scripts/dependency-declaration-guard.test.sh
 
       # 25 and not the runner's default: gradle/gradle-daemon-jvm.properties
       # pins the daemon to it, and nothing here provisions a toolchain.

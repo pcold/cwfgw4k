@@ -6,7 +6,9 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 
-private data class TestError(val reason: String)
+private sealed interface TestFailure
+
+private data class TestError(val reason: String) : TestFailure
 
 class ResultAssertionsSpec : FunSpec({
 

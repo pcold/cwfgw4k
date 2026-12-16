@@ -39,7 +39,8 @@ class AppBootSpec : FunSpec({
         try {
             DSL.using(database.dataSource, SQLDialect.POSTGRES).selectOne().fetch().size shouldBe 1
         } finally {
-            (database.dataSource as HikariDataSource).close()
+            val pool = database.dataSource as? HikariDataSource ?: error("Database.start exposes a Hikari pool")
+            pool.close()
         }
     }
 })

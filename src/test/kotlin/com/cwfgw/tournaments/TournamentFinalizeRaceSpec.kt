@@ -226,7 +226,7 @@ private fun finisher(
         espnId = espnId,
         name = name,
         order = position,
-        scoreStr = "-12",
+        displayScore = "-12",
         scoreToPar = -12,
         totalStrokes = 276,
         roundScores = listOf(69, 69, 69, 69),

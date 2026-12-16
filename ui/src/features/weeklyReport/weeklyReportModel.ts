@@ -7,8 +7,6 @@ import type {
 } from '@/shared/api/types';
 import { formatDollarsAndCents } from '@/shared/util/money';
 
-export const ROUNDS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
-
 export function teamCellsByRound(team: ReportTeamColumn): Map<number, ReportCell> {
   const byRound = new Map<number, ReportCell>();
   for (const cell of team.cells) byRound.set(cell.round, cell);
@@ -45,9 +43,9 @@ export function topTensLabel(count: number): string {
   return `${count} ${count === 1 ? 'top 10' : 'top 10s'}`;
 }
 
-export function sideBetAmountByRound(rules: ReportSideBetRules | null): Map<number, number> {
-  if (!rules) return new Map();
-  return new Map(rules.rounds.map((round) => [round, rules.amountPerTeam]));
+export function sideBetStake(rules: ReportSideBetRules | null | undefined, round: number): number | undefined {
+  if (!rules || !rules.rounds.includes(round)) return undefined;
+  return rules.amountPerTeam;
 }
 
 export function sideBetRowLabel(rules: ReportSideBetRules | null): string {

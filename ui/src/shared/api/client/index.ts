@@ -11,8 +11,7 @@ import { tournamentsApi } from './tournaments';
 export { ApiError } from './core';
 
 /**
- * Every HTTP call goes through this object (ui/CLAUDE.md → Data Fetching); a call site never imports
- * a slice or `./core`. A key two slices both declare resolves silently by spread order.
+ * A key two slices both declare resolves silently by spread order.
  */
 export const api = {
   ...adminApi,

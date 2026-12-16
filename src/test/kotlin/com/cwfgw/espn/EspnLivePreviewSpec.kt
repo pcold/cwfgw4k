@@ -55,7 +55,7 @@ private fun espnCompetitor(
         espnId = espnId,
         name = name,
         order = position,
-        scoreStr = scoreLabel(scoreToPar),
+        displayScore = scoreLabel(scoreToPar),
         scoreToPar = scoreToPar,
         totalStrokes = 280,
         roundScores = listOf(70, 70, 70),

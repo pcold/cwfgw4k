@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { m } from 'motion/react';
-import type { ReportSideBetRules, WeeklyReport } from '@/shared/api/types';
+import type { ReportSideBetRound, ReportSideBetRules, ReportSideBetTeamEntry, WeeklyReport } from '@/shared/api/types';
 import ChipStrip, { type StripChip } from '@/shared/components/ChipStrip';
 import { COLUMN_HEADER_CLASS } from '@/shared/components/columnHeader';
 import { glideAt } from '@/shared/components/glide';
@@ -8,13 +8,7 @@ import { CARD_LIST_CLASS } from '@/shared/components/ListCard';
 import MoneyCell, { MONEY_FIGURE_CLASS } from '@/shared/components/MoneyCell';
 import WonLostNetCards from '@/shared/components/WonLostNetCards';
 import { formatDollarsAndCents, formatUnsignedDollarsAndCents, moneyToneClass } from '@/shared/util/money';
-import {
-  lateRowBetRounds,
-  lateRowBetTeamTotals,
-  type LateRowBetEntry,
-  type LateRowBetRound,
-  type LateRowBetTeamTotal,
-} from './lateRowBetsModel';
+import { lateRowBetTeamTotals, type LateRowBetTeamTotal } from './lateRowBetsModel';
 
 /** @see LateRowBetsView */
 export type LateRowTab = { readonly kind: 'round'; readonly round: number } | { readonly kind: 'totals' };
@@ -23,7 +17,7 @@ const TOTALS_TAB: LateRowTab = { kind: 'totals' };
 
 interface RoundTableProps {
   readonly round: number;
-  readonly entries: readonly LateRowBetEntry[];
+  readonly entries: readonly ReportSideBetTeamEntry[];
   /** @see LiveOverlayQuery.selectionKey */
   readonly selectionKey: string;
 }
@@ -82,8 +76,7 @@ const LABEL_CLASS = 'font-display font-bold text-sm uppercase tracking-wider tex
 
 const CARD_NAME_CLASS = 'font-display font-bold text-lg text-ink truncate';
 
-/** A selected tab resolved against the report, so a round tab holds that round's entries. */
-type ShownTab = { readonly kind: 'round'; readonly detail: LateRowBetRound } | { readonly kind: 'totals' };
+type ShownTab = { readonly kind: 'round'; readonly detail: ReportSideBetRound } | { readonly kind: 'totals' };
 
 const SHOWN_TOTALS: ShownTab = { kind: 'totals' };
 
@@ -102,7 +95,7 @@ function tabId(tab: LateRowTab): string {
   }
 }
 
-function tabChips(rounds: readonly LateRowBetRound[]): readonly TabChip[] {
+function tabChips(rounds: readonly ReportSideBetRound[]): readonly TabChip[] {
   const roundChips = rounds.map(({ round }): TabChip => {
     const tab: LateRowTab = { kind: 'round', round };
     return { id: tabId(tab), label: `Rd ${round}`, tab };
@@ -112,7 +105,7 @@ function tabChips(rounds: readonly LateRowBetRound[]): readonly TabChip[] {
 
 interface LeaderCardProps {
   readonly round: number;
-  readonly entry: LateRowBetEntry;
+  readonly entry: ReportSideBetTeamEntry;
   /** @see glideAt */
   readonly index: number;
 }
@@ -134,7 +127,7 @@ function LeaderCard({ round, entry, index }: LeaderCardProps): ReactNode {
 
 interface EntryListProps {
   readonly heading: string;
-  readonly entries: readonly LateRowBetEntry[];
+  readonly entries: readonly ReportSideBetTeamEntry[];
   /** The selection's key and the round's, so a round change remounts the rows rather than gliding them. */
   readonly listKey: string;
 }
@@ -164,7 +157,7 @@ function EntryList({ heading, entries, listKey }: EntryListProps): ReactNode {
 }
 
 interface RoundCardsProps {
-  readonly round: LateRowBetRound;
+  readonly round: ReportSideBetRound;
   readonly rules: ReportSideBetRules | null;
   /** @see LiveOverlayQuery.selectionKey */
   readonly selectionKey: string;
@@ -173,13 +166,13 @@ interface RoundCardsProps {
 // Leadership is the server's `outcome`, never the top payout or rank: a round every team ties is all `won` at $0.
 function RoundCards({ round, rules, selectionKey }: RoundCardsProps): ReactNode {
   const listKey = `${selectionKey}|${round.round}`;
-  const leaders = round.entries.filter((entry) => entry.outcome === 'won');
-  const chasers = round.entries.filter((entry) => entry.outcome !== 'won');
+  const leaders = round.teams.filter((entry) => entry.outcome === 'won');
+  const chasers = round.teams.filter((entry) => entry.outcome !== 'won');
   if (leaders.length === 0) {
     return (
       <>
         <p className="text-sm text-ink-muted">No team has earned in round {round.round} yet.</p>
-        <EntryList heading={`Round ${round.round}`} entries={round.entries} listKey={listKey} />
+        <EntryList heading={`Round ${round.round}`} entries={round.teams} listKey={listKey} />
       </>
     );
   }
@@ -217,7 +210,7 @@ function TotalsCards({ totals, selectionKey }: TotalsCardsProps): ReactNode {
 }
 
 interface PhoneBetsProps {
-  readonly rounds: readonly LateRowBetRound[];
+  readonly rounds: readonly ReportSideBetRound[];
   readonly shown: ShownTab;
   readonly totals: readonly LateRowBetTeamTotal[];
   readonly rules: ReportSideBetRules | null;
@@ -257,8 +250,8 @@ interface Props {
 
 function shownTabFor(
   selectedTab: LateRowTab | null,
-  rounds: readonly LateRowBetRound[],
-  firstRound: LateRowBetRound,
+  rounds: readonly ReportSideBetRound[],
+  firstRound: ReportSideBetRound,
 ): ShownTab {
   if (selectedTab?.kind === 'totals') return SHOWN_TOTALS;
   const detail = rounds.find((rd) => rd.round === selectedTab?.round) ?? firstRound;
@@ -266,7 +259,7 @@ function shownTabFor(
 }
 
 function LateRowBetsView({ report, selectionKey, selectedTab, onSelectTab }: Props): ReactNode {
-  const rounds = lateRowBetRounds(report);
+  const rounds = report.sideBetDetail;
   const totals = lateRowBetTeamTotals(report);
   const { sideBetTotals } = report;
   const won = formatDollarsAndCents(sideBetTotals.won);
@@ -294,7 +287,7 @@ function LateRowBetsView({ report, selectionKey, selectedTab, onSelectTab }: Pro
       <div className="hidden sm:block space-y-4">
         <div className="space-y-6">
           {rounds.map((rd) => (
-            <RoundTable key={rd.round} round={rd.round} entries={rd.entries} selectionKey={selectionKey} />
+            <RoundTable key={rd.round} round={rd.round} entries={rd.teams} selectionKey={selectionKey} />
           ))}
         </div>
 

@@ -4,6 +4,7 @@ import com.cwfgw.result.Result
 import com.cwfgw.testing.orFail
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -90,8 +91,8 @@ class RosterParserSpec : FunSpec({
 
         val teams = ok(text)
         teams.map { it.teamNumber } shouldBe listOf(1, 2)
-        teams[0].picks shouldHaveSize 2
-        teams[1].picks.single().ownershipPct shouldBe 25
+        teams.getOrNull(0).shouldNotBeNull().picks shouldHaveSize 2
+        teams.getOrNull(1).shouldNotBeNull().picks.single().ownershipPct shouldBe 25
     }
 
     // ----- team name normalization -----
@@ -219,8 +220,8 @@ class RosterParserSpec : FunSpec({
 
         val errors = rowErrors(text)
         errors shouldHaveSize 2
-        errors[0].rowNumber shouldBe 2
-        errors[1].rowNumber shouldBe 3
+        errors.getOrNull(0).shouldNotBeNull().rowNumber shouldBe 2
+        errors.getOrNull(1).shouldNotBeNull().rowNumber shouldBe 3
     }
 
     test("CSV input parses identically to TSV — separator is detected from the header") {
@@ -236,11 +237,12 @@ class RosterParserSpec : FunSpec({
         val teams = RosterParser.parse(csvText).orFail()
 
         teams shouldHaveSize 2
-        teams[0].teamName shouldBe "BROWN"
-        teams[0].picks[0].playerName shouldBe "Scottie Scheffler"
-        teams[0].picks[0].ownershipPct shouldBe 75
-        teams[0].picks[1].ownershipPct shouldBe 100
-        teams[1].picks.single().playerName shouldBe "Cameron Young"
+        val brown = teams.getOrNull(0).shouldNotBeNull()
+        brown.teamName shouldBe "BROWN"
+        brown.picks.getOrNull(0).shouldNotBeNull().playerName shouldBe "Scottie Scheffler"
+        brown.picks.getOrNull(0).shouldNotBeNull().ownershipPct shouldBe 75
+        brown.picks.getOrNull(1).shouldNotBeNull().ownershipPct shouldBe 100
+        teams.getOrNull(1).shouldNotBeNull().picks.single().playerName shouldBe "Cameron Young"
     }
 
     test("CSV row with the wrong cell count surfaces 'comma-separated' in the error message") {

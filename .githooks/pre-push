@@ -6,9 +6,36 @@
 set -euo pipefail
 
 pattern='^[a-z0-9-]+/cwf-[0-9]+-[a-z0-9_-]+$'
+gh_timeout_seconds=5
+
+# Polled, because not every macOS has timeout(1).
+merged_pr_count() {
+  local branch="$1"
+  (
+    local reply gh_pid deadline count
+    reply="$(mktemp)" || exit 1
+    trap "rm -f '$reply'" EXIT
+
+    gh pr list --head "$branch" --state merged --limit 1 --json number --jq length \
+      </dev/null >"$reply" &
+    gh_pid=$!
+    deadline=$((SECONDS + gh_timeout_seconds))
+    while kill -0 "$gh_pid" 2>/dev/null; do
+      if [ "$SECONDS" -ge "$deadline" ]; then
+        echo "pre-push: gh did not answer within ${gh_timeout_seconds}s." >&2
+        kill -KILL "$gh_pid" 2>/dev/null || true
+        break
+      fi
+      sleep 0.1
+    done
+
+    if wait "$gh_pid" 2>/dev/null; then count="$(cat "$reply")"; else count=''; fi
+    [[ "$count" =~ ^[0-9]+$ ]] && echo "$count"
+  )
+}
 
 # `read` fails on a last line with no newline, having already filled the fields.
-while read -r _local_ref local_sha remote_ref _remote_sha || [ -n "$remote_ref" ]; do
+while read -r _local_ref local_sha remote_ref remote_sha || [ -n "$remote_ref" ]; do
   # Git reports a deletion as an all-zero local sha, 40 or 64 digits by hash format.
   [[ "$local_sha" =~ ^0+$ ]] && continue
 
@@ -27,6 +54,32 @@ pre-push: branch '$branch' does not match <user>/cwf-<num>-<slug>.
     git branch -m <user>/cwf-<num>-<slug>
 
   Bypass intentionally with --no-verify (the PR's branch name check still fails).
+EOF
+    exit 1
+  fi
+
+  # An all-zero remote sha is a branch the remote does not have yet. An update is not a recreation.
+  [[ "$remote_sha" =~ ^0+$ ]] || continue
+
+  if ! merged_prs="$(merged_pr_count "$branch")"; then
+    cat >&2 <<EOF
+pre-push: warning: could not ask gh whether '$branch' already merged.
+
+  Pushing anyway. If its PR did merge, this recreates the branch with no open PR:
+    gh pr list --head $branch --state merged
+EOF
+    continue
+  fi
+
+  if [ "$merged_prs" -gt 0 ]; then
+    cat >&2 <<EOF
+pre-push: branch '$branch' was already merged and deleted.
+
+  Pushing would recreate it with no open PR, and the work would never reach main.
+  Cut a new branch from main and re-land the work there:
+    git fetch origin && git switch --no-track -c <user>/cwf-N-short-slug origin/main
+
+  Bypass intentionally with --no-verify.
 EOF
     exit 1
   fi

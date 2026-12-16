@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# Proves named specs catch a planted break, then puts the tree back. See `bin/mutation-check --help`.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+usage() {
+  cat <<'EOF'
+Usage: bin/mutation-check <patch> <SpecName>... [-- <gradle arg>...]
+
+Refuses a dirty tree, applies <patch> (a git diff that breaks the behaviour under test), runs the
+specs through bin/test-specs, and restores the tree, interrupted or not. It passes only when the
+run is red at a :test task and the console names a failing test in one of <SpecName>..., and
+prints those tests: the JUnit XML can misattribute them. A red at compilation or :ktlintCheck
+fails, since :test never ran, and so does a red only in a Sweep spec bin/test-specs added.
+
+Keep <patch> outside the tree: an untracked file in it is dirt. Restoring drops anything
+another process writes into the worktree during the run.
+
+Exit: 0 the specs caught the mutation, 1 they did not (it survived, or the red was not :test),
+      2 usage or a patch that does not apply, 3 dirty tree.
+EOF
+}
+
+say() { echo "bin/mutation-check: $*"; }
+
+case "${1:-}" in
+  -h | --help)
+    usage
+    exit 0
+    ;;
+esac
+if [[ $# -lt 2 ]] || [[ ! -f "$1" ]]; then
+  usage >&2
+  exit 2
+fi
+patch="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+shift
+spec_names=()
+for arg in "$@"; do
+  [[ "${arg}" == -- ]] && break
+  spec_names+=("${arg}")
+done
+
+dirt() { git status --porcelain --untracked-files=all; }
+if [[ -n "$(dirt)" ]]; then
+  say "the tree is dirty; commit first, since restoring it would drop these:" >&2
+  dirt >&2
+  exit 3
+fi
+if ! git apply --check "${patch}"; then
+  say "${patch} does not apply to HEAD" >&2
+  exit 2
+fi
+
+head="$(git rev-parse HEAD)"
+run_log="$(mktemp)"
+runner=""
+
+# The paths the patch touches, read before it applies: a file it adds that .gitignore matches is
+# invisible to git status and git clean, so put_back removes it by name.
+patch_paths=()
+while IFS= read -r -d '' entry; do
+  if [[ "${entry}" =~ ^[0-9-]+$'\t'[0-9-]+$'\t'(.*)$ ]]; then entry="${BASH_REMATCH[1]}"; fi
+  [[ -z "${entry}" ]] || patch_paths+=("${entry}")
+done < <(git apply --numstat -z "${patch}")
+
+# The tree was clean, so every change and untracked file is the patch's or the formatter's.
+put_back() {
+  local path
+  for path in ${patch_paths[@]+"${patch_paths[@]}"}; do
+    git cat-file -e "${head}:${path}" 2>/dev/null || rm -f -- "${path}"
+  done
+  git checkout -q "${head}" -- .
+  git clean -fdq
+}
+
+restore() {
+  local status=$? interrupted="${runner}"
+  trap - EXIT
+  trap '' INT TERM
+  [[ -z "${runner}" ]] || stop_tree "${runner}"
+  put_back
+  if [[ -n "${interrupted}" ]]; then
+    # Killing the client cancels the daemon's build, but a task already running there, such as
+    # ktlintFormat, can still write after put_back. Watch a few seconds for that.
+    for _ in 1 2 3 4 5; do
+      sleep 1
+      [[ -z "$(dirt)" ]] || put_back
+    done
+  fi
+  rm -f "${run_log}"
+  if [[ -n "$(dirt)" ]]; then
+    say "could not restore the tree; it still differs from ${head}:" >&2
+    dirt >&2
+    exit 1
+  fi
+  exit "${status}"
+}
+
+# stop_tree <pid>: the process and everything under it, children first.
+stop_tree() {
+  local child
+  for child in $(pgrep -P "$1" || true); do stop_tree "${child}"; done
+  kill "$1" 2>/dev/null || true
+}
+
+trap restore EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+git apply "${patch}"
+say "applied ${patch}"
+
+# In the background, so a signal reaches the trap now rather than after gradle finishes.
+bin/test-specs "$@" > "${run_log}" 2>&1 &
+runner=$!
+set +e
+wait "${runner}"
+specs_status=$?
+set -e
+runner=""
+cat "${run_log}"
+
+failed_tasks="$(sed -nE 's/^> Task (:[^ ]+) FAILED$/\1/p' "${run_log}")"
+# Gradle prints "<spec> > <test> [> <nested test>...] FAILED", the spec as a simple or qualified name.
+failed_tests="$(grep -E '^[^ >].* > .* FAILED$' "${run_log}" || true)"
+named_failures="$(
+  while IFS= read -r line; do
+    spec="${line%% > *}"
+    spec="${spec##*.}"
+    for name in "${spec_names[@]}"; do
+      if [[ "${spec}" == "${name}" ]]; then echo "${line}"; fi
+    done
+  done <<<"${failed_tests}"
+)"
+
+if [[ "${specs_status}" -eq 0 ]]; then
+  say "SURVIVED: every spec stayed green with the mutation applied"
+  exit 1
+fi
+if [[ "${specs_status}" -ne 1 ]] || [[ -z "${failed_tasks}" ]]; then
+  say "NOT KILLED: bin/test-specs exited ${specs_status} before any :test went red"
+  exit 1
+fi
+if grep -qvE '^(:[^ ]+)?:test$' <<<"${failed_tasks}"; then
+  say "NOT KILLED: red at $(tr '\n' ' ' <<<"${failed_tasks}")rather than :test; the mutation must compile and lint"
+  exit 1
+fi
+if [[ -z "${named_failures}" ]]; then
+  say "NOT KILLED by the named specs: no failing test the console names is in ${spec_names[*]}"
+  echo "${failed_tests:-  (the console named no failing test; read the log above)}"
+  exit 1
+fi
+say "KILLED by:"
+echo "${named_failures}"

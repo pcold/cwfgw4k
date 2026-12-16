@@ -57,7 +57,7 @@ fun main() {
     val database = Database.start(config.db)
     val httpClient = buildHttpClient()
     val services = buildServices(config, database, httpClient)
-    @Suppress("ForbiddenMethodCall") // the server entry point, where src/CLAUDE.md allows runBlocking
+    @Suppress("ForbiddenMethodCall") // the server entry point; runBlocking is forbidden outside main and tests
     runBlocking { seedAdminIfEmpty(services.authService, services.userRepository, services.transactor, config.auth) }
     embeddedServer(Netty, port = config.http.port, host = config.http.host) {
         module(services, database.dataSource.poolMetricsOrNull())
@@ -129,6 +129,7 @@ internal fun buildHttpClient(): HttpClient {
     }
 }
 
+@Suppress("CaughtExceptionLogging") // warnUnreadableKeychain logs the throwable at warn and returns null
 private fun systemKeychainTrustManager(): X509TrustManager? {
     val apple = Security.getProvider("Apple") ?: return null
     return try {
@@ -153,7 +154,8 @@ private fun warnUnreadableKeychain(failure: Exception): X509TrustManager? {
 
 private fun defaultJdkTrustManager(): X509TrustManager? {
     val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
-    tmf.init(null as KeyStore?)
+    val defaultStore: KeyStore? = null
+    tmf.init(defaultStore)
     return firstX509(tmf)
 }
 

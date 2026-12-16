@@ -136,9 +136,9 @@ class FakeTournamentRepository(
     context(ctx: TransactionContext)
     override fun getResultsByTournaments(ids: Collection<TournamentId>): List<TournamentResult> {
         if (ids.isEmpty()) return emptyList()
-        val idSet = ids.toSet()
+        val selectedIds = ids.toSet()
         return results.values
-            .filter { it.tournamentId in idSet }
+            .filter { it.tournamentId in selectedIds }
             .sortedWith(
                 compareBy(POSTGRES_UUID_ORDER) { result: TournamentResult -> result.tournamentId.value }
                     .then(resultOrdering),
@@ -159,8 +159,8 @@ class FakeTournamentRepository(
         tournamentIds: Collection<TournamentId>,
         positionAtMost: Int,
     ): List<GolferFinish> {
-        val idSet = tournamentIds.toSet()
-        val leaderboard = results.values.filter { it.tournamentId in idSet }
+        val selectedIds = tournamentIds.toSet()
+        val leaderboard = results.values.filter { it.tournamentId in selectedIds }
         val tiedAt = leaderboard.groupingBy { it.tournamentId to it.position }.eachCount()
         return leaderboard
             .filter { it.golferId == golferId }

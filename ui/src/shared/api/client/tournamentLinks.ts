@@ -3,7 +3,7 @@ import type {
   TournamentCompetitorListing,
   TournamentPlayerOverride,
   UpsertTournamentPlayerOverrideRequest,
-} from '../types';
+} from '@/shared/api/types';
 import { deleteNoContent, getJson, postJson } from './core';
 
 export const tournamentLinksApi = {

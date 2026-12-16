@@ -15,13 +15,8 @@ Deviations from **SHOULD** rules require justification.
 
 ### Nullability
 
-- **MUST NOT** use `!!` in production code. The only acceptable use is at
-  genuine platform-type boundaries where non-nullness is externally guaranteed
-  and documented in a comment.
-- **MUST NOT** use `.let { it!! }` or similar workarounds that smuggle `!!`
-  through a scope function.
 - **MUST** use Kotlin's nullable types (`T?`) as the Option equivalent. Do not
-  introduce custom `Option<T>` types or import Arrow's `Option<T>`.
+  introduce a custom `Option<T>`.
 - **SHOULD** prefer non-nullable types. Nullability is opt-in; if a function
   always returns a meaningful result, the return type must not be nullable.
 - **SHOULD** use `?.let { }` for transforming nullable values, `?:` for
@@ -33,8 +28,6 @@ Deviations from **SHOULD** rules require justification.
 
 - **MUST** prefer `val` over `var`. A `var` in production code requires a
   visible justification (tight performance loop, deliberate local mutation).
-- **MUST NOT** use `var` properties on data classes. Data classes are value
-  types; mutate via `copy()`.
 - **SHOULD** use read-only collection types (`List`, `Set`, `Map`) in public
   APIs, parameters, and return types.
 - **MAY** use mutable collections (`MutableList`, etc.) as a local
@@ -106,23 +99,12 @@ Rules:
   business-rule refusal is not a malformed field: it gets its own variant, as
   the rule above requires. Existing catch-alls are split when a change touches
   them, not swept.
-- **MUST NOT** use `kotlin.Result<T>` as a return type. It's `Throwable`
-  bound, requires opt-in, and doesn't carry typed error variants — wrong
-  tool for domain errors. Use `com.cwfgw.result.Result<T, E>`.
-- **MUST NOT** introduce Arrow's `Either`. `Result<T, E>` covers the use
-  case and `arrow.*` is excluded by the "what we do not use" list.
-- **MUST NOT** catch `Throwable` or bare `Exception` outside of
-  `installErrorHandling()` and the `RequestCache` loader (see HTTP boundary
-  below). Catch specific types.
 - **MUST NOT** swallow exceptions silently. If catching, log at appropriate
   level with the caught throwable attached.
-- **MUST NOT** use `runCatching { }.getOrNull()` as a general pattern. It
-  catches too much.
-- **MUST NOT** use `@Throws`. Kotlin doesn't enforce it; it's noise.
 
 ### Data Classes and Sealed Hierarchies
 
-- **MUST** use `data class` for product types. All fields `val`.
+- **MUST** use `data class` for product types.
 - **SHOULD** use `sealed interface` (preferred over `sealed class` when no
   shared state) for sum types.
 - **MUST NOT** use plain `enum class` for anything that might later need to
@@ -139,10 +121,6 @@ Rules:
 
 ### Collections
 
-- **MUST NOT** use `.first()` on collections that may be empty; use
-  `.firstOrNull()` or a guarded access.
-- **MUST NOT** use `.single()` unless you have proven the collection has
-  exactly one element; use `.singleOrNull()`.
 - **MUST NOT** index into lists without bounds checking (`list[0]` on
   possibly-empty lists). Use `.getOrNull(index)`.
 - **SHOULD** use sequences (`.asSequence()`) for long pipelines, large data,
@@ -251,8 +229,6 @@ Rules:
 
 - **SHOULD** avoid casting. Use sealed hierarchies and exhaustive `when`
   instead of `is`-check ladders that feel like casts.
-- **MUST NOT** use `as` (unsafe cast) in production code. Use `as?` (safe
-  cast) with explicit null handling, or restructure to avoid the cast.
 
 ### Domain IDs
 
@@ -263,18 +239,15 @@ Rules:
 - **MUST NOT** thread raw `UUID` across service / repository / route
   boundaries. The boundary is where `UUID` becomes `TeamId` (and vice
   versa), and only at the boundary.
-- **MUST** provide a `String.toXId(): XId?` extension function (e.g.
-  `String.toTournamentId(): TournamentId?`) for every ID parsed from a path
-  or query parameter. The extension must not throw — return `null` on parse
-  failure and let the route boundary turn that into `DomainError.Validation`.
+- **MUST** provide a `String.toXId()` extension for every ID parsed from a path
+  or query parameter. The route boundary turns a null parse into
+  `DomainError.Validation`.
 
 ### Miscellaneous
 
-- **MUST NOT** use `runBlocking` outside of `main` entrypoints and tests. It
-  breaks structured concurrency.
-- **MUST NOT** use reflection in business logic (`::class.members`, etc.). If
-  you're reaching for reflection, there's usually a better design.
-- **MUST NOT** use `GlobalScope`. It's almost always a bug.
+- **MUST NOT** use reflection in business logic (`::class.members`, etc.).
+  `::class` as a type token is fine; walking members to drive behavior is the
+  thing to redesign.
 - **SHOULD** prefer `object` over `class` + companion object + private
   constructor when the type is a true singleton with no construction
   parameters.
@@ -313,8 +286,6 @@ Rules:
   Business logic lives in the service layer.
 - **MUST** use the `ContentNegotiation` plugin with `kotlinx.serialization`.
   Respond with domain types directly.
-- **MUST NOT** install a DI framework. Wire dependencies via constructor
-  parameters and module-level setup.
 - **SHOULD** install only Ktor plugins actually used. Each `install()` must be
   justifiable.
 
@@ -334,9 +305,6 @@ Rules:
 - **MUST NOT** push HTTP error semantics into the domain or service layer.
   Services return `T?` for "not found"; routes bridge with
   `?: throw DomainError.NotFound("<label> ${id.value} not found")`.
-- **MUST NOT** make `String.toXId()` extensions throw `DomainError.Validation`.
-  They're pure domain primitives and must not depend on `com.cwfgw.http`;
-  the HTTP-aware throw belongs at the route boundary, not on the type.
 - **MUST** use `com.cwfgw.http.optionalQueryParam(name, parser)` for every
   optional query parameter that can be malformed. Writing
   `queryParameters[name]?.toXxx()` directly silently swallows garbage as
@@ -361,11 +329,6 @@ Rules:
   2 per function) counts throws in nested lambdas as part of the outer
   function, so aggregating parse-or-throw handlers in one fun hits the
   limit fast. `TournamentRoutes.kt` is the reference shape.
-- **MUST** use `installRequestLogging()` (not bare `install(CallLogging)`).
-  Its format — `cwfgw4k.request method=X route=Y status=Z duration_ms=N` with
-  path normalization (UUIDs → `:id`, numerics → `:n`, `/assets/*` bucketed)
-  — is load-bearing for Cloud Logging metric extraction. Changing the format
-  requires coordinating with the metric / dashboard config in `ops/`.
 
 ### jOOQ
 
@@ -376,21 +339,6 @@ Rules:
   returns domain types, not jOOQ records.
 - **MUST NOT** expose jOOQ-generated types outside the repository package.
   Map to domain types explicitly at the repository boundary.
-- **MUST NOT** wrap blocking JDBC calls in `withContext(Dispatchers.IO)` (or
-  any other dispatcher) inside repository or service code. JDBC runs inside
-  the `Transactor`'s bounded `Dispatchers.IO.limitedParallelism(maxPoolSize)`
-  view, set up once at construction; a second `withContext(Dispatchers.IO)`
-  on top would land the work on an *unbounded* slot, defeating the
-  connection-pool sizing. See the KDoc on `com.cwfgw.db.Transactor`.
-- **MUST NOT** declare repository methods `suspend`. The `Transactor` block
-  is non-suspending by contract; a `suspend` repo method either can't be
-  called from inside the block, or — if called — would suspend while holding
-  a pooled JDBC connection (the failure mode the bounded dispatcher exists
-  to prevent).
-- **MUST NOT** capture a `DSLContext` in a repository constructor or pass one
-  through as a method argument. Repositories declare every read with
-  `context(ctx: TransactionContext)` and read the DSL via `ctx.dsl`. The
-  no-arg factory shape is `fun XRepository(): XRepository = JooqXRepository()`.
 - **MUST** declare every repository write (insert, update, delete, upsert) and
   any read that takes a row lock with `context(ctx: WriteTransactionContext)`.
   In production only `tx.update` provides it, so the same call inside
@@ -546,8 +494,6 @@ mean."
   hierarchies exposed over the wire. Document the discriminator in a comment.
 - **SHOULD** put custom `KSerializer` implementations in a dedicated package
   (e.g., `com.cwfgw.serialization`).
-- **MUST NOT** use `JsonObject` / `JsonElement` in production code paths.
-  Define a proper schema.
 
 ### Kotest
 
@@ -591,32 +537,14 @@ mean."
 - **MUST** organize by feature/domain, not by technical layer.
   `com.cwfgw.golfers`, `com.cwfgw.scoring`, `com.cwfgw.teams` — each
   containing its own types, routes, services, and repositories.
-- **MUST NOT** create subpackages within a domain (`teams/routes/`,
-  `teams/services/`, `teams/repos/`). The layout is flat by domain.
 - **SHOULD** keep one top-level declaration per file for non-trivial types.
   Small related types (sealed hierarchy + variants) may share a file.
 - **SHOULD** use `internal` visibility liberally within a module.
-- **MUST NOT** create `Utils.kt`, `Helpers.kt`, or other catch-all files. Name
-  utility files for their purpose (`StringFormatting.kt`, `TimeParsing.kt`).
 
 ---
 
 ## Formatting
 
-- **MUST NOT** put a space before a colon in declarations:
-
-  ```kotlin
-  // RIGHT
-  val name: String = "Jim"
-  fun greet(name: String): String = "Hello, $name"
-
-  // WRONG
-  val name : String = "Jim"
-  fun greet(name : String) : String = "Hello, $name"
-  ```
-
-- **MUST** use trailing commas in multi-line parameter lists, argument lists,
-  and collection literals. They produce cleaner diffs.
 - **SHOULD** use expression-body functions for single-expression functions:
 
   ```kotlin
@@ -630,24 +558,9 @@ mean."
   ```
 
 - **MUST** explicitly declare return types on all public functions. Type
-  inference is fine for local `val`s; it is not fine for public API.
-
-  **Exception — `Unit`.** A `Unit`-returning function with a **block body**
-  must *not* write `: Unit`; ktlint's `standard:no-unit-return` fails the
-  build on it. Annotate only where the language would otherwise say something
-  different:
-
-  ```kotlin
-  // RIGHT — abstract declaration, no body: state the contract
-  fun put(key: String, value: String, expiresAt: Instant): Unit
-
-  // RIGHT — expression body over a Nothing-returning call: without `: Unit`
-  // the inferred return type is Nothing, not Unit
-  override fun put(key: String, ...): Unit = error("read-only cache")
-
-  // WRONG — block body already returns Unit; ktlint rejects the annotation
-  override fun put(key: String, ...): Unit { ... }
-  ```
+  inference is fine for local `val`s; it is not fine for public API. An
+  expression body whose call returns `Nothing` (`error(...)`) infers `Nothing`
+  unless the declaration says `: Unit`.
 - **MUST** reference types and functions by their short name with an
   `import` at the top of the file. No fully-qualified names inline:
 
@@ -698,27 +611,6 @@ mean."
   with its own `Test` task has to carry the forward too.
 - **MUST NOT** read a filtered run as a gate.
 - The house detekt rules live in `detekt-rules/` under the `cwfgw` rule set in
-  `detekt.yml`; `KDocLength` there fails production KDoc past six lines, a backstop to the root comment budget.
-- A custom detekt rule targets the 2.x API (`dev.detekt`): `Rule` is a concrete
-  class and type resolution is the Kotlin Analysis API, with no `BindingContext`.
-
----
-
-## What We Do Not Use (Backend)
-
-Conscious exclusions. Do not introduce without discussion:
-
-- **Spring / Spring Boot** — annotation-driven framework that pulls toward
-  Java idioms. We use Ktor.
-- **JPA / Hibernate** — ORM paradigm fights both Kotlin idioms and explicit
-  SQL. We use jOOQ.
-- **Koin, Hilt, Dagger, or other DI frameworks** — constructor injection is
-  sufficient at this scale.
-- **Jackson** — we use kotlinx.serialization.
-- **Arrow (core, fx, optics, etc.)** by default — may be reconsidered for
-  specific cases (Optics for deeply nested domain updates is the most likely
-  candidate). No `Raise<E>` or Arrow types in new code without explicit
-  discussion.
-- **`@Throws`** — checked exceptions are noise in Kotlin.
-- **`runBlocking`** outside of `main` and tests.
-- **Reflection in business logic.**
+  `detekt.yml`. A custom rule targets the 2.x API (`dev.detekt`): `Rule` is a
+  concrete class and type resolution is the Kotlin Analysis API, with no
+  `BindingContext`.

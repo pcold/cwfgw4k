@@ -74,6 +74,8 @@ GitHub Actions runs the same gate on every pull request and on `main` after a me
 
 `scripts/setup-branch-protection.sh` records the protection `main` is meant to carry and applies it.
 
+`.github/workflows/secret-scan.yml` and `.github/workflows/dependency-review.yml` also run on every pull request. They are not required status checks. Secret scan fails when gitleaks finds a credential in git history reachable from the pull request. Dependency review fails when the diff introduces a dependency with a known vulnerability of moderate severity or higher.
+
 ## Useful tasks
 
 | Task | Description |
@@ -86,6 +88,12 @@ GitHub Actions runs the same gate on every pull request and on `main` after a me
 | `./gradlew buildFatJar` | Build the deployable fatJar (`build/libs/cwfgw4k-all.jar`). |
 | `./gradlew generateJooq` | Regenerate jOOQ classes against a throwaway Postgres migrated by Flyway. |
 | `./gradlew updateSchemaDump` | Regenerate the tracked `db/schema.sql` from the migrations. |
+
+## Review feedback
+
+When a review is submitted on a pull request, or a comment is left on its diff, [`.github/workflows/review-feedback-event.yml`](../.github/workflows/review-feedback-event.yml) records the event. That file requests no permissions and does not check out the pull request: on a fork, the merge commit's copy of the file is what runs. [`.github/workflows/review-feedback.yml`](../.github/workflows/review-feedback.yml) then runs from the default branch. It assigns the pull request author when GitHub allows an assignment, and comments to ask them to respond.
+
+The author replies in each thread and resolves the thread once the point is fixed. If the pull request must not merge yet, the author marks it as a draft. A review that requests changes tells them it must not merge yet.
 
 ## Deploying
 
@@ -122,4 +130,4 @@ git config core.hooksPath .githooks    # once per clone
 - `.mcp.json` starts the graph's MCP server for a Claude Code session through `uvx`, so [uv](https://docs.astral.sh/uv/) needs to be installed too. `.claude/settings.json` allows the server's read-only tools.
 - The same settings file keeps the graph current: it runs an incremental update after each edit and prints the graph's status at session start. `.githooks/pre-commit` updates it before a commit.
 - The graph lives in `.code-review-graph/`, which is gitignored. Delete the directory and rebuild if it ever looks wrong.
-- `core.hooksPath` switches on every hook in `.githooks`, and `pre-push` is not one of the graph's: it refuses to push a branch other than `main` that is not named `<user>/cwf-<num>-<slug>`, the name Linear gives an issue. `.github/workflows/branch-name-check.yml` checks the same pattern on a pull request.
+- `core.hooksPath` switches on every hook in `.githooks`, and `pre-push` is not one of the graph's: it refuses to push a branch other than `main` that is not named `<user>/cwf-<num>-<slug>`, the name Linear gives an issue, and it refuses to create a branch whose pull request already merged. When `gh` is missing, does not answer within a few seconds, or does not return a count, that second check warns and allows the push. `.github/workflows/branch-name-check.yml` checks the same name pattern on a pull request.
