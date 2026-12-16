@@ -149,9 +149,6 @@ private fun KaSession.resolvedCallableName(expression: KtCallExpression): String
 
 private const val MAX_TYPE_DEPTH = 5
 
-// No `java.math.BigDecimal`: here it is the money and percentage scalar (a payout, a side bet, an
-// ownership share), so its bare number is the member datum. Add it only alongside a decision about
-// what a message may say about an amount.
 private val SAFE_SCALAR_TYPES =
     setOf(
         "kotlin.Byte", "kotlin.Short", "kotlin.Int", "kotlin.Long",

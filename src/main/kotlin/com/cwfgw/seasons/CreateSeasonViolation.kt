@@ -51,8 +51,6 @@ internal sealed interface CreateSeasonViolation {
     data object SideBetAmountTooManyDecimalPlaces : RuleAmount
 }
 
-// Must match the character class in seasons_name_not_blank (V018). A no-break space and other non-ASCII spaces pass
-// both, and are left to the UI's trim().
 private const val NAME_PADDING = " \t\n\r\u000B\u000C"
 
 // The least value NUMERIC(10,4) rounds up to 10^6. Compared rather than setScale(4)'d, which would allocate the full
