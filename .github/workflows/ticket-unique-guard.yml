@@ -1,0 +1,38 @@
+name: Ticket unique guard
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions: {}
+
+concurrency:
+  group: ticket-unique-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Ticket unique guard
+    if: ${{ github.event.pull_request.user.login != 'dependabot[bot]' && !startsWith(github.head_ref, 'dependabot/') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Does a second pull request for one ticket still fail?
+        run: .github/scripts/ticket-unique-guard.test.sh
+
+      - name: No other open or merged PR carries this ticket
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh pr list --repo "$GITHUB_REPOSITORY" --state all --limit 5000 \
+            --json number,headRefName,state > "$RUNNER_TEMP/prs.json"
+          .github/scripts/ticket-unique-guard.sh "$GITHUB_HEAD_REF" "$PR_NUMBER" "$RUNNER_TEMP/prs.json"
