@@ -19,7 +19,8 @@ check() {
   else
     failures=$((failures + 1))
     echo "::error::${name}"
-    [[ -f "${out:-}" ]] && sed 's/^/          /' "${out}" "${err}"
+    [[ -f "${out:-}" ]] && sed 's/^/          /' "${out}"
+    [[ -f "${err:-}" ]] && sed 's/^/          /' "${err}"
   fi
 }
 
