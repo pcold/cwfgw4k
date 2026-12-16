@@ -8,7 +8,7 @@ import io.kotest.matchers.collections.shouldNotBeEmpty
 import java.io.File
 
 private val MONEY_TOKENS =
-    setOf("amount", "payout", "price", "fee", "premium", "contribution", "allocation", "earnings")
+    setOf("amount", "payout", "earnings", "cash", "money", "pot", "bets")
 
 private val FLOAT_SQL = setOf("double precision", "real", "float", "float4", "float8")
 
@@ -28,11 +28,11 @@ private val PARAM_PREFIX =
 
 private val MONEY_DUMP =
     """
-    CREATE TABLE cwfgw.invoice (
-        premium numeric(12, 2) NOT NULL,
+    CREATE TABLE cwfgw4k.fantasy_scores (
+        payout numeric(10, 4) NOT NULL,
         latency_seconds double precision NOT NULL,
-        contribution double precision NOT NULL,
-        allocation real NOT NULL
+        earnings double precision NOT NULL,
+        total_cash real NOT NULL
     );
     """.trimIndent()
 
@@ -64,20 +64,23 @@ class MoneyTypeSpec :
         }
 
         test("a money Double, Float, or float column fails") {
-            violationText("val premium: Double = 1.0") shouldContainExactly listOf("premium: Double")
-            violationText("val price: Double = 1.0") shouldContainExactly listOf("price: Double")
-            violationText("val orderPrice: Double = 1.0") shouldContainExactly listOf("orderPrice: Double")
-            violationText("val fee: Double = 1.0") shouldContainExactly listOf("fee: Double")
+            violationText("val payout: Double = 1.0") shouldContainExactly listOf("payout: Double")
+            violationText("val earnings: Double = 1.0") shouldContainExactly listOf("earnings: Double")
+            violationText("val basePayout: Double = 1.0") shouldContainExactly listOf("basePayout: Double")
+            violationText("val totalCash: Double = 1.0") shouldContainExactly listOf("totalCash: Double")
+            violationText("val topTenMoney: Double = 1.0") shouldContainExactly listOf("topTenMoney: Double")
+            violationText("val totalPot: Double = 1.0") shouldContainExactly listOf("totalPot: Double")
+            violationText("val sideBets: Double = 1.0") shouldContainExactly listOf("sideBets: Double")
             violationText("val amount: Float = 1.0f") shouldContainExactly listOf("amount: Float")
-            violationText("val contribution = 1.0") shouldContainExactly listOf("contribution: 1.0")
-            violationText("internal fun quotedPrice(price: Double): Double = price") shouldContainExactly
-                listOf("price: Double", "quotedPrice: Double")
+            violationText("val tieFloor = 1.0") shouldContainExactly listOf("tieFloor: 1.0")
+            violationText("internal fun quotedPayout(payout: Double): Double = payout") shouldContainExactly
+                listOf("payout: Double", "quotedPayout: Double")
             moneyKotlinViolations("Probe.kt", "val amount: BigDecimal = BigDecimal.ZERO").shouldBeEmpty()
             moneyKotlinViolations("Probe.kt", "val payoutMultiplier: BigDecimal = BigDecimal.ONE").shouldBeEmpty()
             moneyColumnViolations(schemaColumns(MONEY_DUMP)) shouldContainExactly
                 listOf(
-                    "cwfgw.invoice.allocation real",
-                    "cwfgw.invoice.contribution double precision",
+                    "cwfgw4k.fantasy_scores.earnings double precision",
+                    "cwfgw4k.fantasy_scores.total_cash real",
                 )
         }
     })
