@@ -16,6 +16,7 @@ import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtProperty
 
+/** Fires when a camel or snake segment is in [MONEY_NAME_TOKENS], and only on a named declaration. */
 public class MoneyAsBinaryFloat(
     config: Config,
 ) : Rule(config, "Money is BigDecimal or NUMERIC, never a binary float."),

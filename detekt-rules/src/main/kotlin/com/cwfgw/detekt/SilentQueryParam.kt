@@ -8,6 +8,7 @@ import org.jetbrains.kotlin.psi.KtArrayAccessExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtSafeQualifiedExpression
 
+/** Only `queryParameters[name]?.call()` is seen, so `queryParameters.get(name)?.call()` is left alone. */
 public class SilentQueryParam(
     config: Config,
 ) : Rule(config, "An optional query parameter is parsed through optionalQueryParam.") {
