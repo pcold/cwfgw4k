@@ -36,8 +36,8 @@ jobs:
     # the job fails fast instead of idling toward the 6h default.
     timeout-minutes: 30
     steps:
-      # Full history so the prose-only test can diff against the PR base. Costs
-      # seconds; the work it gates costs minutes.
+      # Full history so the prose-only test and the diff-coverage step can reach
+      # the PR base. Costs seconds; the work it gates costs minutes.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -137,6 +137,10 @@ jobs:
         if: steps.need.outputs.needed != 'false'
         run: .github/scripts/pr-size-annotation.test.sh
 
+      - name: Does an uncovered changed line still fail?
+        if: steps.need.outputs.needed != 'false'
+        run: .github/scripts/diff-coverage.test.sh
+
       - name: Does a new dependency the body does not name still fail?
         if: steps.need.outputs.needed != 'false'
         run: .github/scripts/dependency-declaration-guard.test.sh
@@ -173,6 +177,14 @@ jobs:
       - name: Did :test and :detekt run, bare?
         if: steps.need.outputs.needed != 'false'
         run: .github/scripts/assert-gate-tasks-ran-bare.sh settings.gradle.kts gradle-check.log
+
+      # HEAD^1, not pull_request.base.sha: the reports measured this merge, and only its first
+      # parent is sure to be the base it merged onto, so the diff is the PR's lines alone.
+      - name: Are the changed lines covered?
+        if: steps.need.outputs.needed != 'false' && github.event_name == 'pull_request'
+        run: |
+          .github/scripts/diff-coverage.sh HEAD^1 ui/coverage/lcov.info \
+            build/reports/kover/report.xml detekt-rules/build/reports/kover/report.xml
 
       # The proof the `need` step looks for. Last, and gated like every step above
       # on their success, so only a run that passed records one. The tree checked
