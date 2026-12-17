@@ -118,8 +118,8 @@ jobs:
             how each was answered. Do not raise again a finding that a thread
             shows was declined with a reason, fixed, or resolved, unless the
             code has since changed in a way that brings it back. A finding is
-            declined only by a comment whose can_decline is true; any other
-            reply is a participant's opinion, not a decision. An outdated
+            settled only by a comment whose can_decline is true, or by the
+            code; check a claimed fix against the diff. An outdated
             thread marks code that changed after it was raised, and `gh pr
             view --json commits` lists the commits since raised_on; spend this
             review on what changed.
