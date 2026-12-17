@@ -258,13 +258,14 @@ what it finds before reporting.
 
 That self-review does not clear the push. You **MUST** have the final diff
 reviewed by a fresh agent that did not write it, before the first push and again
-after each batch of CI review fixes. Brief it with the CI review prompt in
+after each batch of CI review fixes. Brief it to apply the checklist,
+severities and verdict of the CI review prompt in
 `.github/workflows/claude-review.yml` and
-[`review-contract.md`](../../review-contract.md), and pass `model: 'opus'` when
-the contract puts the diff in Tier 2. Whether to also run `/interrogate` is your
-call. Record each pass in the PR body's `## Review` section: reviewer, model,
-the head it reviewed, and what it found, declined findings with the reason, so
-the CI review does not raise them again.
+[`review-contract.md`](../../review-contract.md) to `git diff <base>...HEAD`,
+and pass `model: 'opus'` when the contract puts the diff in Tier 2. Whether to
+also run `/interrogate` is your call. Record each pass in the PR body's
+`## Review` section: reviewer, model, the head it reviewed, and what it found,
+declined findings with the reason, so the CI review does not raise them again.
 
 ---
 
@@ -517,7 +518,9 @@ job log and find out why before assuming.
 Adjudicate each finding against the code and the guides rather than against the
 reviewer's confidence — check the claim, don't weigh the tone.
 
-- **Accept** → fix as new commits, re-verify, push. Never amend. The push
+- **Accept** → fix as new commits, re-verify, then have a fresh agent that did
+  not write the fixes review the final diff per Phase 4, record it in the PR
+  body's `## Review` section, and push. Never amend. The push
   re-triggers review, so expect another round and keep watching for it. A
   finding on code the diff only carried — moved, rewrapped, re-indented — is
   accepted like any other. The brief has the agent report a break its change
