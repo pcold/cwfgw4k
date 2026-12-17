@@ -30,7 +30,8 @@ budget in `.claude/CLAUDE.md`.
 ## Procedure
 
 1. Triage in the session scratchpad, one row per file; it is not a repo file.
-2. Promote in one PR, gated like any other: [`cwf-review`](../cwf-review/SKILL.md) before its first push.
+2. Promote under one Linear issue and its one PR, gated like any other: [`cwf-review`](../cwf-review/SKILL.md)
+   before its first push.
 3. Delete no memory until its rule has merged.
 4. After merge, delete promoted and dropped files and their `MEMORY.md` lines; Linear and user-global
    rows once their home holds them.
