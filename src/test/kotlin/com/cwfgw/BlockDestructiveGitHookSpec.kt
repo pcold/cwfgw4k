@@ -62,6 +62,7 @@ private val FORCE_PUSH =
                         "git push --forc origin x",
                         "git push -o ci.skip -f",
                         "git push -o -n -f",
+                        "git push -n --no-dry-run --force origin pcold/cwf-1-x:pcold/cwf-1-x",
                     ),
                 "global options before the subcommand" to
                     listOf(
@@ -197,6 +198,8 @@ private val REF_WRITE =
                         "gh api -X PATCH repos/acme/app/git/refs/heads/x -f sha=abc -F force=true",
                         "gh api -XPATCH repos/acme/app/git/refs/heads/main -f sha=abc",
                         "gh api repos/acme/app/git/refs -f ref=refs/heads/x -f sha=abc",
+                        "gh api -X POST repos/acme/app/branches/main/rename -f new_name=old",
+                        "gh api repos/acme/app/branches/pcold/cwf-1-x/rename -f new_name=main",
                     ),
             ),
     )
@@ -224,6 +227,8 @@ private val PUSH_TO_MAIN =
                         "git -C ../main push origin HEAD",
                         "git -C ../main push origin @",
                         "git -C ../main push",
+                        "GIT_DIR=../main/.git git push origin HEAD",
+                        "env GIT_DIR=../main/.git git push origin HEAD",
                     ),
                 "a branch whose upstream is main" to
                     listOf(
@@ -282,6 +287,14 @@ private val UNCLEAR_PUSH =
                         "git -C \"$(git rev-parse --show-toplevel)\" push origin HEAD",
                         "git -C \"\$REPOSITORY\" push",
                         "git -C ~/app push",
+                        "GIT_DIR=\"\$REPOSITORY\" git push origin HEAD",
+                    ),
+                "a push refspec or mirror set on the line" to
+                    listOf(
+                        "git -c remote.origin.mirror=true push origin",
+                        "git -c 'remote.origin.push=+HEAD:refs/heads/pcold/cwf-1-x' push origin",
+                        "git --config-env remote.origin.push=SPEC push",
+                        "git -c Push.Default=matching push origin",
                     ),
             ),
     )
@@ -347,6 +360,8 @@ private val CLEAN =
                         "git clean --force",
                         "git clean -f -e -n",
                         "git clean -fe -n",
+                        "git clean -n --no-dry-run -fdx",
+                        "git clean --dry-run --no-dry -f",
                         "git submodule foreach --recursive git clean -fdx",
                     ),
             ),
@@ -374,6 +389,7 @@ private val MERGE =
                         "gh api repos/acme/app/pulls/12/merge -f merge_method=squash",
                         "gh api -X PUT https://api.github.com/repos/acme/app/pulls/12/merge",
                         "gh api -X PUT \"repos/acme/app/pulls/\$NUMBER/merge\"",
+                        "gh api repos/acme/app/merges -f base=main -f head=pcold/cwf-1-x",
                         "gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'",
                         "gh api graphql -f query='mutation { enablePullRequestAutoMerge(input: {}) { id } }'",
                         lines(
@@ -401,7 +417,16 @@ private val UNCLEAR_OPTION =
 private val UNCLEAR_QUERY =
     Rule(
         refusal = "Blocked: a GraphQL body read from a pipe",
-        shapes = mapOf("a body the line does not show" to listOf("cat body.json | gh api graphql --input -")),
+        shapes =
+            mapOf(
+                "a body the line does not show" to
+                    listOf(
+                        "cat body.json | gh api graphql --input -",
+                        "cat merge.graphql | gh api graphql -F query=@-",
+                        "gh api graphql -F query=@merge.graphql",
+                        "gh api graphql --field=query=@merge.graphql",
+                    ),
+            ),
     )
 
 private val UNREADABLE =
@@ -421,6 +446,11 @@ private val UNREADABLE =
                     ),
                 "parentheses that may be arithmetic or subshells" to listOf("((git push --force); true)"),
                 "an alias that expands to itself" to listOf("git loop"),
+                "a case statement inside parentheses" to
+                    listOf(
+                        "echo \"$(case x in x) git push --force;; esac)\"",
+                        "(if true; then case x in x) git push --force;; esac; fi)",
+                    ),
             ),
     )
 
@@ -470,6 +500,7 @@ private val ALLOWED =
                 "git commit --fixup HEAD",
                 "git commit -S -m x",
                 "git commit -m\"$(cat message.txt)\" --author=\"\$AUTHOR\"",
+                "git commit -m \"$(echo case)\"",
                 HEREDOC_COMMIT_MESSAGE,
             ),
         "pushes to a branch of its own" to
@@ -485,6 +516,8 @@ private val ALLOWED =
                 "git push -o --force origin x",
                 "git push --dry-run origin main",
                 "git push -n origin main",
+                "git push --no-dry-run -n --force origin main",
+                "GIT_DIR=.git git push origin HEAD",
                 "cd ../cut && git push -u origin $BRANCH_CUT_FROM_MAIN:$BRANCH_CUT_FROM_MAIN",
                 "git checkout -b x origin/main && git push -u origin x:x",
                 "git -C \"\$REPOSITORY\" push -u origin x:x",
@@ -500,6 +533,7 @@ private val ALLOWED =
                 "git clean -n",
                 "git clean -nd",
                 "git clean --dry-run -d",
+                "git clean --no-dry-run --dry-run -f",
                 "git clean -h",
                 "git clean --help",
             ),
@@ -513,8 +547,11 @@ private val ALLOWED =
                 "gh api repos/acme/app/pulls/12/merge",
                 "gh api -X GET repos/acme/app/pulls/12/merge -f page=1",
                 "gh api repos/acme/app/git/refs/heads/x",
+                "gh api repos/acme/app/branches/main",
                 "gh api graphql -f query='{ viewer { login } }'",
                 lines("gh api graphql --input - <<'EOF'", "{\"query\": \"{ viewer { login } }\"}", "EOF"),
+                lines("gh api graphql -F query=@- <<'EOF'", "{ viewer { login } }", "EOF"),
+                "gh api graphql -f query=@literal",
                 "gh api repos/acme/app/pulls/12/comments",
                 "gh api repos/acme/app/pulls/12/comments -f body='PUT pulls/12/merge is blocked'",
             ),

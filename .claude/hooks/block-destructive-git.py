@@ -2,7 +2,8 @@
 """PreToolUse hook: exits 2 on a Bash command that rewrites shared history, discards work or lands on main.
 
 It catches habits; GitHub branch protection is the guarantee. Variables are not expanded, script files
-are not opened, and text piped into a shell is not read.
+are not opened, text piped into a shell is not read, and neither gh aliases nor a push refspec or mirror
+stored in git config is resolved.
 
 `shlex` cannot replace `Parser`: it reads a quoted ";" as an operator and knows no `$( )` or heredoc.
 """
@@ -31,7 +32,10 @@ HARD_RESET = "reset --hard. Use `git reset --keep <commit>` or `git restore <pat
 CLEAN = "git clean. List with `git clean -n`, then `rm` the files by name."
 MERGE = "merging a PR. Stop at ready; a human merges."
 UNCLEAR_OPTION = "a git option the shell would fill in. Spell the option out."
-UNCLEAR_QUERY = "a GraphQL body read from a pipe, which may merge a PR. Pass it with `-f query='...'` or a heredoc."
+UNCLEAR_QUERY = (
+    "a GraphQL body read from a pipe or file, which may merge a PR. "
+    "Pass it with `-f query='...'` or a heredoc on `gh` itself."
+)
 UNREADABLE = "git or gh in a command this hook cannot parse. Close its quotes, parentheses and heredocs, or split it."
 
 # Below the timeout in settings.json, because Claude Code lets a command through when its hook times out.
@@ -102,7 +106,11 @@ class Parser:
             elif self.at == len(self.text):
                 raise Unparseable
             else:
-                command.words.append(self.word())
+                word = self.word()
+                # Its `x)` patterns would close the parentheses early and hide what follows.
+                if end == CLOSE_PAREN and word == "case" and set(command.words) <= PREFIXES:
+                    raise Unparseable
+                command.words.append(word)
         if self.at == len(self.text) and self.heredocs:
             raise Unparseable
 
@@ -263,6 +271,7 @@ PREFIXES = frozenset(
     "script arch rtk function if then elif else while until do ! { coproc".split()
 )
 FIND_ACTIONS = frozenset({"-exec", "-execdir", "-ok", "-okdir"})
+GIT_ENVIRONMENT = {"GIT_DIR": "--git-dir", "GIT_WORK_TREE": "--work-tree"}
 
 
 def violations(script: str, checkout: Checkout) -> Iterator[str]:
@@ -281,7 +290,13 @@ def programs(words: list[str]) -> Iterator[tuple[str, list[str]]]:
         if is_first:
             is_prefixed = bool(ASSIGNMENT.match(word)) or program in PREFIXES
         if (is_first or is_prefixed) and program in JUDGES:
-            yield program, words[index + 1 :]
+            options = git_environment(words[:index]) if program == "git" else []
+            yield program, [*options, *words[index + 1 :]]
+
+
+def git_environment(assignments: list[str]) -> list[str]:
+    pairs = (assignment.partition("=") for assignment in assignments)
+    return [f"{GIT_ENVIRONMENT[name]}={value}" for name, _, value in pairs if name in GIT_ENVIRONMENT]
 
 
 def split_options(arguments: list[str], valued: frozenset[str]) -> tuple[dict[str, str], list[str]]:
@@ -293,9 +308,11 @@ def split_options(arguments: list[str], valued: frozenset[str]) -> tuple[dict[st
             positionals.extend(remaining)
         elif word.startswith("--"):
             name, _, value = word.partition("=")
+            options.pop(name, None)
             options[name] = next(remaining, "") if word in valued else value
         elif word.startswith("-") and word != "-":
             for index, letter in enumerate(word[1:], start=2):
+                options.pop(f"-{letter}", None)
                 options[f"-{letter}"] = ""
                 if letter == "S":  # `git commit -S<key>`: the key is attached, so no letter after it is an option.
                     break
@@ -329,6 +346,7 @@ def eval_violations(call: Call) -> Iterator[str]:
 
 HELP = frozenset({"-h", "--help"})
 DRY_RUN = frozenset({"-n", "--dry-run"})
+NO_DRY_RUN = "--no-dry-run"
 
 
 @dataclass(frozen=True)
@@ -390,7 +408,7 @@ def git_violations(call: Call) -> Iterator[str]:
         yield from alias_violations(call, git_options, name, arguments)
         return
     options, positionals = split_options(arguments, subcommand.valued)
-    if subcommand.harmless & options.keys():
+    if subcommand.harmless & (options.keys() - DRY_RUN) or (subcommand.harmless & DRY_RUN and is_dry_run(options)):
         return
     for option in options:
         if "$" in option:
@@ -400,10 +418,16 @@ def git_violations(call: Call) -> Iterator[str]:
     if name == "clean":
         yield CLEAN
     if name == "push":
-        if not is_static(positionals):
+        if not is_static(positionals) or PUSH_CONFIG.search(" ".join(git_options)):
             yield UNCLEAR_PUSH
         for refspec in positionals[1:] or [""]:
             yield from refspec_violations(call, git_options, refspec)
+
+
+def is_dry_run(options: dict[str, str]) -> bool:
+    """Ordered by each option's last use, because git honors the last of `-n` and `--no-dry-run`."""
+    toggles = [option in DRY_RUN for option in options if option in DRY_RUN or NO_DRY_RUN.startswith(option)]
+    return toggles[-1:] == [True]
 
 
 def is_static(words: list[str]) -> bool:
@@ -416,6 +440,8 @@ def split_git_options(arguments: list[str]) -> tuple[list[str], list[str]]:
         at += 2 if arguments[at] in GIT_VALUED else 1
     return arguments[:at], arguments[at:] or [""]
 
+
+PUSH_CONFIG = re.compile(r"remote\.\S*\.(push|mirror)\b|push\.default", re.IGNORECASE)
 
 NESTED_AFTER = {"submodule": "foreach", "bisect": "run"}
 
@@ -502,8 +528,9 @@ GH_VALUED = frozenset(
     "--hostname -b --body -c --comment".split()
 )
 GH_FIELDS = frozenset({"-f", "--raw-field", "-F", "--field", "--input"})
-MERGE_ENDPOINT = re.compile(r"pulls/[^/]+/merge")
-REF_ENDPOINT = re.compile(r"git/refs\b")
+MERGE_ENDPOINT = re.compile(r"pulls/[^/]+/merge|/merges\b")
+REF_ENDPOINT = re.compile(r"git/refs\b|branches/.+/rename")
+QUERY_FILE = re.compile(r"(?:^|\0)(?:-F|--field)[\0=]?query=@([^\0]*)")
 MERGE_MUTATION = re.compile(r"mergePullRequest|enablePullRequestAutoMerge")
 
 
@@ -533,7 +560,9 @@ def api_violations(call: Call, options: dict[str, str], endpoint: str) -> Iterat
         # The whole line, because the query may sit in a heredoc or in another command's output.
         if MERGE_MUTATION.search(call.script):
             yield MERGE
-        if options.get("--input") == "-" and not call.stdin:
+        files = QUERY_FILE.findall("\0".join(call.arguments))
+        is_piped = options.get("--input") == "-" or "-" in files
+        if is_piped and not call.stdin or any(file != "-" for file in files):
             yield UNCLEAR_QUERY
 
 
