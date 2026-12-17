@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+#
+# The head-review check is advisory, so a weakened one stays green and nobody
+# looks. A missed high-risk path, a review of an older commit read as current,
+# or a skipped run read as a review would each pass a merge it should hold.
+# The cases below drive the check against a stub gh.
+
+set -uo pipefail
+
+script_dir="$(cd "$(dirname "$0")" && pwd)"
+repo="$(cd "${script_dir}/../.." && pwd)"
+check="${script_dir}/review-head-check.sh"
+workflow="${repo}/.github/workflows/claude-review.yml"
+
+work="$(mktemp -d)"
+trap 'rm -rf "${work}"' EXIT
+
+failures=0
+cases=0
+
+expect() {
+    local wanted="$1" name="$2"
+    local actual
+    shift 2
+    cases=$((cases + 1))
+    "$@" >"${work}/output" 2>"${work}/err"
+    actual=$?
+    if [ "${actual}" -eq "${wanted}" ]; then
+        echo "ok    ${name}"
+    else
+        echo "::error::${name}: wanted exit ${wanted}, got ${actual}"
+        sed 's/^/          /' "${work}/err"
+        sed 's/^/          /' "${work}/output"
+        failures=$((failures + 1))
+    fi
+}
+
+# Serves the changed files, and the check runs recorded for whichever commit
+# the request names; a commit with none recorded has no runs.
+mock_bin="${work}/bin"
+mkdir -p "${mock_bin}"
+cat >"${mock_bin}/gh" <<'EOF'
+#!/usr/bin/env bash
+url="${*: -1}"
+case "${url}" in
+    */pulls/*/files*)
+        jq -R . "${MOCK_DIR}/files" | jq -s 'map({filename: .})'
+        ;;
+    */commits/*/check-runs*)
+        [ "${MOCK_RUNS_FAIL:-0}" = 1 ] && exit 3
+        [ "${url}" = "${url/check_name=Automated%20PR%20review&filter=all/}" ] && exit 3
+        sha="${url#*/commits/}"
+        sha="${sha%%/*}"
+        jq -n --slurpfile runs <(cat "${MOCK_DIR}/runs-${sha}.json" 2>/dev/null || echo '[]') \
+            '{total_count: ($runs[0] | length), check_runs: $runs[0]}'
+        ;;
+    *)
+        exit 3
+        ;;
+esac
+EOF
+chmod +x "${mock_bin}/gh"
+
+export MOCK_DIR="${work}/mock"
+export GH_REPO="example-owner/example-repo"
+export PATH="${mock_bin}:${PATH}"
+
+head=1111111111111111111111111111111111111111
+older=2222222222222222222222222222222222222222
+
+changed() {
+    rm -rf "${MOCK_DIR}"
+    mkdir -p "${MOCK_DIR}"
+    printf '%s\n' "$@" >"${MOCK_DIR}/files"
+}
+
+runs_on() {
+    local sha="$1"
+    shift
+    printf '%s\n' "$@" | jq -R '{name: "Automated PR review", conclusion: .}' | jq -s . >"${MOCK_DIR}/runs-${sha}.json"
+}
+
+run_check() {
+    "${check}" 42 "${head}" 2>&1 | tee "${work}/check-log"
+}
+
+migration=src/main/resources/db/migration/V42__add_flight.sql
+
+changed "${migration}" README.md
+runs_on "${head}" success
+expect 0 "a high-risk head that was reviewed passes" run_check
+
+changed "${migration}"
+runs_on "${older}" success
+expect 1 "a high-risk head whose last review is of an older commit fails" run_check
+expect 0 "the failure says how to get a review" grep -q 're-review label' "${work}/check-log"
+expect 0 "the failure names the high-risk path" grep -qx "${migration}" "${work}/check-log"
+
+changed "${migration}"
+expect 1 "a high-risk pull request never reviewed fails" run_check
+
+changed "${migration}"
+runs_on "${head}" skipped cancelled failure
+expect 1 "a skipped, cancelled or failed review is not a review" run_check
+
+changed "${migration}"
+runs_on "${head}" success skipped
+expect 0 "a later skipped run does not hide a review of the head" run_check
+
+changed src/main/kotlin/com/cwfgw/leagues/LeagueService.kt ui/src/App.tsx docs/review.md
+expect 0 "a pull request that is not high-risk passes without a review" run_check
+
+for path in \
+    src/main/resources/db/migration/V7__seasons.sql \
+    src/main/kotlin/com/cwfgw/scoring/PayoutTable.kt \
+    src/main/kotlin/com/cwfgw/reports/ReportHelpers.kt \
+    src/main/kotlin/com/cwfgw/db/Transactor.kt \
+    src/main/kotlin/com/cwfgw/users/SessionAuth.kt \
+    src/main/kotlin/com/cwfgw/users/AdminGate.kt \
+    src/main/kotlin/com/cwfgw/users/AuthService.kt \
+    src/main/kotlin/com/cwfgw/users/LoginThrottle.kt \
+    src/main/kotlin/com/cwfgw/golfers/GolferMatching.kt; do
+    changed "${path}"
+    expect 1 "${path} is high-risk" run_check
+done
+
+for path in \
+    src/test/kotlin/com/cwfgw/scoring/ScoringServiceSpec.kt \
+    src/main/kotlin/com/cwfgw/reports/ReportRoutes.kt \
+    src/main/kotlin/com/cwfgw/users/UserModels.kt \
+    docs/src/main/resources/db/migration/notes.md; do
+    changed "${path}"
+    expect 0 "${path} is not high-risk" run_check
+done
+
+changed "${migration}"
+expect 3 "a failed API call is not read as a pass" env MOCK_RUNS_FAIL=1 "${check}" 42 "${head}"
+expect 2 "a head that is not a commit sha is refused" "${check}" 42 'HEAD;id'
+
+review_job_name() {
+    awk '/^  pr-review:/{found=1} found && /^    name: /{print substr($0, 11); exit}' "${workflow}"
+}
+check_name_in_script() {
+    sed -n "s/^review_check_name='\(.*\)'$/\1/p" "${check}"
+}
+expect 0 "the check looks for the review job by its name in the workflow" \
+    test "$(review_job_name)" = "$(check_name_in_script)"
+
+echo
+echo "${cases} cases, ${failures} failed"
+[ "${failures}" -eq 0 ]
