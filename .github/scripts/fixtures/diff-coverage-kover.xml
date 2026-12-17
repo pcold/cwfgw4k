@@ -67,9 +67,25 @@
 <counter type="INSTRUCTION" missed="14" covered="0"/>
 <counter type="LINE" missed="4" covered="0"/>
 </sourcefile>
-<counter type="INSTRUCTION" missed="18" covered="76"/>
-<counter type="LINE" missed="5" covered="16"/>
+<sourcefile name="Purse&amp;Split&lt;Skins&gt;&apos;s.kt">
+<line nr="3" mi="0" ci="2" mb="0" cb="0"/>
+<line nr="4" mi="2" ci="0" mb="0" cb="0"/>
+<counter type="INSTRUCTION" missed="2" covered="2"/>
+<counter type="LINE" missed="1" covered="1"/>
+</sourcefile>
+<counter type="INSTRUCTION" missed="20" covered="78"/>
+<counter type="LINE" missed="6" covered="17"/>
 </package>
-<counter type="INSTRUCTION" missed="18" covered="76"/>
-<counter type="LINE" missed="5" covered="16"/>
+<package name="">
+<sourcefile name="Tiebreak.kt">
+<line nr="3" mi="3" ci="0" mb="0" cb="0"/>
+<line nr="4" mi="2" ci="0" mb="0" cb="0"/>
+<counter type="INSTRUCTION" missed="5" covered="0"/>
+<counter type="LINE" missed="2" covered="0"/>
+</sourcefile>
+<counter type="INSTRUCTION" missed="5" covered="0"/>
+<counter type="LINE" missed="2" covered="0"/>
+</package>
+<counter type="INSTRUCTION" missed="25" covered="78"/>
+<counter type="LINE" missed="8" covered="17"/>
 </report>

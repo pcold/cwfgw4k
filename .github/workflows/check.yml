@@ -36,8 +36,8 @@ jobs:
     # the job fails fast instead of idling toward the 6h default.
     timeout-minutes: 30
     steps:
-      # Full history so the prose-only test can diff against the PR base. Costs
-      # seconds; the work it gates costs minutes.
+      # Full history so the prose-only test and the diff-coverage step can reach
+      # the PR base. Costs seconds; the work it gates costs minutes.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0

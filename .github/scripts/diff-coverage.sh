@@ -1,12 +1,8 @@
 #!/usr/bin/env bash
-#
-# Kover keys lines by package and file name, not path; detekt's InvalidPackageDeclaration
-# keeps that equal to the path under src/main/kotlin/.
 
 set -uo pipefail
 
-# Lines no report lists (blanks, declarations, excluded files) count for nothing, so at 100
-# only a changed line a report saw never run fails the gate.
+# Lines no report lists count for nothing, so 100 fails only a line a report saw never run.
 DEFAULT_FLOOR_PERCENT=100
 
 base_ref="${1:-}"
@@ -46,20 +42,37 @@ unmeasured() {
     exit 1
 }
 
-# Pinned flags, because a user's diff.noprefix, diff.external, diff.interHunkContext or
-# core.quotePath would change the lines parsed here, and --text because a .gitattributes
-# the pull request adds could mark its own files -diff.
+# git's default core.quotePath, and a user's diff.noprefix, diff.external, diff.renames, color.diff
+# or diff.interHunkContext, would change the lines parsed here; --text because a .gitattributes the
+# pull request adds could mark its own files -diff.
 git -c core.quotePath=false -C "${top}" diff -U0 --inter-hunk-context=0 --text --no-color \
     --no-ext-diff --no-prefix --find-renames "${merge_base}" -- |
-    awk '
+    awk -v top="${top}" -v quoted="${work}/quoted" '
+        function declared_package(file,    text, name) {
+            name = ""
+            while ((getline text < file) > 0) {
+                if (text !~ /^[ \t]*package[ \t]/) continue
+                sub(/^[ \t]*package[ \t]+/, "", text)
+                sub(/\/[\/*].*/, "", text)
+                gsub(/[ \t\r;`]/, "", text)
+                gsub(/\./, "/", text)
+                name = text "/"
+                break
+            }
+            close(file)
+            return name
+        }
         /^diff --git / { header = 1; next }
+        header && /^\+\+\+ "/ { print substr($0, 5) > quoted; next }
         header && /^\+\+\+ / {
             path = substr($0, 5)
             sub(/\t$/, "", path)
             key = path
-            if (("/" path) ~ /\/src\/main\/kotlin\/.+\.kt$/) {
-                sub(/^.*src\/main\/kotlin\//, "", key)
-                key = "kt:" key
+            # Kover lists a file under the package it declares, which its path need not match.
+            if (match("/" path, /\/src\//) && substr(path, RSTART + 4) ~ /^main\/(kotlin|java)\/.+\.kt$/) {
+                file_name = path
+                sub(/^.*\//, "", file_name)
+                key = "kt:" substr(path, 1, RSTART - 2) "//" declared_package(top "/" path) file_name
             }
             next
         }
@@ -73,15 +86,35 @@ git -c core.quotePath=false -C "${top}" diff -U0 --inter-hunk-context=0 --text -
         }
     ' > "${work}/changed" || unmeasured "reading the diff from ${merge_base}"
 
+if [ -s "${work}/quoted" ]; then
+    echo "::error::git quoted the path $(head -n 1 "${work}/quoted"), which cannot be measured; rename it"
+    exit 1
+fi
+
 : > "${work}/measured"
+: > "${work}/modules"
 for report in "${kover_reports[@]}"; do
-    tr '<' '\n' < "${report}" | awk '
-        function attribute(name) {
-            if (match($0, name "=\"[^\"]*\"")) return substr($0, RSTART + length(name) + 2, RLENGTH - length(name) - 3)
-            return ""
+    absolute="$(cd "$(dirname "${report}")" && pwd -P)/$(basename "${report}")"
+    relative="${absolute#"${top}/"}"
+    if [[ "${relative}" == /* || "/${relative}" != */build/reports/kover/report.xml ]]; then
+        echo "::error::${report} is not <module>/build/reports/kover/report.xml in ${top}, so its module is unknown"
+        exit 1
+    fi
+    module="${relative%build/reports/kover/report.xml}"
+    module="${module%/}"
+    printf '%s\n' "${module}" >> "${work}/modules"
+    tr '<' '\n' < "${report}" | awk -v module="${module}" '
+        function attribute(name,    value) {
+            if (!match($0, name "=\"[^\"]*\"")) return ""
+            value = substr($0, RSTART + length(name) + 2, RLENGTH - length(name) - 3)
+            gsub(/&lt;/, "<", value)
+            gsub(/&gt;/, ">", value)
+            gsub(/&apos;/, "\047", value)
+            gsub(/&amp;/, "\\&", value)
+            return value
         }
         /^package / { package_dir = attribute("name") }
-        /^sourcefile / { source = "kt:" (package_dir == "" ? "" : package_dir "/") attribute("name") }
+        /^sourcefile / { source = "kt:" module "//" (package_dir == "" ? "" : package_dir "/") attribute("name") }
         /^\/sourcefile>/ { source = "" }
         /^line / && source != "" { printf "%s\t%s\t%s\n", source, attribute("nr"), attribute("ci") }
     ' > "${work}/kover" || unmeasured "parsing ${report}"
@@ -110,6 +143,11 @@ tr -d '\r' < "${lcov_file}" | awk '
     /^end_of_record/ { source = "" }
 ' > "${work}/lcov" || unmeasured "parsing ${lcov_file}"
 
+if [ "$(tr -d '\r' < "${lcov_file}" | awk 'NF { last = $0 } END { print last }')" != "end_of_record" ]; then
+    echo "::error::${lcov_file} is cut short, so no changed line could be measured"
+    exit 1
+fi
+
 measures_a_file_in_tree() {
     local source
     while read -r source; do
@@ -125,14 +163,31 @@ fi
 cat "${work}/lcov" >> "${work}/measured"
 
 awk -F '\t' '
-    FILENAME == ARGV[1] { line_key = $1 SUBSEP $2; hit[line_key] = hit[line_key] || $3 > 0; next }
+    FILENAME == ARGV[1] { reported[$0]; next }
+    FILENAME == ARGV[2] { line_key = $1 SUBSEP $2; hit[line_key] = hit[line_key] || $3 > 0; next }
+    /^kt:/ {
+        module = substr($1, 4, index($1, "//") - 4)
+        if (!(module in reported)) {
+            if (!($2 in unreported)) printf "unreported\t%s\t%s\n", $2, module
+            unreported[$2]
+            next
+        }
+    }
     (($1 SUBSEP $3) in hit) {
         coverable++
         if (hit[$1 SUBSEP $3]) covered++
         else printf "uncovered\t%s\t%s\n", $2, $3
     }
     END { printf "total\t%d\t%d\n", covered, coverable }
-' "${work}/measured" "${work}/changed" > "${work}/verdict" || unmeasured "joining the diff to the reports"
+' "${work}/modules" "${work}/measured" "${work}/changed" > "${work}/verdict" ||
+    unmeasured "joining the diff to the reports"
+
+if grep -q '^unreported' "${work}/verdict"; then
+    while IFS=$'\t' read -r _ path module; do
+        echo "::error file=${path}::no ${module:+${module}/}build/reports/kover/report.xml was passed, so it was not measured"
+    done < <(grep '^unreported' "${work}/verdict")
+    exit 1
+fi
 
 read -r _ covered coverable < <(grep '^total' "${work}/verdict")
 
