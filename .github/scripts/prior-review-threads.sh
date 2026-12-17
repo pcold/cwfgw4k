@@ -24,7 +24,7 @@ query='query($owner: String!, $name: String!, $number: Int!, $endCursor: String)
           line
           isResolved
           isOutdated
-          comments(first: 100) { nodes { author { login } authorAssociation isMinimized createdAt body } }
+          comments(first: 100) { nodes { author { login } authorAssociation isMinimized createdAt body originalCommit { oid } } }
         }
       }
     }
@@ -47,6 +47,7 @@ gh api graphql --paginate \
             line,
             resolved: .isResolved,
             outdated: .isOutdated,
+            raised_on: .comments.nodes[0].originalCommit.oid,
             comments: [
                 .comments.nodes[]
                 | select(.isMinimized | not)

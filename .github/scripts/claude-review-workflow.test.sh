@@ -406,6 +406,7 @@ expect 0 "the prompt forbids repeating a declined finding" \
     has_text "${prompt}" "Do not raise again a finding that a thread shows was declined"
 expect 0 "only the author or a maintainer can decline a finding" \
     has_text "${prompt}" "A finding is declined only by a comment whose can_decline is true"
+expect 0 "the review is told which commit each thread was raised on" has_text "${prompt}" "(raised_on)"
 expect 0 "threads are collected before the review runs" \
     is_true "$(jq '(map(.name == "Collect earlier review threads") | index(true))
         < (map(.with.prompt != null) | index(true))' <<<"${steps}")"
