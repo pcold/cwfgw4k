@@ -23,10 +23,14 @@ commit() {
 }
 
 lines 400 src/main/Moved.kt
-commit base
+commit unmarked
 
 lines 1000 src/api/contract.ts
 commit ungenerated
+
+git -C "${repo}" checkout -q --detach unmarked
+printf 'src/api/contract.ts linguist-generated=true\n' > "${repo}/.gitattributes"
+commit base
 
 git -C "${repo}" checkout -q -b pr base
 mkdir -p "${repo}/src/other"
@@ -39,17 +43,29 @@ lines 70 ui/src/App.spec.ts
 lines 80 src/main/kotlin/ArchitectureSpec.kt
 lines 90 src/main/kotlin/HelperTest.kt
 lines 1000 src/api/contract.ts
-printf 'src/api/contract.ts linguist-generated=true\n' > "${repo}/.gitattributes"
 printf '\0\1\2' > "${repo}/logo.png"
 # shellcheck disable=SC2016 # the `$(...)` is the file name, unexpanded on purpose
 lines 1 'src/main/odd$(touch pwned).kt'
 commit small
 
-lines 98 src/main/More.kt
+lines 99 src/main/More.kt
 commit at-limit
 
-lines 99 src/main/More.kt
+lines 100 src/main/More.kt
 commit over
+
+git -C "${repo}" checkout -q --detach base
+lines 1000 ui/package-lock.json
+commit lockfile
+
+git -C "${repo}" checkout -q --detach base
+lines 1000 ui/src/shared/api/wireContract.generated.ts
+commit generated
+
+git -C "${repo}" checkout -q --detach base
+lines 1000 src/main/Big.kt
+printf '*.kt linguist-generated=true\n' >> "${repo}/.gitattributes"
+commit self-marked
 
 failures=0
 cases=0
@@ -98,7 +114,7 @@ expect() {
 near_misses='["Size-Exception", "size-exceptions", "size exception", "no-size-exception", " size-exception"]'
 
 expect 0 "tests, specs, fixtures, generated files and binaries do not count" \
-                                               302  none    small       '[]'                        base small
+                                               301  none    small       '[]'                        base small
 expect 0 "exactly the limit passes"            400  none    at-limit    '[]'                        base at-limit
 expect 1 "one past the limit fails"            401  error   over        '[]'                        base over
 expect 1 "no labels at all is no exception"    401  error   over        unset                       base over
@@ -109,8 +125,12 @@ expect 1 "only the exact label is the exception" \
 expect 1 "a bare label name instead of a JSON list fails" \
                                                ""   error   small       'size-exception'            base small
 expect 0 "the label under the limit changes nothing" \
-                                               302  none    small       '["size-exception"]'        base small
-expect 1 "the same file unmarked counts"       1000 error   ungenerated '[]'                        base ungenerated
+                                               301  none    small       '["size-exception"]'        base small
+expect 1 "the same file unmarked counts"       1000 error   ungenerated '[]'                        unmarked ungenerated
+expect 0 "a package-lock.json does not count"  0    none    lockfile    '[]'                        base lockfile
+expect 0 "a *.generated.* file does not count" 0    none    generated   '[]'                        base generated
+expect 1 "a pull request cannot mark its own files generated" \
+                                               1001 error   self-marked '[]'                        base self-marked
 expect 0 "an empty range"                      0    none    small       '[]'                        small small
 expect 1 "a ref git cannot resolve"            ""   error   small       '[]'                        base no-such-ref
 expect 2 "no head argument"                    ""   none    small       '[]'                        base
@@ -130,10 +150,10 @@ workflow_is_locked() {
     grep -Fq 'fetch-depth: 0' "${workflow}" || return 1
     grep -Eq '^[[:space:]]*types: \[([a-z_]+, )*labeled(, [a-z_]+)*\]' "${workflow}" || return 1
     grep -Eq '^[[:space:]]*types: \[([a-z_]+, )*unlabeled(, [a-z_]+)*\]' "${workflow}" || return 1
-    grep -Fq 'PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}' "${workflow}" || return 1
-    grep -Fq 'run: .github/scripts/pr-size-annotation.test.sh' "${workflow}" || return 1
+    grep -Eq '^[[:space:]]*PR_LABELS: \$\{\{ toJSON\(github\.event\.pull_request\.labels\.\*\.name\) \}\}[[:space:]]*$' "${workflow}" || return 1
+    grep -Eq '^[[:space:]]*run: \.github/scripts/pr-size-annotation\.test\.sh[[:space:]]*$' "${workflow}" || return 1
     grep -Fq 'pr-size-annotation.test.sh' "${repo_root}/.github/workflows/check.yml" || return 1
-    grep -Fq 'run: .github/scripts/pr-size-annotation.sh "$BASE_SHA" "$HEAD_SHA"' "${workflow}" || return 1
+    grep -Eq '^[[:space:]]*run: \.github/scripts/pr-size-annotation\.sh "\$BASE_SHA" "\$HEAD_SHA"[[:space:]]*$' "${workflow}" || return 1
     if grep -E '^[[:space:]]*run:.*\$\{\{' "${workflow}"; then
         echo "a run step interpolates an expression"
         return 1

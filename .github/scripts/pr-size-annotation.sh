@@ -2,9 +2,11 @@
 #
 # Fails when more than 400 non-test lines change in <base>...<head>.
 #
-# Not counted: binaries, linguist-generated files, and tests — anything under a
-# test/ or fixtures/ directory, *.test.* and *.spec.* files, and *Test.kt and
-# *Spec.kt files wherever they live.
+# Not counted: binaries; generated files — package-lock.json, *.generated.*, and
+# what <base> marks linguist-generated, so a pull request cannot exempt its own
+# files through .gitattributes; and tests — anything under a test/ or fixtures/
+# directory, *.test.* and *.spec.* files, and *Test.kt and *Spec.kt files
+# wherever they live.
 #
 # The one exception is the pull request label size-exception, read from
 # PR_LABELS as a JSON array of label names.
@@ -49,9 +51,10 @@ declare -A generated=()
 if [ "${#paths[@]}" -gt 0 ]; then
     while IFS= read -r -d '' path && IFS= read -r -d '' _ && IFS= read -r -d '' value; do
         [ "${value}" = "true" ] && generated["${path}"]=1
-    done < <(printf '%s\0' "${paths[@]}" | git check-attr -z --stdin linguist-generated)
+    done < <(printf '%s\0' "${paths[@]}" | git check-attr --source "${base}" -z --stdin linguist-generated)
 fi
 
+generated_path='(^|/)package-lock\.json$|\.generated\.[^/]+$'
 test_path='(^|/)src/test/|(^|/)test/|(^|/)fixtures/|\.(test|spec)\.[^/]+$|(Test|Spec)\.kt$'
 counted=0
 excluded=()
@@ -59,7 +62,7 @@ for i in "${!paths[@]}"; do
     path="${paths[i]}"
     if [ "${added[i]}" = "-" ]; then
         excluded+=("binary     ${path}")
-    elif [ -n "${generated[${path}]:-}" ]; then
+    elif [ -n "${generated[${path}]:-}" ] || [[ "${path}" =~ ${generated_path} ]]; then
         excluded+=("generated  ${path} (+${added[i]} -${deleted[i]})")
     elif [[ "${path}" =~ ${test_path} ]]; then
         excluded+=("test       ${path} (+${added[i]} -${deleted[i]})")
