@@ -190,7 +190,7 @@ private val REMOTE_DELETE =
 
 private val REF_WRITE =
     Rule(
-        refusal = "Blocked: writing a ref through the API.",
+        refusal = "Blocked: writing a ref or branch protection through the API.",
         shapes =
             mapOf(
                 "any method but GET" to
@@ -200,6 +200,8 @@ private val REF_WRITE =
                         "gh api repos/acme/app/git/refs -f ref=refs/heads/x -f sha=abc",
                         "gh api -X POST repos/acme/app/branches/main/rename -f new_name=old",
                         "gh api repos/acme/app/branches/pcold/cwf-1-x/rename -f new_name=main",
+                        "gh api -X DELETE repos/acme/app/branches/main/protection",
+                        "gh api -X PUT repos/acme/app/branches/main/protection/enforce_admins",
                     ),
             ),
     )
@@ -425,13 +427,17 @@ private val UNCLEAR_QUERY =
                         "cat merge.graphql | gh api graphql -F query=@-",
                         "gh api graphql -F query=@merge.graphql",
                         "gh api graphql --field=query=@merge.graphql",
+                        "gh api graphql --input merge.json",
+                        "gh api graphql --input=merge.json",
                     ),
             ),
     )
 
 private val UNREADABLE =
     Rule(
-        refusal = "Blocked: git or gh in a command this hook cannot parse.",
+        refusal =
+            "Blocked: git or gh in a command this hook cannot parse. " +
+                "Close its quotes, parentheses and heredocs, move any `case` out of parentheses, or split it.",
         shapes =
             mapOf(
                 "a construct left open" to
@@ -548,6 +554,7 @@ private val ALLOWED =
                 "gh api -X GET repos/acme/app/pulls/12/merge -f page=1",
                 "gh api repos/acme/app/git/refs/heads/x",
                 "gh api repos/acme/app/branches/main",
+                "gh api repos/acme/app/branches/main/protection",
                 "gh api graphql -f query='{ viewer { login } }'",
                 lines("gh api graphql --input - <<'EOF'", "{\"query\": \"{ viewer { login } }\"}", "EOF"),
                 lines("gh api graphql -F query=@- <<'EOF'", "{ viewer { login } }", "EOF"),

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """PreToolUse hook: exits 2 on a Bash command that rewrites shared history, discards work or lands on main.
 
-It catches habits; GitHub branch protection is the guarantee. Variables are not expanded, script files
-are not opened, text piped into a shell is not read, and neither gh aliases nor a push refspec or mirror
-stored in git config is resolved.
+It catches habits; GitHub branch protection is the guarantee. It expands no variable, opens no script file,
+reads no text piped into a shell, resolves no gh alias, git config file, `GIT_CONFIG_*` or exported `GIT_DIR`,
+and does not judge a REST write to a file on a branch.
 
 `shlex` cannot replace `Parser`: it reads a quoted ";" as an operator and knows no `$( )` or heredoc.
 """
@@ -25,7 +25,10 @@ from itertools import dropwhile
 FORCE_PUSH = "force-push. Add new commits on top and push normally."
 REMOTE_DELETE = "deleting a remote branch. GitHub deletes it when the PR merges; leave any other to a human."
 PUSH_TO_MAIN = "push to main. Run `git push -u origin <branch>:<branch>` and open a PR."
-REF_WRITE = "writing a ref through the API. Push the branch with `git push -u origin <branch>:<branch>`."
+REF_WRITE = (
+    "writing a ref or branch protection through the API. "
+    "Push with `git push -u origin <branch>:<branch>`; leave protection to a human."
+)
 UNCLEAR_PUSH = "push target unclear. Push with an explicit, literal refspec: `git push -u origin <branch>:<branch>`."
 AMEND = "commit --amend. Make a new commit; the squash merge folds it in."
 HARD_RESET = "reset --hard. Use `git reset --keep <commit>` or `git restore <path>`."
@@ -36,7 +39,10 @@ UNCLEAR_QUERY = (
     "a GraphQL body read from a pipe or file, which may merge a PR. "
     "Pass it with `-f query='...'` or a heredoc on `gh` itself."
 )
-UNREADABLE = "git or gh in a command this hook cannot parse. Close its quotes, parentheses and heredocs, or split it."
+UNREADABLE = (
+    "git or gh in a command this hook cannot parse. "
+    "Close its quotes, parentheses and heredocs, move any `case` out of parentheses, or split it."
+)
 
 # Below the timeout in settings.json, because Claude Code lets a command through when its hook times out.
 TIME_LIMIT_SECONDS = 5
@@ -529,7 +535,7 @@ GH_VALUED = frozenset(
 )
 GH_FIELDS = frozenset({"-f", "--raw-field", "-F", "--field", "--input"})
 MERGE_ENDPOINT = re.compile(r"pulls/[^/]+/merge|/merges\b")
-REF_ENDPOINT = re.compile(r"git/refs\b|branches/.+/rename")
+REF_ENDPOINT = re.compile(r"git/refs\b|branches/.+/(rename|protection)")
 QUERY_FILE = re.compile(r"(?:^|\0)(?:-F|--field)[\0=]?query=@([^\0]*)")
 MERGE_MUTATION = re.compile(r"mergePullRequest|enablePullRequestAutoMerge")
 
@@ -555,14 +561,15 @@ def api_violations(call: Call, options: dict[str, str], endpoint: str) -> Iterat
     if method != "GET" and MERGE_ENDPOINT.search(endpoint):
         yield MERGE
     if method != "GET" and REF_ENDPOINT.search(endpoint):
-        yield REMOTE_DELETE if method == "DELETE" else REF_WRITE
+        yield REMOTE_DELETE if method == "DELETE" and "git/refs" in endpoint else REF_WRITE
     if endpoint == "graphql":
         # The whole line, because the query may sit in a heredoc or in another command's output.
         if MERGE_MUTATION.search(call.script):
             yield MERGE
         files = QUERY_FILE.findall("\0".join(call.arguments))
-        is_piped = options.get("--input") == "-" or "-" in files
-        if is_piped and not call.stdin or any(file != "-" for file in files):
+        if "--input" in options:
+            files.append(options["--input"])
+        if "-" in files and not call.stdin or any(file != "-" for file in files):
             yield UNCLEAR_QUERY
 
 
