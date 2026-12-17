@@ -32,6 +32,9 @@ jobs:
       contents: read
       # To find an earlier run's proof of this tree; see the `need` step.
       actions: read
+      # To post and rewrite the gate digest comment; see the last step. A fork's
+      # read-only token refuses it, and the step only warns.
+      pull-requests: write
     # Bounds a hung run (e.g. a Testcontainers Postgres that never comes up) so
     # the job fails fast instead of idling toward the 6h default.
     timeout-minutes: 30
@@ -145,6 +148,14 @@ jobs:
         if: steps.need.outputs.needed != 'false'
         run: .github/scripts/dependency-declaration-guard.test.sh
 
+      - name: Does the gate digest still tell a test failure from a host failure?
+        if: steps.need.outputs.needed != 'false'
+        run: .github/scripts/summarize-gate.test.sh
+
+      - name: Does a second red run still rewrite the one digest comment?
+        if: steps.need.outputs.needed != 'false'
+        run: .github/scripts/comment-gate-digest.test.sh
+
       # 25 and not the runner's default: gradle/gradle-daemon-jvm.properties
       # pins the daemon to it, and nothing here provisions a toolchain.
       - name: Set up JDK 25
@@ -207,3 +218,24 @@ jobs:
           name: gate-passed-${{ steps.passed.outputs.tree }}
           path: gate-passed.txt
           retention-days: 14
+
+      # On green as well as red, so the run after a red one marks its digest
+      # resolved. continue-on-error, so the digest never decides the verdict.
+      - name: Say why the gate failed
+        if: ${{ !cancelled() && steps.need.outputs.needed != 'false' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          GATE_RESULT: ${{ job.status }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/attempts/${RUN_ATTEMPT}/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name == "gradle check")' > gate-job.json || true
+          GATE_JOB_JSON=gate-job.json .github/scripts/summarize-gate.sh gradle-check.log . > gate-digest.md
+          if [ "${GATE_RESULT}" = failure ]; then
+            cat gate-digest.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+          .github/scripts/comment-gate-digest.sh gate-digest.md
