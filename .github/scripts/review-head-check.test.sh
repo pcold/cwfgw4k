@@ -44,7 +44,8 @@ cat >"${mock_bin}/gh" <<'EOF'
 url="${*: -1}"
 case "${url}" in
     */pulls/*/files*)
-        jq -R . "${MOCK_DIR}/files" | jq -s 'map({filename: .})'
+        jq -R 'split("=>") | if length == 2 then {previous_filename: .[0], filename: .[1]} else {filename: .[0]} end' \
+            "${MOCK_DIR}/files" | jq -s .
         ;;
     */commits/*/check-runs*)
         [ "${MOCK_RUNS_FAIL:-0}" = 1 ] && exit 3
@@ -72,6 +73,7 @@ export PATH="${mock_bin}:${PATH}"
 head=1111111111111111111111111111111111111111
 older=2222222222222222222222222222222222222222
 
+# changed <path>...: a path written old=>new is a rename.
 changed() {
     rm -rf "${MOCK_DIR}"
     mkdir -p "${MOCK_DIR}"
@@ -137,6 +139,9 @@ expect 1 "a green run in which the action skipped Claude is not a review" run_ch
 changed "${migration}"
 runs_on "${head}" skipped-by-action reviewed
 expect 0 "a review counts after a green run that skipped Claude" run_check
+
+changed "${migration}=>docs/retired/V42__add_flight.sql"
+expect 1 "a rename out of a high-risk path is high-risk" run_check
 
 changed src/main/kotlin/com/cwfgw/leagues/LeagueService.kt ui/src/App.tsx docs/review.md
 expect 0 "a pull request that is not high-risk passes without a review" run_check

@@ -27,7 +27,7 @@ head_sha="${2:?head commit sha}"
 [[ "${pr}" =~ ^[0-9]+$ ]] || { echo "::error::not a pull request number: ${pr}" >&2; exit 2; }
 [[ "${head_sha}" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::not a commit sha: ${head_sha}" >&2; exit 2; }
 
-changed_files=$(gh api --paginate "repos/${GH_REPO}/pulls/${pr}/files?per_page=100" | jq -r '.[].filename')
+changed_files=$(gh api --paginate "repos/${GH_REPO}/pulls/${pr}/files?per_page=100" | jq -r '.[] | .filename, (.previous_filename // empty)')
 high_risk_files=$(grep -E -f <(printf '%s\n' "${high_risk_paths}") <<<"${changed_files}" || true)
 
 if [ -z "${high_risk_files}" ]; then
