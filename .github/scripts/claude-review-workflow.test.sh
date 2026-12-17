@@ -143,7 +143,7 @@ def as_string(value):
     return str(value)
 
 
-def evaluate(text, context):
+def evaluate(text, context, needs_ran=True):
     tokens = tokenize(text)
     pos = [0]
 
@@ -204,8 +204,10 @@ def evaluate(text, context):
                 if peek() == ",":
                     take()
             take()
-            if text in ("always", "success"):
+            if text == "always":
                 return True
+            if text == "success":
+                return needs_ran
             if text == "format":
                 return re.sub(r"\{(\d+)\}", lambda m: as_string(args[1 + int(m.group(1))]), args[0])
             if text == "contains":
@@ -222,15 +224,29 @@ def evaluate(text, context):
     return value
 
 
-def condition(text, context):
+def condition(text, context, needs_ran=True):
     text = text.strip()
     if text.startswith("${{") and text.endswith("}}"):
         text = text[3:-2]
-    return truthy(evaluate(text, context))
+    # GitHub prefixes success() to a condition with no status function.
+    if not re.search(r"\b(always|success|failure|cancelled)\(", text):
+        text = "success() && (" + text + ")"
+    return truthy(evaluate(text, context, needs_ran))
 
 
 def interpolate(text, context):
     return re.sub(r"\$\{\{(.*?)\}\}", lambda m: as_string(evaluate(m.group(1), context)), text)
+
+
+def needs(job):
+    listed = job.get("needs") or []
+    return [listed] if isinstance(listed, str) else listed
+
+
+def job_runs(name, context):
+    job = workflow["jobs"][name]
+    needs_ran = all(job_runs(need, context) for need in needs(job))
+    return condition(job.get("if", "success()"), context, needs_ran)
 
 
 def step(job, name):
@@ -245,13 +261,16 @@ if command == "get":
         value = value[part]
     print(value if isinstance(value, str) else json.dumps(value))
     sys.exit(0)
+if command == "needs":
+    print("\n".join(needs(workflow["jobs"][args[0]])))
+    sys.exit(0)
 if command == "step":
     print(json.dumps(step(workflow["jobs"][args[0]], args[1]).get(args[2])))
     sys.exit(0)
 context = json.load(open(args[0]))
 job = workflow["jobs"][args[1]]
 if command == "runs":
-    sys.exit(0 if condition(job["if"], context) else 1)
+    sys.exit(0 if job_runs(args[1], context) else 1)
 if command == "group":
     print(interpolate(job["concurrency"]["group"], context))
     sys.exit(0)
@@ -364,6 +383,7 @@ expect 0 "a failed label removal does not fail the review" \
 expect 0 "the removal deletes only the re-review label" \
     has_text "$(step_value pr-review "${remove_label}" run)" '/labels/re-review"'
 
+expect 0 "the head-review check waits for the review" has_line "$(query needs head-review)" pr-review
 expect 0 "a push still runs the head-review check" query runs "${work}/pushed.json" head-review
 expect 0 "an unrelated label still runs the head-review check" query runs "${work}/other_label.json" head-review
 expect 1 "a pull request comment runs no head-review check" query runs "${work}/comment.json" head-review
