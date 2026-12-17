@@ -62,9 +62,12 @@ comment() {
 
 raised_on=1111111111111111111111111111111111111111
 
+# thread <path> <resolved> <outdated> <comments> [more comments than one page]
 thread() {
     jq -nc --arg path "$1" --argjson resolved "$2" --argjson outdated "$3" --argjson comments "$4" \
-        '{path: $path, line: 12, isResolved: $resolved, isOutdated: $outdated, comments: {nodes: $comments}}'
+        --argjson more "${5:-false}" \
+        '{path: $path, line: 12, isResolved: $resolved, isOutdated: $outdated,
+          comments: {pageInfo: {hasNextPage: $more}, nodes: $comments}}'
 }
 
 # The PR's author is served though the query asks for none, so a clause that
@@ -145,11 +148,17 @@ expect 0 "the query pages through every thread" grep -qx -- '--paginate' "${MOCK
 for field in __typename authorAssociation isMinimized; do
     expect 0 "the query selects ${field}" grep -qw -- "${field}" "${MOCK_DIR}/args"
 done
+expect 0 "the query asks whether a thread has more comments" \
+    grep -qF -- 'comments(first: 100) { pageInfo { hasNextPage }' "${MOCK_DIR}/args"
 
 reset_mock
 page 1 '[]'
 expect 0 "a first review collects an empty list" collect
 expect 0 "the empty list is still valid JSON" threads '. == []'
+
+reset_mock
+page 1 "[$(thread src/E.kt false false "[$(comment ci-reviewer 'DEFECT: long thread')]" true)]"
+expect 1 "a thread with more comments than one page fails the step" collect
 
 reset_mock
 page 1 '[]'

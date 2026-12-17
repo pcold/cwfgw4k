@@ -23,7 +23,7 @@ query='query($owner: String!, $name: String!, $number: Int!, $endCursor: String)
           line
           isResolved
           isOutdated
-          comments(first: 100) { nodes { author { __typename login } authorAssociation isMinimized createdAt body originalCommit { oid } } }
+          comments(first: 100) { pageInfo { hasNextPage } nodes { author { __typename login } authorAssociation isMinimized createdAt body originalCommit { oid } } }
         }
       }
     }
@@ -31,15 +31,20 @@ query='query($owner: String!, $name: String!, $number: Int!, $endCursor: String)
 }'
 
 mkdir -p "$(dirname "${out}")"
-# Anyone can reply in a thread on a public repository, so only a maintainer or
-# an allowed bot can decline a finding. The PR's author gets no clause of its
-# own: a fork is never reviewed, so a reviewed PR's human author is a maintainer.
-gh api graphql --paginate \
+response=$(gh api graphql --paginate \
     -f query="${query}" \
     -f owner="${GH_REPO%%/*}" \
     -f name="${GH_REPO#*/}" \
-    -F number="${pr}" |
-    jq -s --arg bots "${ALLOWED_BOTS:-}" '
+    -F number="${pr}")
+# Comments are not paged, and a dropped reply may be the one that declines.
+if jq -se 'any(.[].data.repository.pullRequest.reviewThreads.nodes[]; .comments.pageInfo.hasNextPage)' <<<"${response}" >/dev/null; then
+    echo "::error::a review thread has more than 100 comments; the later ones would be dropped" >&2
+    exit 1
+fi
+# Anyone can reply in a thread on a public repository, so only a maintainer or
+# an allowed bot can decline a finding. The PR's author gets no clause of its
+# own: a fork is never reviewed, so a reviewed PR's human author is a maintainer.
+jq -s --arg bots "${ALLOWED_BOTS:-}" '
     ($bots | split(",") | map(gsub("^\\s+|\\s+$"; "") | rtrimstr("[bot]"))) as $allowed_bots
     | [
         .[].data.repository.pullRequest.reviewThreads.nodes[]
@@ -61,4 +66,4 @@ gh api graphql --paginate \
                 }
             ]
         }
-    ]' >"${out}"
+    ]' <<<"${response}" >"${out}"
