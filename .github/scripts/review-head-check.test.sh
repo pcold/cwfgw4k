@@ -85,7 +85,8 @@ reviewed_step=$(sed -n "s/^reviewed_step_name='\(.*\)'$/\1/p" "${check}")
 
 # runs_on <sha> <outcome>...: "reviewed" is a green job in which Claude ran;
 # "skipped-by-action" is a green job in which the action skipped Claude, as it
-# does on a fork; anything else is the job's own conclusion.
+# does on a fork; "failed-after-review" is a red job in which Claude ran;
+# anything else is the job's own conclusion.
 runs_on() {
     local sha="$1" outcome conclusion step job_id runs='[]' n=0
     shift
@@ -95,6 +96,7 @@ runs_on() {
         case "${outcome}" in
             reviewed) conclusion=success step=success ;;
             skipped-by-action) conclusion=success step=skipped ;;
+            failed-after-review) conclusion=failure step=success ;;
             *) conclusion="${outcome}" step=skipped ;;
         esac
         jq -n --arg name "${reviewed_step}" --arg step "${step}" \
@@ -137,6 +139,10 @@ expect 0 "a later skipped run does not hide a review of the head" run_check
 changed "${migration}"
 runs_on "${head}" skipped-by-action
 expect 1 "a green run in which the action skipped Claude is not a review" run_check
+
+changed "${migration}"
+runs_on "${head}" failed-after-review
+expect 1 "a review job that failed after Claude ran is not a review" run_check
 
 changed "${migration}"
 runs_on "${head}" skipped-by-action reviewed
