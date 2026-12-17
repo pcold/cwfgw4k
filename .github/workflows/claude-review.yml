@@ -9,6 +9,12 @@ on:
 
 permissions: {}
 
+env:
+  # The action strips a trailing [bot] on both sides, so `cursor` matches
+  # actor cursor[bot]. One login; a wildcard would let any App start a run.
+  # A bot listed here can also decline a finding in an earlier thread.
+  ALLOWED_BOTS: cursor
+
 jobs:
   # Automation mode: a prompt is supplied, so the action runs without an
   # @claude mention. A review starts on open, on reopen, and when the re-review
@@ -38,11 +44,6 @@ jobs:
     concurrency:
       group: claude-review-${{ github.event.pull_request.number }}-${{ (github.event.action == 'opened' || github.event.action == 'reopened' || (github.event.action == 'labeled' && github.event.label.name == 're-review')) && 'review' || github.run_id }}
       cancel-in-progress: true
-    env:
-      # The action strips a trailing [bot] on both sides, so `cursor` matches
-      # actor cursor[bot]. One login; a wildcard would let any App start a run.
-      # A bot listed here can also decline a finding in an earlier thread.
-      ALLOWED_BOTS: cursor
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -212,9 +213,7 @@ jobs:
       - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          # The action strips a trailing [bot] on both sides, so `cursor` matches
-          # actor cursor[bot]. One login; a wildcard would let any App start a run.
-          allowed_bots: cursor
+          allowed_bots: ${{ env.ALLOWED_BOTS }}
           trigger_phrase: "@claude"
           use_sticky_comment: true
           claude_args: "--model claude-sonnet-4-6"
