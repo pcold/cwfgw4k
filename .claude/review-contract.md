@@ -108,10 +108,10 @@ prose-only diff lands here when the prose is itself instructions — the CLAUDE.
 files, this contract, everything under `.claude/skills/` — rather than a
 description of the system those instructions govern.
 
-**Tier 2 — adversarial, before the push.** Tier 1, with the independent local
-review that root [`.claude/CLAUDE.md`](CLAUDE.md) → Working with AI Assistants
-requires of every change, run on Opus and reading past the diff: siblings of
-a touched table or repository, callers, and ordering. Selected when the diff
+**Tier 2 — adversarial, before the push.** Tier 1, and the independent local
+review every change gets (root [`.claude/CLAUDE.md`](CLAUDE.md) → Working with
+AI Assistants) runs on Opus and reads past the diff, per
+[`cwf-review`](skills/cwf-review/SKILL.md) → Phase 5b. Selected when the diff
 touches any of:
 
 - a migration under `src/main/resources/db/migration/`
@@ -124,9 +124,6 @@ touches any of:
   dispatcher and block contract there are the fix for a production outage
 - ESPN golfer matching — a mismatch writes duplicate golfers, which has happened
   in production with the suite green
-
-Tier 2 is not extra work: the same pass run after a push costs the same time
-**plus** the fix commits, the CI re-run, and the reviewer's second visit.
 
 ## Severity
 

@@ -224,8 +224,7 @@ the reviewer who will read it cold.
 - **MUST** map pull requests to Linear issues one to one. Separable work
   becomes sub-issues when it is planned, never a second PR on one issue. The
   writer of a change heading past a few hundred non-test lines splits it into
-  sub-issues as soon as the size is clear, before or during the work, with no
-  sign-off to wait for.
+  sub-issues as soon as the size is clear, with no sign-off to wait for.
 - **MUST NOT** bundle unrelated refactors, formatting passes, or
   drive-by cleanups with feature work. If you spot something worth
   cleaning up while implementing a feature, do it in a separate
@@ -346,8 +345,7 @@ and sed's `w` command, both of which write files.
 
 ### Differences from pstack
 
-pstack's playbooks apply here except at these points, where this repo's rule
-wins:
+pstack's playbooks apply here except at these points:
 
 - A PR title is `CWF-<n>: <summary>`, not `type(scope): subject`.
   `.github/scripts/pr-title-guard.sh` enforces it.
@@ -361,7 +359,7 @@ wins:
   when it conflicts with that base, and then by `git merge origin/<base>`. See
   **Iteration** and [`resolve-reviews`](skills/resolve-reviews/SKILL.md)
   step 4.
-- An agent never merges a PR. A human merges. See **Pushing**.
+- An agent never merges a PR. See **Pushing**.
 
 ---
 
