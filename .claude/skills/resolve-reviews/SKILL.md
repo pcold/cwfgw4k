@@ -240,9 +240,9 @@ it with `gh pr comment` / the review-reply API) — don't silently resolve it.
 
 PRs here may be **stacked** (each builds on the last). Operate on **one PR
 branch at a time** and push only to that branch. If a fix on a lower PR changes
-something an upstack PR depends on, **flag it** — the upstack takes its new
-base in by merge on its own branch, per step 4 there. Don't rebase or retarget
-other branches from here.
+something an upstack PR depends on, **flag it** — if the upstack then
+conflicts with its new base, it takes that base in by merge on its own branch,
+per step 4. Don't rebase or retarget other branches from here.
 
 When resolving a merge conflict (step 4) on a stacked PR, merge its **immediate
 base** — `baseRefName`, the lower PR's branch — not `main`; merging `main`
