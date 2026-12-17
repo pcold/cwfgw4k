@@ -16,8 +16,10 @@ high_risk_paths='^src/main/resources/db/migration/
 ^src/main/kotlin/com/cwfgw/users/(Auth|Session|Admin|Login)[A-Za-z]*\.kt$
 ^src/main/kotlin/com/cwfgw/golfers/(GolferMatching|GolferNameIndex)\.kt$'
 
-# The pr-review job's name in claude-review.yml; its check run is the review.
+# The pr-review job's name in claude-review.yml, and the step in it that runs
+# only when Claude ran: the action skips some pull requests with a green job.
 review_check_name='Automated PR review'
+reviewed_step_name='Mark the head as reviewed'
 
 pr="${1:?pull request number}"
 head_sha="${2:?head commit sha}"
@@ -34,15 +36,19 @@ fi
 
 check_name=$(jq -rn --arg name "${review_check_name}" '$name | @uri')
 # filter=all: a later skipped run on the same commit must not hide a success.
-successful_reviews=$(
+green_review_jobs=$(
     gh api --paginate "repos/${GH_REPO}/commits/${head_sha}/check-runs?check_name=${check_name}&filter=all&per_page=100" |
-        jq -s '[.[].check_runs[] | select(.conclusion == "success")] | length'
+        jq -rs '.[].check_runs[] | select(.conclusion == "success") | .id'
 )
 
-if [ "${successful_reviews}" -gt 0 ]; then
-    echo "High-risk pull request; head ${head_sha} has a review."
-    exit 0
-fi
+# An Actions check run's id is its job id.
+for job_id in ${green_review_jobs}; do
+    job=$(gh api "repos/${GH_REPO}/actions/jobs/${job_id}")
+    if jq -e --arg step "${reviewed_step_name}" 'any(.steps[]; .name == $step and .conclusion == "success")' <<<"${job}" >/dev/null; then
+        echo "High-risk pull request; head ${head_sha} has a review."
+        exit 0
+    fi
+done
 
 echo "High-risk paths changed:"
 echo "${high_risk_files}"

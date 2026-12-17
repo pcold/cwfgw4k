@@ -35,8 +35,8 @@ expect() {
     fi
 }
 
-# Serves the changed files, and the check runs recorded for whichever commit
-# the request names; a commit with none recorded has no runs.
+# Serves the changed files, the check runs recorded for whichever commit the
+# request names (a commit with none recorded has no runs), and each run's job.
 mock_bin="${work}/bin"
 mkdir -p "${mock_bin}"
 cat >"${mock_bin}/gh" <<'EOF'
@@ -53,6 +53,10 @@ case "${url}" in
         sha="${sha%%/*}"
         jq -n --slurpfile runs <(cat "${MOCK_DIR}/runs-${sha}.json" 2>/dev/null || echo '[]') \
             '{total_count: ($runs[0] | length), check_runs: $runs[0]}'
+        ;;
+    */actions/jobs/*)
+        [ "${MOCK_JOBS_FAIL:-0}" = 1 ] && exit 3
+        cat "${MOCK_DIR}/job-${url##*/}.json" || exit 3
         ;;
     *)
         exit 3
@@ -74,10 +78,29 @@ changed() {
     printf '%s\n' "$@" >"${MOCK_DIR}/files"
 }
 
+reviewed_step=$(sed -n "s/^reviewed_step_name='\(.*\)'$/\1/p" "${check}")
+
+# runs_on <sha> <outcome>...: "reviewed" is a green job in which Claude ran;
+# "skipped-by-action" is a green job in which the action skipped Claude, as it
+# does on a fork; anything else is the job's own conclusion.
 runs_on() {
-    local sha="$1"
+    local sha="$1" outcome conclusion step job_id runs='[]' n=0
     shift
-    printf '%s\n' "$@" | jq -R '{name: "Automated PR review", conclusion: .}' | jq -s . >"${MOCK_DIR}/runs-${sha}.json"
+    for outcome in "$@"; do
+        n=$((n + 1))
+        job_id="9${n}${sha:0:6}"
+        case "${outcome}" in
+            reviewed) conclusion=success step=success ;;
+            skipped-by-action) conclusion=success step=skipped ;;
+            *) conclusion="${outcome}" step=skipped ;;
+        esac
+        jq -n --arg name "${reviewed_step}" --arg step "${step}" \
+            '{steps: [{name: "Run the review", conclusion: "success"}, {name: $name, conclusion: $step}]}' \
+            >"${MOCK_DIR}/job-${job_id}.json"
+        runs=$(jq -c --argjson id "${job_id}" --arg conclusion "${conclusion}" \
+            '. + [{id: $id, name: "Automated PR review", conclusion: $conclusion}]' <<<"${runs}")
+    done
+    printf '%s\n' "${runs}" >"${MOCK_DIR}/runs-${sha}.json"
 }
 
 run_check() {
@@ -87,11 +110,11 @@ run_check() {
 migration=src/main/resources/db/migration/V42__add_flight.sql
 
 changed "${migration}" README.md
-runs_on "${head}" success
+runs_on "${head}" reviewed
 expect 0 "a high-risk head that was reviewed passes" run_check
 
 changed "${migration}"
-runs_on "${older}" success
+runs_on "${older}" reviewed
 expect 1 "a high-risk head whose last review is of an older commit fails" run_check
 expect 0 "the failure says how to get a review" grep -q 're-review label' "${work}/check-log"
 expect 0 "the failure names the high-risk path" grep -qx "${migration}" "${work}/check-log"
@@ -104,8 +127,16 @@ runs_on "${head}" skipped cancelled failure
 expect 1 "a skipped, cancelled or failed review is not a review" run_check
 
 changed "${migration}"
-runs_on "${head}" success skipped
+runs_on "${head}" reviewed skipped
 expect 0 "a later skipped run does not hide a review of the head" run_check
+
+changed "${migration}"
+runs_on "${head}" skipped-by-action
+expect 1 "a green run in which the action skipped Claude is not a review" run_check
+
+changed "${migration}"
+runs_on "${head}" skipped-by-action reviewed
+expect 0 "a review counts after a green run that skipped Claude" run_check
 
 changed src/main/kotlin/com/cwfgw/leagues/LeagueService.kt ui/src/App.tsx docs/review.md
 expect 0 "a pull request that is not high-risk passes without a review" run_check
@@ -135,6 +166,8 @@ done
 
 changed "${migration}"
 expect 3 "a failed API call is not read as a pass" env MOCK_RUNS_FAIL=1 "${check}" 42 "${head}"
+runs_on "${head}" reviewed
+expect 3 "a failed job lookup is not read as a pass" env MOCK_JOBS_FAIL=1 "${check}" 42 "${head}"
 expect 2 "a head that is not a commit sha is refused" "${check}" 42 'HEAD;id'
 
 review_job_name() {

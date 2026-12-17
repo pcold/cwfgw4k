@@ -248,7 +248,7 @@ if command == "get":
 if command == "step":
     print(json.dumps(step(workflow["jobs"][args[0]], args[1]).get(args[2])))
     sys.exit(0)
-context = {"github": json.load(open(args[0]))}
+context = json.load(open(args[0]))
 job = workflow["jobs"][args[1]]
 if command == "runs":
     sys.exit(0 if condition(job["if"], context) else 1)
@@ -274,13 +274,13 @@ event() {
         --argjson run_id "$6" \
         --arg actor "${7:-octocat}" \
         --arg author "${8:-octocat}" \
-        '{
+        '{github: {
             event_name: $event_name,
             actor: $actor,
             run_id: $run_id,
             event: ({action: $action, pull_request: {number: $number, user: {login: $author}}}
                 + (if $label == "" then {} else {label: {name: $label}} end))
-        }' >"${work}/$1.json"
+        }}' >"${work}/$1.json"
 }
 
 expect() {
@@ -387,6 +387,23 @@ expect 0 "the prompt forbids repeating a declined finding" \
 expect 0 "threads are collected before the review runs" \
     is_true "$(jq '(map(.name == "Collect earlier review threads") | index(true))
         < (map(.with.prompt != null) | index(true))' <<<"${steps}")"
+
+# The head-review check counts a review by this step, so it must run exactly
+# when the action ran Claude: the action's skips leave the job green.
+reviewed_step=$(sed -n "s/^reviewed_step_name='\(.*\)'$/\1/p" "${repo}/.github/scripts/review-head-check.sh")
+jq '. + {steps: {claude: {outputs: {conclusion: "success"}}}}' "${work}/relabeled.json" >"${work}/claude_ran.json"
+jq '. + {steps: {claude: {outputs: {}}}}' "${work}/relabeled.json" >"${work}/claude_skipped.json"
+expect 0 "the review action's outcome is readable as steps.claude" \
+    test "$(jq -r '.[] | select(.with.prompt != null) | .id' <<<"${steps}")" = claude
+expect 0 "a review in which Claude ran marks the head as reviewed" \
+    query step-runs "${work}/claude_ran.json" pr-review "${reviewed_step}"
+expect 1 "a review the action skipped does not mark the head" \
+    query step-runs "${work}/claude_skipped.json" pr-review "${reviewed_step}"
+expect 0 "the head is marked after the review runs" \
+    is_true "$(jq --arg step "${reviewed_step}" '(map(.with.prompt != null) | index(true))
+        < (map(.name == $step) | index(true))' <<<"${steps}")"
+expect 0 "the head-review check may read the review job's steps" \
+    test "$(query get jobs.head-review.permissions.actions)" = read
 
 while read -r script; do
     expect 0 "the workflow runs ${script}, which exists" test -x "${repo}/${script}"
