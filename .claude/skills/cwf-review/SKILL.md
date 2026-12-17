@@ -283,18 +283,16 @@ when writing the verdict rather than from memory.
 ### Phase 5b — Tier 2 only: the adversarial pass, before the push
 
 For a Tier 2 diff, the adversarial pass is the independent local review that
-follows this skill on the final diff, per root
-[`.claude/CLAUDE.md`](../../CLAUDE.md) → Working with AI Assistants. Do not
-spawn a separate one here. It still runs before the first push. Run it on
-Opus, spawn it with the absolute worktree path and the base SHA written into
-the prompt, and check its preamble per
-[`.claude/review-contract.md`](../../review-contract.md)
-→ The tree under review.
-
-Tell it to read past the diff: siblings of a touched table or repository,
-callers, and ordering. That is where a guard that compiles and is wrong, an
-ordering that is unrecoverable, or a constraint a sibling table has and this
-one lacks shows up.
+root [`.claude/CLAUDE.md`](../../CLAUDE.md) → Working with AI Assistants
+requires after this skill and before the first push; spawn no extra one here.
+Whoever spawns it — you, or the coordinator under
+[`parallel-tickets`](../parallel-tickets/SKILL.md) — runs it on Opus with the
+absolute worktree path and the base SHA in the prompt, checks its preamble per
+[`.claude/review-contract.md`](../../review-contract.md) → The tree under
+review, and tells it to read past the diff: siblings of a touched table or
+repository, callers, and ordering. That is where a guard that compiles and is
+wrong, an ordering that is unrecoverable, or a constraint a sibling table has
+and this one lacks shows up.
 
 Treat its findings exactly as this skill's own: fix every DEFECT, and justify or
 fix every NEEDS JUSTIFICATION.

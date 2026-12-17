@@ -262,10 +262,12 @@ after each batch of CI review fixes. Brief it to apply the checklist,
 severities and verdict of the CI review prompt in
 `.github/workflows/claude-review.yml` and
 [`review-contract.md`](../../review-contract.md) to `git diff <base>...HEAD`,
-and pass `model: 'opus'` when the contract puts the diff in Tier 2. Whether to
-also run `/interrogate` is your call. Record each pass in the PR body's
-`## Review` section: reviewer, model, the head it reviewed, and what it found,
-declined findings with the reason, so the CI review does not raise them again.
+and pass `model: 'opus'` and the read-past-the-diff instruction of
+[`cwf-review`](../cwf-review/SKILL.md) → Phase 5b when the contract puts the
+diff in Tier 2. Whether to also run `/interrogate` is your call. Record each
+pass in the PR body's `## Review` section: reviewer, model, the head it
+reviewed, and what it found, declined findings with the reason, so the CI
+review does not raise them again.
 
 ---
 
