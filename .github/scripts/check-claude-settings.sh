@@ -59,7 +59,9 @@ rules='
     # matches only part of an allow is a carve-out, since deny wins.
     def named_commands: (if matches_bare_command then .[:-2] else gsub("\\*"; "") end), gsub("\\*"; "x");
 
-    def wildcard_verb: capture("\\A(?<verb>[^\\s*]*)[\\s*]*\\*\\z").verb;
+    # Option words belong to the verb, since `git -C *` runs any git command;
+    # the lookahead keeps a directory grant such as `scripts/*` whole.
+    def wildcard_verb: capture("\\A(?<verb>[^\\s*]*)(\\s+-\\S*)*[\\s*]*\\*\\z").verb | sub("\\A.*/(?=[^/])"; "");
 
     def names_a_file: test("/[\\w.*-]|\\w\\.[A-Za-z]");
 
@@ -84,11 +86,13 @@ rules='
 
     [.permissions.allow[]? | parsed] as $allowed
     | [.permissions.deny[]? | parsed] as $denied
-    | ["git", "gh", "cd", "sh", "bash"] as $never_whole
+    # Shells, and the PREFIXES of the destructive-git hook: each runs the program after it.
+    | ("git gh cd sh bash zsh dash ksh eval env command exec nohup time sudo xargs builtin noglob nocorrect nice
+        timeout stdbuf setsid caffeinate doas script arch rtk" | [splits("\\s+")]) as $never_whole
     | (
         $allowed[]
         | select(.tool == "Bash" and (.pattern | wildcard_verb | IN("", $never_whole[])))
-        | .entry | violation("bare-verb wildcard on one of \($never_whole | join("/")), so grant its subcommands instead")
+        | .entry | violation("bare-verb wildcard on git, gh, cd, a shell or a program runner, so grant its subcommands instead")
     ), (
         $allowed[]
         | .tool as $tool

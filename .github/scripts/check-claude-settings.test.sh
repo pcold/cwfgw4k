@@ -16,7 +16,7 @@ trap 'rm -rf "${work}"' EXIT
 
 # Written out and never read from the script: a reworded or narrowed rule has to
 # be repeated here by hand.
-whole_tool="bare-verb wildcard on one of git/gh/cd/sh/bash, so grant its subcommands instead"
+whole_tool="bare-verb wildcard on git, gh, cd, a shell or a program runner, so grant its subcommands instead"
 covered="never applies, because deny covers all of it"
 pinned="pinned to a line range of one file, which belongs in settings.local.json"
 machine_path="machine-specific path, which belongs in settings.local.json"
@@ -103,7 +103,16 @@ allows "Bash(*)" "${whole_tool}"
 allows "Bash(git status)"
 allows "Bash(git status*)"
 allows "Bash(git log:*)"
-allows "Bash(bash -n *)"
+for every_command in "git -C *" "git -c *" "bash -c *" "sh -c *" "bash -n *" "/usr/bin/git *" \
+    "env *" "xargs *" "eval *" "sudo *"; do
+    allows "Bash(${every_command})" "${whole_tool}"
+done
+allows "Bash(git push *)"
+allows "Bash(gh pr *)"
+allows "Bash(git -C * status)"
+allows "Bash(/usr/bin/sed -n *)"
+allows "Bash(rtk gain*)"
+allows "Bash(.github/scripts/*)"
 
 # Deny wins, so a deny that matches only part of an allow is a carve-out.
 overlaps "Bash(git push *)"                  "Bash(git push --force*)"
@@ -194,25 +203,36 @@ fi
 expect 0 "the repo's own settings" "${repo_settings}"
 
 workflow_is_locked() {
-    grep -Eq 'uses: actions/checkout@[0-9a-f]{40} # v' "${workflow}" || return 1
-    grep -Fq 'persist-credentials: false' "${workflow}" || return 1
-    grep -Eq '^[[:space:]]*run: \.github/scripts/check-claude-settings\.test\.sh[[:space:]]*$' "${workflow}" || return 1
-    grep -Eq '^[[:space:]]*run: \.github/scripts/check-claude-settings\.sh[[:space:]]*$' "${workflow}" || return 1
-    if grep -Eq '^[[:space:]]*[A-Za-z-]+: write[[:space:]]*$' "${workflow}"; then
+    local workflow_file="$1"
+    grep -Eq 'uses: actions/checkout@[0-9a-f]{40} # v' "${workflow_file}" || return 1
+    grep -Fq 'persist-credentials: false' "${workflow_file}" || return 1
+    grep -Eq '^[[:space:]]*run: \.github/scripts/check-claude-settings\.test\.sh[[:space:]]*$' "${workflow_file}" || return 1
+    grep -Eq '^[[:space:]]*run: \.github/scripts/check-claude-settings\.sh[[:space:]]*$' "${workflow_file}" || return 1
+    if grep -Eq '^[[:space:]]*[A-Za-z-]+: write[[:space:]]*$' "${workflow_file}"; then
         echo "workflow grants a write permission"
         return 1
     fi
-    if grep -Eq '^[[:space:]]*if:' "${workflow}"; then
+    if grep -Eq '^[[:space:]]*(if|paths|paths-ignore):' "${workflow_file}"; then
         echo "workflow skips a pull request this lint should judge"
         return 1
     fi
 }
 cases=$((cases + 1))
-if workflow_is_locked > "${work}/output" 2>&1; then
+if workflow_is_locked "${workflow}" > "${work}/output" 2>&1; then
     echo "ok    the workflow pins its action and runs the lint on every pull request"
 else
     echo "::error::the workflow no longer pins its action or runs the lint on every pull request"
     sed 's/^/          /' "${work}/output"
+    failures=$((failures + 1))
+fi
+
+cases=$((cases + 1))
+awk '{ print } /^  pull_request:/ { print "    paths: [\".claude/**\"]" }' "${workflow}" > "${work}/filtered.yml"
+if ! workflow_is_locked "${work}/filtered.yml" > "${work}/output" 2>&1 \
+    && grep -Fqx "workflow skips a pull request this lint should judge" "${work}/output"; then
+    echo "ok    a paths filter unlocks the workflow"
+else
+    echo "::error::a paths filter on the workflow's pull_request trigger still reads as locked"
     failures=$((failures + 1))
 fi
 
