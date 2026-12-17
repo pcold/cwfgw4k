@@ -1,0 +1,75 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<report name="Kover Gradle Plugin XML report for :">
+<package name="com/cwfgw/scoring">
+<class name="com/cwfgw/scoring/Standings" sourcefilename="Standings.kt">
+<method name="rank" desc="(Ljava/util/List;)Ljava/util/List;">
+<counter type="INSTRUCTION" missed="0" covered="40"/>
+<counter type="BRANCH" missed="0" covered="2"/>
+<counter type="LINE" missed="0" covered="7"/>
+</method>
+<counter type="INSTRUCTION" missed="0" covered="40"/>
+<counter type="BRANCH" missed="0" covered="2"/>
+<counter type="LINE" missed="0" covered="7"/>
+<counter type="METHOD" missed="0" covered="1"/>
+</class>
+<class name="com/cwfgw/scoring/Payouts" sourcefilename="Payouts.kt">
+<method name="split" desc="(J)Ljava/util/List;">
+<counter type="INSTRUCTION" missed="4" covered="36"/>
+<counter type="BRANCH" missed="0" covered="2"/>
+<counter type="LINE" missed="1" covered="9"/>
+</method>
+<counter type="INSTRUCTION" missed="4" covered="36"/>
+<counter type="BRANCH" missed="0" covered="2"/>
+<counter type="LINE" missed="1" covered="9"/>
+<counter type="METHOD" missed="0" covered="1"/>
+</class>
+<class name="com/cwfgw/scoring/Skins" sourcefilename="Skins.kt">
+<method name="carryOver" desc="(I)I">
+<counter type="INSTRUCTION" missed="14" covered="0"/>
+<counter type="BRANCH" missed="0" covered="0"/>
+<counter type="LINE" missed="4" covered="0"/>
+</method>
+<counter type="INSTRUCTION" missed="14" covered="0"/>
+<counter type="BRANCH" missed="0" covered="0"/>
+<counter type="LINE" missed="4" covered="0"/>
+<counter type="METHOD" missed="1" covered="0"/>
+</class>
+<sourcefile name="Standings.kt">
+<line nr="2" mi="0" ci="4" mb="0" cb="0"/>
+<line nr="3" mi="0" ci="6" mb="0" cb="2"/>
+<line nr="4" mi="0" ci="6" mb="0" cb="0"/>
+<line nr="16" mi="0" ci="5" mb="0" cb="0"/>
+<line nr="17" mi="0" ci="7" mb="0" cb="0"/>
+<line nr="18" mi="0" ci="6" mb="0" cb="0"/>
+<line nr="19" mi="0" ci="6" mb="0" cb="0"/>
+<counter type="INSTRUCTION" missed="0" covered="40"/>
+<counter type="LINE" missed="0" covered="7"/>
+</sourcefile>
+<sourcefile name="Payouts.kt">
+<line nr="2" mi="0" ci="4" mb="0" cb="0"/>
+<line nr="3" mi="0" ci="4" mb="0" cb="0"/>
+<line nr="4" mi="0" ci="4" mb="0" cb="0"/>
+<line nr="5" mi="0" ci="4" mb="0" cb="2"/>
+<line nr="6" mi="0" ci="4" mb="0" cb="0"/>
+<line nr="7" mi="0" ci="4" mb="0" cb="0"/>
+<line nr="8" mi="4" ci="0" mb="0" cb="0"/>
+<line nr="9" mi="0" ci="4" mb="0" cb="0"/>
+<line nr="10" mi="0" ci="4" mb="0" cb="0"/>
+<line nr="11" mi="0" ci="4" mb="0" cb="0"/>
+<counter type="INSTRUCTION" missed="4" covered="36"/>
+<counter type="LINE" missed="1" covered="9"/>
+</sourcefile>
+<sourcefile name="Skins.kt">
+<line nr="3" mi="3" ci="0" mb="0" cb="0"/>
+<line nr="4" mi="4" ci="0" mb="0" cb="0"/>
+<line nr="5" mi="4" ci="0" mb="0" cb="0"/>
+<line nr="6" mi="3" ci="0" mb="0" cb="0"/>
+<counter type="INSTRUCTION" missed="14" covered="0"/>
+<counter type="LINE" missed="4" covered="0"/>
+</sourcefile>
+<counter type="INSTRUCTION" missed="18" covered="76"/>
+<counter type="LINE" missed="5" covered="16"/>
+</package>
+<counter type="INSTRUCTION" missed="18" covered="76"/>
+<counter type="LINE" missed="5" covered="16"/>
+</report>
