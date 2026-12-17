@@ -700,6 +700,7 @@ class BlockDestructiveGitHookSpec : FunSpec({
             val run = judge("git status", cwd, mapOf("PATH" to repositories.path))
 
             run.exitCode shouldBe 2
+            run.stderr shouldStartWith "Blocked: python3 is not on the PATH, so the destructive-git guard cannot run."
         }
 
         test("the script is missing") {

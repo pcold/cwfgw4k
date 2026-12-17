@@ -1,12 +1,16 @@
 package com.cwfgw
 
+import com.cwfgw.testing.PROJECT_ROOT
 import com.cwfgw.testing.claudeSettings
 import com.cwfgw.testing.hookCommands
 import com.cwfgw.testing.hookEntries
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.datatest.withData
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -58,6 +62,8 @@ private val HOOK_SCRIPT = Regex("""/\.claude/hooks/([\w.-]+)"""")
 
 private val GRAPH_SUBCOMMAND = Regex("""code-review-graph (\w+)""")
 
+private val TIME_LIMIT = Regex("""^TIME_LIMIT_SECONDS = (\d+)$""", RegexOption.MULTILINE)
+
 private fun permissions(list: String): List<String> =
     claudeSettings().getValue("permissions").jsonObject.getValue(list).jsonArray
         .map { rule -> rule.jsonPrimitive.content }
@@ -104,11 +110,21 @@ class ClaudeSettingsSpec : FunSpec({
             wiring("PreToolUse") shouldBe listOf("Bash" to listOf("block-destructive-git.py"))
         }
 
-        test("an edit updates the code graph, and every tool that edits a file formats the UI") {
+        test("the destructive-git hook gives up before Claude Code times it out and lets the command through") {
+            val script = PROJECT_ROOT.resolve(".claude/hooks/block-destructive-git.py").readText()
+            val timeLimit = TIME_LIMIT.find(script)?.destructured?.let { (seconds) -> seconds.toInt() }
+            val hooks = hookEntries("PreToolUse").flatMap { entry -> entry.getValue("hooks").jsonArray }
+            val guard = hooks.single { hook -> "block-destructive-git.py" in hook.jsonObject.toString() }
+
+            timeLimit.shouldNotBeNull()
+            guard.jsonObject.getValue("timeout").jsonPrimitive.int shouldBeGreaterThan timeLimit
+        }
+
+        test("an edit updates the code graph, and an Edit, Write or MultiEdit formats the UI") {
             wiring("PostToolUse") shouldBe
                 listOf(
                     "Edit|Write" to listOf("code-review-graph update"),
-                    "Edit|Write|MultiEdit|NotebookEdit" to listOf("format-ui.py"),
+                    "Edit|Write|MultiEdit" to listOf("format-ui.py"),
                 )
         }
 

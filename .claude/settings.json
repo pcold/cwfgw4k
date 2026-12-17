@@ -156,7 +156,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-destructive-git.py\" || exit 2",
+            "command": "command -v python3 >/dev/null || { echo 'Blocked: python3 is not on the PATH, so the destructive-git guard cannot run.' >&2; exit 2; }; python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-destructive-git.py\" || exit 2",
             "timeout": 30
           }
         ]
@@ -174,7 +174,7 @@
         ]
       },
       {
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "matcher": "Edit|Write|MultiEdit",
         "hooks": [
           {
             "type": "command",
@@ -200,7 +200,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cat >/dev/null || true; sh \"$(git rev-parse --show-toplevel 2>/dev/null)/.claude/hooks/memory-sweep-due.sh\" </dev/null 2>/dev/null || true",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory-sweep-due.sh\" 2>/dev/null || true",
             "timeout": 5
           }
         ]
