@@ -258,8 +258,9 @@ the reviewer who will read it cold.
 - **MUST** keep PRs small enough to review carefully in one
   sitting. The PR size check fails past 400 changed lines outside
   tests, specs, fixtures, generated files and binaries. The one way
-  past it is the `size-exception` label, which the repository owner
-  adds, and the check still warns that the label was used.
+  past it is the `size-exception` label, and the check still warns
+  that the label was used. AI **MUST NOT** add the `size-exception`
+  label; the repository owner adds it.
 - **SHOULD** colocate tests with the code they cover in the same
   pull request. Production code in one PR followed by a tests-only PR
   splits a single logical change across two reviews, neither of which
