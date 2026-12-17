@@ -228,10 +228,12 @@ per round, after the round's last push:
 
 Before you add it, reply in every thread you declined and give the reason. The
 re-review reads each thread and reply, and a declined finding with no reply
-comes back.
+comes back. It counts a decline only from the PR author, a maintainer, or a bot
+in `ALLOWED_BOTS` in `claude-review.yml`.
 
-Add it with your own `gh` auth. A label added with the workflow's token starts
-nothing.
+Add the label with your own `gh` user auth, or as a bot in `ALLOWED_BOTS`. A
+label added with the workflow's token starts nothing, and one added by any
+other app starts a run that fails.
 
 ```sh
 gh api repos/{owner}/{repo}/issues/<N>/labels -f 'labels[]=re-review'
