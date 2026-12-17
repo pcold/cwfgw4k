@@ -15,7 +15,8 @@ high_risk_paths='^src/main/resources/db/migration/
 ^src/main/kotlin/com/cwfgw/db/Transactor\.kt$
 ^src/main/kotlin/com/cwfgw/users/(Auth|Session|Admin|Login)[A-Za-z]*\.kt$
 ^src/main/kotlin/com/cwfgw/golfers/(GolferMatching|GolferNameIndex|PgaPlayerIdClaim)\.kt$
-^src/main/kotlin/com/cwfgw/espn/EspnService\.kt$'
+^src/main/kotlin/com/cwfgw/espn/EspnService\.kt$
+^src/main/kotlin/com/cwfgw/admin/RosterNameIndex\.kt$'
 
 # The pr-review job's name in claude-review.yml, and the step in it that runs
 # only when Claude ran: the action skips some pull requests with a green job.
