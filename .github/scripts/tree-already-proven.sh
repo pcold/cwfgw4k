@@ -49,4 +49,4 @@ for run_id in ${run_ids}; do
     fi
 done
 
-run_the_gate "no passing run of check.yml has recorded tree ${tree}"
+run_the_gate "no run that passed the gate had tree ${tree} at its head"

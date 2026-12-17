@@ -3,7 +3,7 @@ name: Check
 # The canonical pre-merge gate: ./gradlew check --rerun-tasks (backend tests,
 # ktlint, detekt, kover, UI build + tests) per docs/DEV.md -> Verification. Runs
 # on every PR that changes a file other than a `.md`, and on main after any merge
-# whose exact tree no passing run had at its head.
+# whose exact tree no run that passed the gate had at its head.
 #
 # ubuntu-latest ships Docker, which the Testcontainers Postgres specs and the
 # generateJooq step need; the macOS docker.raw.sock workaround in

@@ -120,15 +120,15 @@ answers no-event "repos/o/r/actions/runs/101" "$(run 101 "${check_yml}" '"succes
 answers synced "${listing_endpoint}" "{\"artifacts\":[$(artifact 101 false)]}"
 answers synced "repos/o/r/actions/runs/101" "$(run 101 "${check_yml}" '"success"' pull_request)"
 
-# Only the run names its merge's tree, so an honest proof of a pull request
-# behind its base and a forged one look alike.
+# Behind its base, only the artifact's name carries the merge's tree, and a PR
+# writes that name, so an honest proof and a forged one look alike.
 answers behind-base "${listing_endpoint}" "{\"artifacts\":[$(artifact 101 false)]}"
 answers behind-base "repos/o/r/actions/runs/101" "$(run 101 "${check_yml}" '"success"' pull_request "${other_tree}")"
 
 answers behind-base-then-synced "${listing_endpoint}" "{\"artifacts\":[$(artifact 101 false),$(artifact 102 false)]}"
 answers behind-base-then-synced "repos/o/r/actions/runs/101" \
     "$(run 101 "${check_yml}" '"success"' pull_request "${other_tree}")"
-answers behind-base-then-synced "repos/o/r/actions/runs/102" "$(run 102 "${check_yml}" '"success"')"
+answers behind-base-then-synced "repos/o/r/actions/runs/102" "$(run 102 "${check_yml}" '"success"' pull_request)"
 
 expect 0 "a tree a passing check.yml push recorded"  passed
 expect 0 "a failed run's proof beside a passing one" second-candidate
