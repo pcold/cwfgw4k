@@ -2,7 +2,7 @@ name: PR size
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 permissions: {}
 
@@ -24,11 +24,12 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Does a large diff still warn without failing?
+      - name: Does a diff past 400 non-test lines fail unless labelled size-exception?
         run: .github/scripts/pr-size-annotation.test.sh
 
-      - name: Count non-test, non-generated lines
+      - name: Count non-test lines, and fail past 400 unless labelled size-exception
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: .github/scripts/pr-size-annotation.sh "$BASE_SHA" "$HEAD_SHA"
