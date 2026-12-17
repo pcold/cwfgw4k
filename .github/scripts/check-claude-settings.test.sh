@@ -121,6 +121,29 @@ allows "Bash(git -C * status)"
 allows "Bash(/usr/bin/sed -n *)"
 allows "Bash(rtk gain*)"
 allows "Bash(.github/scripts/*)"
+allows "Bash(GIT_DIR=.git git *)" "${whole_tool}"
+# The residuals the lint's header declares: these pass until a rule catches them.
+allows "Bash(git -C . *)"
+allows "Bash(gi* *)"
+allows "Bash(rtk git *)"
+
+# Read from the hook, so a program it learns to judge or run through cannot be missed here.
+if ! hook_programs="$(python3 -I - "${repo_root}/.claude/hooks/block-destructive-git.py" <<'PY'
+import runpy
+import sys
+
+hook = runpy.run_path(sys.argv[1], run_name="hook")
+print(*sorted({*hook["JUDGES"], *hook["PREFIXES"]} - {hook["SUBSTITUTED"]}))
+PY
+)" || [ -z "${hook_programs}" ]; then
+    echo "::error::could not read the programs the destructive-git hook judges"
+    failures=$((failures + 1))
+fi
+read -r -a hook_programs <<< "${hook_programs}"
+for program in "${hook_programs[@]}"; do
+    [ "$(type -t -- "${program}")" = keyword ] && continue
+    allows "Bash(${program} *)" "${whole_tool}"
+done
 
 # Deny wins, so a deny that matches only part of an allow is a carve-out.
 overlaps "Bash(git push *)"                  "Bash(git push --force*)"
