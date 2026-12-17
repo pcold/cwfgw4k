@@ -1,15 +1,7 @@
 #!/usr/bin/env bash
 #
-# Fails when more than 400 non-test lines change in <base>...<head>.
-#
-# Not counted: binaries; generated files — package-lock.json, *.generated.*, and
-# what <base> marks linguist-generated, so a pull request cannot exempt its own
-# files through .gitattributes; and tests — anything under a test/ or fixtures/
-# directory, *.test.* and *.spec.* files, and *Test.kt and *Spec.kt files
-# wherever they live.
-#
-# The one exception is the pull request label size-exception, read from
-# PR_LABELS as a JSON array of label names.
+# linguist-generated is read from <base>, so a pull request cannot exempt its own
+# files through .gitattributes.
 set -uo pipefail
 
 base="${1:-}"
