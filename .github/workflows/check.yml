@@ -195,7 +195,8 @@ jobs:
         if: steps.need.outputs.needed != 'false'
         continue-on-error: true
         with:
-          # tree-already-proven.sh looks this name up; the two change together.
+          # tree-already-proven.sh looks this name up and reads the commit
+          # gate-passed.txt holds; they change together.
           name: gate-passed-${{ steps.passed.outputs.tree }}
           path: gate-passed.txt
           retention-days: 14
