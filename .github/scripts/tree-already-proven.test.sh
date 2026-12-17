@@ -6,14 +6,15 @@
 #
 # A stub `gh` on PATH serves each case's answers from a directory the case
 # writes, and fails any endpoint the case did not write, as an HTTP error would.
-# Every case is the passing one with one thing changed, so a case that fails
-# names the property that broke.
+# Every case is a passing one with one thing changed, so a case that fails names
+# the property that broke.
 
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 lookup="${script_dir}/tree-already-proven.sh"
 tree="4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+other_tree="1111111111111111111111111111111111111111"
 listing_endpoint="repos/o/r/actions/artifacts?name=gate-passed-${tree}&per_page=100"
 
 work="$(mktemp -d)"
@@ -45,9 +46,12 @@ artifact() {
     printf '{"name":"gate-passed-%s","expired":%s,"workflow_run":{"id":%s}}' "${tree}" "$2" "$1"
 }
 
+# run <id> <path> <conclusion> [event] [head-tree]
 run() {
-    printf '{"id":%s,"path":"%s","status":"completed","conclusion":%s,"html_url":"https://github.com/o/r/actions/runs/%s"}' \
-        "$1" "$2" "$3" "$1"
+    jq -nc --argjson id "$1" --arg path "$2" --argjson conclusion "$3" --arg event "${4-push}" \
+        --arg head_tree "${5-${tree}}" \
+        '{id: $id, path: $path, event: $event, status: "completed", conclusion: $conclusion,
+          head_commit: {tree_id: $head_tree}, html_url: "https://github.com/o/r/actions/runs/\($id)"}'
 }
 
 # expect <wanted-exit> <name> <case> [tree]
@@ -98,8 +102,38 @@ answers unknown-shape "${listing_endpoint}" '{"message":"Bad credentials"}'
 
 answers not-json "${listing_endpoint}" '<html>502 Bad Gateway</html>'
 
-expect 0 "a tree a passing check.yml run recorded"   passed
+answers head-elsewhere "${listing_endpoint}" "{\"artifacts\":[$(artifact 101 false)]}"
+answers head-elsewhere "repos/o/r/actions/runs/101" "$(run 101 "${check_yml}" '"success"' push "${other_tree}")"
+
+answers no-head-commit "${listing_endpoint}" "{\"artifacts\":[$(artifact 101 false)]}"
+answers no-head-commit "repos/o/r/actions/runs/101" "$(run 101 "${check_yml}" '"success"' | jq -c 'del(.head_commit)')"
+
+answers dispatched "${listing_endpoint}" "{\"artifacts\":[$(artifact 101 false)]}"
+answers dispatched "repos/o/r/actions/runs/101" "$(run 101 "${check_yml}" '"success"' workflow_dispatch)"
+
+answers pull-request-target "${listing_endpoint}" "{\"artifacts\":[$(artifact 101 false)]}"
+answers pull-request-target "repos/o/r/actions/runs/101" "$(run 101 "${check_yml}" '"success"' pull_request_target)"
+
+answers no-event "${listing_endpoint}" "{\"artifacts\":[$(artifact 101 false)]}"
+answers no-event "repos/o/r/actions/runs/101" "$(run 101 "${check_yml}" '"success"' | jq -c 'del(.event)')"
+
+answers synced "${listing_endpoint}" "{\"artifacts\":[$(artifact 101 false)]}"
+answers synced "repos/o/r/actions/runs/101" "$(run 101 "${check_yml}" '"success"' pull_request)"
+
+# Behind its base, only the artifact's name carries the merge's tree, and a PR
+# writes that name, so an honest proof and a forged one look alike.
+answers behind-base "${listing_endpoint}" "{\"artifacts\":[$(artifact 101 false)]}"
+answers behind-base "repos/o/r/actions/runs/101" "$(run 101 "${check_yml}" '"success"' pull_request "${other_tree}")"
+
+answers behind-base-then-synced "${listing_endpoint}" "{\"artifacts\":[$(artifact 101 false),$(artifact 102 false)]}"
+answers behind-base-then-synced "repos/o/r/actions/runs/101" \
+    "$(run 101 "${check_yml}" '"success"' pull_request "${other_tree}")"
+answers behind-base-then-synced "repos/o/r/actions/runs/102" "$(run 102 "${check_yml}" '"success"' pull_request)"
+
+expect 0 "a tree a passing check.yml push recorded"  passed
 expect 0 "a failed run's proof beside a passing one" second-candidate
+expect 0 "a pull request in step with its base"      synced
+expect 0 "a behind-base proof beside a synced one"   behind-base-then-synced
 expect 1 "a tree no run recorded"                    unrecorded
 expect 1 "a proof past its retention"                expired
 expect 1 "a proof from a run that failed"            failed
@@ -109,6 +143,12 @@ expect 1 "a listing the API refused"                 listing-refused
 expect 1 "a run the API refused"                     run-refused
 expect 1 "a listing in a shape this does not know"   unknown-shape
 expect 1 "a listing that is not JSON"                not-json
+expect 1 "a push whose head holds another tree"      head-elsewhere
+expect 1 "a push with no head commit"                no-head-commit
+expect 1 "a run a dispatch started"                  dispatched
+expect 1 "a run pull_request_target started"         pull-request-target
+expect 1 "a run with no event"                       no-event
+expect 1 "a PR whose head holds another tree"        behind-base
 expect 2 "a tree that is not a sha"                  passed "HEAD"
 expect 2 "no tree at all"                            passed ""
 
