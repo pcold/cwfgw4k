@@ -120,20 +120,20 @@ answers no-event "repos/o/r/actions/runs/101" "$(run 101 "${check_yml}" '"succes
 answers synced "${listing_endpoint}" "{\"artifacts\":[$(artifact 101 false)]}"
 answers synced "repos/o/r/actions/runs/101" "$(run 101 "${check_yml}" '"success"' pull_request)"
 
-# Behind its base, a pull request's run tests a merge whose tree only the run
-# itself names, so an honest proof of it and a forged one look alike.
-answers forged "${listing_endpoint}" "{\"artifacts\":[$(artifact 101 false)]}"
-answers forged "repos/o/r/actions/runs/101" "$(run 101 "${check_yml}" '"success"' pull_request "${other_tree}")"
+# Only the run names its merge's tree, so an honest proof of a pull request
+# behind its base and a forged one look alike.
+answers behind-base "${listing_endpoint}" "{\"artifacts\":[$(artifact 101 false)]}"
+answers behind-base "repos/o/r/actions/runs/101" "$(run 101 "${check_yml}" '"success"' pull_request "${other_tree}")"
 
-answers forged-then-honest "${listing_endpoint}" "{\"artifacts\":[$(artifact 101 false),$(artifact 102 false)]}"
-answers forged-then-honest "repos/o/r/actions/runs/101" \
+answers behind-base-then-synced "${listing_endpoint}" "{\"artifacts\":[$(artifact 101 false),$(artifact 102 false)]}"
+answers behind-base-then-synced "repos/o/r/actions/runs/101" \
     "$(run 101 "${check_yml}" '"success"' pull_request "${other_tree}")"
-answers forged-then-honest "repos/o/r/actions/runs/102" "$(run 102 "${check_yml}" '"success"')"
+answers behind-base-then-synced "repos/o/r/actions/runs/102" "$(run 102 "${check_yml}" '"success"')"
 
 expect 0 "a tree a passing check.yml push recorded"  passed
 expect 0 "a failed run's proof beside a passing one" second-candidate
 expect 0 "a pull request in step with its base"      synced
-expect 0 "a forged proof beside an honest one"       forged-then-honest
+expect 0 "a behind-base proof beside a synced one"   behind-base-then-synced
 expect 1 "a tree no run recorded"                    unrecorded
 expect 1 "a proof past its retention"                expired
 expect 1 "a proof from a run that failed"            failed
@@ -148,7 +148,7 @@ expect 1 "a push with no head commit"                no-head-commit
 expect 1 "a run a dispatch started"                  dispatched
 expect 1 "a run pull_request_target started"         pull-request-target
 expect 1 "a run with no event"                       no-event
-expect 1 "a pull request's merge behind its base"    forged
+expect 1 "a PR whose head holds another tree"        behind-base
 expect 2 "a tree that is not a sha"                  passed "HEAD"
 expect 2 "no tree at all"                            passed ""
 

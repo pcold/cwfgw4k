@@ -40,7 +40,7 @@ for run_id in ${run_ids}; do
     # A run that cannot be read proves nothing, but another candidate still might.
     run=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}") || continue
     # The path, because any workflow can upload an artifact under this name. The
-    # event, because check.yml declares only these two, and any other is an unknown.
+    # event, because check.yml declares only push and pull_request.
     if jq -e --arg tree "${tree}" '.path == ".github/workflows/check.yml" and .conclusion == "success"
         and (.event == "push" or .event == "pull_request")
         and .head_commit.tree_id == $tree' <<<"${run}" >/dev/null; then
