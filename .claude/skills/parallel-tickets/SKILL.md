@@ -262,10 +262,12 @@ after each batch of CI review fixes. Brief it to apply the checklist,
 severities and verdict of the CI review prompt in
 `.github/workflows/claude-review.yml` and
 [`review-contract.md`](../../review-contract.md) to `git diff <base>...HEAD`,
-and pass `model: 'opus'` when the contract puts the diff in Tier 2. Whether to
-also run `/interrogate` is your call. Record each pass in the PR body's
-`## Review` section: reviewer, model, the head it reviewed, and what it found,
-declined findings with the reason, so the CI review does not raise them again.
+and pass `model: 'opus'` and the read-past-the-diff instruction of
+[`cwf-review`](../cwf-review/SKILL.md) → Phase 5b when the contract puts the
+diff in Tier 2. Whether to also run `/interrogate` is your call. Record each
+pass in the PR body's `## Review` section: reviewer, model, the head it
+reviewed, and what it found, declined findings with the reason, so the CI
+review does not raise them again.
 
 ---
 
@@ -343,8 +345,9 @@ cd ui && npm ci                                # main may have moved package-loc
 - **MUST** rebase here and merge later. The branch has not been pushed yet, so
   its history is private and a rebase costs no force-push — which is the whole
   reason the repo forbids one. The moment the push below lands, that flips:
-  a pushed branch syncs with `git merge origin/main`, because reviewers are
-  now reading a history that a rebase would rewrite underneath them.
+  a pushed branch takes its base in only on conflict, by
+  `git merge origin/<base>`, because reviewers are now reading a history that
+  a rebase would rewrite underneath them.
 - Forced execution costs about half a minute here against a skipped run's under a second. For
   most branches this is the *only* `check` the tree ever gets, and the agent's
   own pass ran against a tree without `main` in it.

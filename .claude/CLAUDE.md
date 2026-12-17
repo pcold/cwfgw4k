@@ -222,8 +222,9 @@ the reviewer who will read it cold.
   understand end-to-end: a feature, a fix, a refactor, or a migration
   — not three of those at once.
 - **MUST** map pull requests to Linear issues one to one. Separable work
-  becomes sub-issues when it is planned, never a second PR on one issue; a
-  change heading past a few hundred non-test lines proposes its split first.
+  becomes sub-issues when it is planned, never a second PR on one issue. The
+  writer of a change heading past a few hundred non-test lines splits it into
+  sub-issues as soon as the size is clear, with no sign-off to wait for.
 - **MUST NOT** bundle unrelated refactors, formatting passes, or
   drive-by cleanups with feature work. If you spot something worth
   cleaning up while implementing a feature, do it in a separate
@@ -342,6 +343,24 @@ remains the guarantee. An allow rule's text is no tighter: `Bash(sed -n *)`,
 kept because `sed` is outside the built-in read-only set, also approves `-i`
 and sed's `w` command, both of which write files.
 
+### Differences from pstack
+
+pstack's playbooks apply here except at these points:
+
+- A PR title is `CWF-<n>: <summary>`, not `type(scope): subject`.
+  `.github/scripts/pr-title-guard.sh` enforces it.
+- A PR body follows `.github/pull_request_template.md`, which holds the
+  `## Review` section that **Working with AI Assistants** requires.
+- Nothing is pushed until `cwf-review` and the independent local review have
+  run, rather than opening the PR early for CI and bots to review alongside
+  the work. See **Working with AI Assistants**.
+- Only the branch tip must be green, not each commit. See **Change Scope**.
+- A pushed branch is never rebased or force-pushed. It takes its base in only
+  when it conflicts with that base, and then by `git merge origin/<base>`. See
+  **Iteration** and [`resolve-reviews`](skills/resolve-reviews/SKILL.md)
+  step 4.
+- An agent never merges a PR. See **Pushing**.
+
 ---
 
 ## Verification
@@ -404,8 +423,8 @@ When an AI assistant generates code against this guide:
 
 - Generated code **MUST** match the idioms in this document and the per-stack
   guides. Mutable collections in a public API are wrong even when they compile.
-- When two valid approaches exist, the AI **SHOULD** surface both and let the
-  human choose rather than silently picking.
+- When two valid approaches exist, the AI **SHOULD** pick one and proceed,
+  then name the other and why it lost, so the human can reverse the pick.
 - AI-generated domain models **MUST** be reviewed especially carefully. The
   shape of the domain is load-bearing; mistakes compound.
 - AI **MUST NOT** introduce new top-level dependencies (libraries, Gradle

@@ -109,8 +109,11 @@ prose-only diff lands here when the prose is itself instructions — the CLAUDE.
 files, this contract, everything under `.claude/skills/` — rather than a
 description of the system those instructions govern.
 
-**Tier 2 — adversarial, before the push.** Tier 1 plus a full `/code-review` pass
-*prior to the first push*. Selected when the diff touches any of:
+**Tier 2 — adversarial, before the push.** Tier 1, and the independent local
+review every change gets (root [`.claude/CLAUDE.md`](CLAUDE.md) → Working with
+AI Assistants) runs on Opus and reads past the diff, per
+[`cwf-review`](skills/cwf-review/SKILL.md) → Phase 5b. Selected when the diff
+touches any of:
 
 - a migration under `src/main/resources/db/migration/`
 - a new architectural pattern with no in-repo precedent to check against
@@ -127,9 +130,6 @@ The advisory `Review of head commit` check in `claude-review.yml` goes red on a
 PR that touches a path-shaped entry above until its head commit is reviewed. It
 is not required, and the PR it checks can change it.
 `.github/scripts/review-head-check.sh` holds those paths; change both together.
-
-Tier 2 is not extra work: the same pass run after a push costs the same time
-**plus** the fix commits, the CI re-run, and the reviewer's second visit.
 
 ## Severity
 
