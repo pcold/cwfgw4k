@@ -188,7 +188,7 @@ exit `0`.
 **Re-audit your own fixes before the gate — don't skip this.** Resolving one
 finding routinely introduces another (a `!!`, a missing test, a non-local
 return). An un-audited fix is exactly what the CI `claude-review.yml` action
-catches on the next push, restarting the review cycle. So run the `cwf-review`
+catches on the next re-review, restarting the review cycle. So run the `cwf-review`
 style audit — Phase 4 against the shared
 [`.claude/review-contract.md`](../../review-contract.md), the same contract CI
 runs — over the diff your fixes introduced. Treat its verdict as the pre-PR
@@ -221,7 +221,35 @@ Reverse that narrow scope the first time a prose-only fix breaks something
 neither `ktlintCheck` nor `detekt` catches — a KDoc reference a build step
 resolves would do it — and run the full gate there instead.
 
-### 6. Clean up and report
+### 6. Ask for a re-review
+
+A push starts no CI review. The `re-review` label starts one, so add it once
+per round, after the round's last push:
+
+- **Always** on a Tier 2 PR ([`review-contract.md`](../../review-contract.md) →
+  Scale the gate to the change). Its `Review of head commit` check stays red
+  until the head commit is reviewed.
+- **When the round changed code**, on any other PR.
+- **Not** for a round that only answered questions or edited prose.
+
+Before you add it, reply in every thread you declined and give the reason. The
+re-review reads each thread and reply, and a declined finding with no reply
+comes back. It counts a decline only from a maintainer (an owner, member or
+collaborator) or a bot in `ALLOWED_BOTS` in `claude-review.yml`.
+
+Add the label with your own `gh` user auth, or as a bot in `ALLOWED_BOTS`. A
+label added with the workflow's token starts nothing, and one added by any
+other app starts a run that fails.
+
+```sh
+gh api repos/{owner}/{repo}/issues/<N>/labels -f 'labels[]=re-review'
+```
+
+The run removes the label when it finishes. If the label is still on the PR, a
+review is running or the removal failed. Check `gh pr checks <N>` before you
+remove the label and add it again.
+
+### 7. Clean up and report
 
 If you used the worktree fallback, remove it (skip this on the direct-checkout
 path — there's nothing to tear down):
@@ -232,7 +260,8 @@ git worktree remove "${root}-pr<N>"
 ```
 
 Report: which comments you resolved and how, which you deliberately left and
-why, the new commit SHA, and that CI will re-run on the push. If a thread asked
+why, the new commit SHA, that the checks will re-run on the push, and whether
+you asked for a re-review. If a thread asked
 a **question** rather than a change, draft a reply for the user to post (or post
 it with `gh pr comment` / the review-reply API) — don't silently resolve it.
 
