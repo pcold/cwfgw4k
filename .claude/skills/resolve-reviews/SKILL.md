@@ -166,8 +166,14 @@ Stacking awareness below.
 # ...re-audit and fix what it surfaces (below) — before the gate, not after...
 ./gradlew check --rerun-tasks    # the round's one gate, on the tip being pushed
 git add <changed-files> && git commit   # CWF-<num>: address review — ...  + Co-Authored-By trailer
+# ...independent review of the final diff (below)...
 git push                         # to origin/<headRefName>; never --force
 ```
+
+Before the push, have a fresh agent that did not write the fixes review the
+final diff, per the independent-review rule in
+[`.claude/CLAUDE.md`](../../CLAUDE.md), and record it in the PR body's
+`## Review` section.
 
 For a fast inner loop, run `./gradlew ktlintFormat -q` and then every spec the
 fixes touched in one invocation — `./gradlew test

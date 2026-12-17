@@ -255,9 +255,12 @@ the reviewer who will read it cold.
   repository + service + routes + UI + tests) is one logical change;
   a cross-cutting refactor that touches many domains is not — split
   by domain or by concern.
-- **SHOULD** keep PRs small enough to review carefully in one
-  sitting. If a single PR is reaching hundreds of lines of
-  non-mechanical diff, look for a natural split.
+- **MUST** keep PRs small enough to review carefully in one
+  sitting. The PR size check fails past 400 changed lines outside
+  tests, specs, fixtures, generated files and binaries. The one way
+  past it is the `size-exception` label, and the check still warns
+  that the label was used. AI **MUST NOT** add the `size-exception`
+  label; the repository owner adds it.
 - **SHOULD** colocate tests with the code they cover in the same
   pull request. Production code in one PR followed by a tests-only PR
   splits a single logical change across two reviews, neither of which
@@ -439,5 +442,15 @@ When an AI assistant generates code against this guide:
   Each potential violation must be fixed or explicitly justified before the
   first push; the human reads the diff on the PR. User agreement to a plan
   does not stand in for the gate.
+- AI **MUST** then have the final diff reviewed by someone other than its
+  writer, a separate session or agent that did not write the code, before the
+  first push and again after each batch of CI review fixes. The reviewer
+  applies the checklist, severities and verdict of the CI review prompt in
+  `.github/workflows/claude-review.yml` and
+  [`review-contract.md`](review-contract.md) to `git diff <base>...HEAD`, on
+  Opus when the diff is Tier 2. Whether to also run `/interrogate` is the
+  writer's call. The result, declined findings and their reasons included,
+  goes in the PR body's `## Review` section so the CI review does not raise
+  them again.
 - When the user asks to review a change locally first, AI **MUST** stage or
   commit it and stop before pushing. The push waits for their word.
