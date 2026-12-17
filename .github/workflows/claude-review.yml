@@ -12,8 +12,8 @@ permissions: {}
 jobs:
   # Automation mode: a prompt is supplied, so the action runs without an
   # @claude mention. A review starts on open, on reopen, and when the re-review
-  # label is added by a person or an app token: a label the workflow token adds
-  # triggers nothing.
+  # label is added by a person or a bot in ALLOWED_BOTS. A label the workflow
+  # token adds triggers nothing; one any other app adds fails the run.
   pr-review:
     name: Automated PR review
     # Skip Dependabot PRs: they run with a restricted token that can't read the

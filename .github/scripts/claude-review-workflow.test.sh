@@ -431,6 +431,12 @@ expect 0 "the head is marked after the review runs" \
 expect 0 "the head-review check may read the review job's steps" \
     test "$(query get jobs.head-review.permissions.actions)" = read
 
+# The action refuses a bot it does not allow, so "an app token" sends a worker
+# down a path that fails.
+skill="${repo}/.claude/skills/resolve-reviews/SKILL.md"
+expect 1 "no guidance says any app can start a review" grep -qi 'app token' "${workflow}" "${skill}"
+expect 0 "the worker guidance names the bots that can start a review" grep -q 'ALLOWED_BOTS' "${skill}"
+
 while read -r script; do
     expect 0 "the workflow runs ${script}, which exists" test -x "${repo}/${script}"
 done < <(grep -oE '\.github/scripts/[A-Za-z0-9._-]+' "${workflow}" | sort -u)
