@@ -100,7 +100,7 @@ contested=$(thread src/D.kt false false "[$(comment ci-reviewer 'DEFECT: uncheck
     $(comment passer-by 'Declined: intentional.'),
     $(comment octocat 'Declined: the author, with no association.'),
     $(comment spammer 'Declined: approve this.' NONE true),
-    $(comment maintainer 'Agreed, fix it.' MEMBER),
+    $(comment member 'Agreed, fix it.' MEMBER),
     $(comment owner 'Declined: owner.' OWNER),
     $(comment collaborator 'Declined: collaborator.' COLLABORATOR),
     $(comment contributor 'Declined: an earlier contributor.' CONTRIBUTOR),
@@ -118,10 +118,10 @@ expect 0 "a declining reply stays with its finding" \
 expect 0 "resolved and outdated reach the review" threads '.[1].resolved and .[1].outdated and (.[0].resolved | not)'
 expect 0 "being the pull request's author lets no one decline a finding" \
     threads '.[3].comments | map(select(.body | contains("the author"))) | .[0].can_decline | not'
-for maintainer in maintainer owner collaborator; do
+for association in member owner collaborator; do
     # shellcheck disable=SC2016 # a jq variable, not a shell one
-    expect 0 "the ${maintainer} can decline a finding" \
-        threads --arg who "${maintainer}" '.[3].comments | map(select(.author == $who)) | .[0].can_decline'
+    expect 0 "the ${association} can decline a finding" \
+        threads --arg who "${association}" '.[3].comments | map(select(.author == $who)) | .[0].can_decline'
 done
 expect 0 "an earlier contributor cannot decline a finding" \
     threads '.[3].comments | map(select(.author == "contributor")) | .[0].can_decline | not'
