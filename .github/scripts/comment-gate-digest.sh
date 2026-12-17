@@ -1,13 +1,8 @@
 #!/usr/bin/env bash
 #
-# Keeps one gate digest comment per pull request: a red run posts it, every later
-# run rewrites it in place, and a green run with nothing to resolve stays silent.
-#
-# Only github-actions[bot]'s comments that open with the marker count, so a
-# person pasting or quoting the marker cannot hijack the comment this rewrites.
-#
-# Any API trouble is a warning and exit 0: a fork's read-only token refuses the
-# write, and the digest must never change the gate's own verdict.
+# Only github-actions[bot]'s comments count, so a person quoting the marker
+# cannot hijack the comment this rewrites. API trouble warns and exits 0: a
+# fork's read-only token refuses the write, and the digest is never the verdict.
 
 set -uo pipefail
 
@@ -48,7 +43,7 @@ api() {
         jq -n --rawfile body "$3" '{body: $body}' > "${scratch}/payload.json"
         request+=(--data-binary "@${scratch}/payload.json")
     fi
-    curl --silent --show-error --fail "${request[@]}" 2> "${scratch}/error" \
+    curl --silent --show-error --fail --connect-timeout 10 --max-time 30 "${request[@]}" 2> "${scratch}/error" \
         || not_posted "$1 $2 failed: $(tail -n1 "${scratch}/error")"
 }
 

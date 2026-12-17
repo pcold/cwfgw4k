@@ -18,13 +18,16 @@ trap 'rm -rf "${work}"' EXIT
 mkdir "${work}/bin"
 cat > "${work}/bin/curl" <<'STUB'
 #!/usr/bin/env bash
-method=GET out=/dev/stdout url="" sent=""
+method=GET out=/dev/stdout url="" sent="" fail="" authorized="" connect_timeout="" max_time=""
 while [ $# -gt 0 ]; do
     case "$1" in
         -X) method="$2"; shift ;;
-        -H) shift ;;
+        -H) [ "$2" = "Authorization: Bearer ${GH_TOKEN}" ] && authorized=1; shift ;;
         -o) out="$2"; shift ;;
         --data-binary) sent="${2#@}"; shift ;;
+        --fail) fail=1 ;;
+        --connect-timeout) connect_timeout="$2"; shift ;;
+        --max-time) max_time="$2"; shift ;;
         http*) url="$1" ;;
     esac
     shift
@@ -32,9 +35,24 @@ done
 path="${url#"${STUB_API}"}"
 comments="${STUB_STATE}/comments.json"
 echo "${method} ${path}" >> "${STUB_STATE}/calls.log"
-if [ -f "${STUB_STATE}/refuse" ]; then
-    echo "curl: (22) The requested URL returned error: 403" >&2
-    exit 22
+
+# Without --fail, real curl writes the error body and exits 0.
+answer_error() {
+    if [ -n "${fail}" ]; then
+        echo "curl: (22) The requested URL returned error: $1" >&2
+        exit 22
+    fi
+    jq -n --arg message "$2" '{message: $message}' > "${out}"
+    exit 0
+}
+
+if [ -z "${connect_timeout}" ] || [ -z "${max_time}" ]; then
+    echo "stub curl: a call without --connect-timeout and --max-time can hang the job" >&2
+    exit 2
+fi
+[ -n "${authorized}" ] || answer_error 401 "Requires authentication"
+if grep -qx "${method}" "${STUB_STATE}/refuse" 2>/dev/null; then
+    answer_error 403 "Resource not accessible by integration"
 fi
 case "${method} ${path}" in
     "GET /repos/o/r/issues/7/comments?per_page=100&page="*)
@@ -57,10 +75,7 @@ case "${method} ${path}" in
         mv "${comments}.next" "${comments}"
         jq --argjson id "${path##*/}" '.[] | select(.id == $id)' "${comments}" > "${out}"
         ;;
-    *)
-        echo "curl: (22) The requested URL returned error: 404" >&2
-        exit 22
-        ;;
+    *) answer_error 404 "Not Found" ;;
 esac
 STUB
 chmod +x "${work}/bin/curl"
@@ -167,11 +182,35 @@ check "a digest past the first hundred comments is found" paged calls paged '&pa
 check "a digest past the first hundred comments is updated" paged calls paged '^PATCH /repos/o/r/issues/comments/121$' 1
 check "a digest past the first hundred comments gets no twin" paged calls paged '^POST ' 0
 
-mkdir -p "${work}/refused" && touch "${work}/refused/refuse"
+mkdir -p "${work}/refused" && printf 'GET\nPOST\nPATCH\n' > "${work}/refused/refuse"
 post refused failure "${work}/red.md"
 check "a refused API call exits 0" refused exits refused 0
 check "a refused API call warns" refused says refused "::warning title=Gate digest not posted::"
 check "the warning says why" refused says refused "403"
+
+mkdir -p "${work}/fork" && printf 'POST\nPATCH\n' > "${work}/fork/refuse"
+post fork failure "${work}/red.md"
+check "a fork's refused post still reads the comments first" fork calls fork '^GET ' 1
+check "a fork's refused post exits 0" fork exits fork 0
+check "a fork's refused post warns why" fork says fork "::warning title=Gate digest not posted::POST"
+check "a fork's refused post does not claim it posted" fork not_says fork "Posted"
+
+seed twins "[$(comment 1 'github-actions[bot]' "${marker} first"),$(comment 2 'github-actions[bot]' "${marker} second")]"
+post twins failure "${work}/red.md"
+check "two bot digests get one update" twins calls twins '^PATCH ' 1
+check "two bot digests update the first" twins calls twins '^PATCH /repos/o/r/issues/comments/1$' 1
+check "two bot digests leave the second alone" twins comments_are twins ".[1].body == \"${marker} second\""
+check "two bot digests get no third" twins calls twins '^POST ' 0
+
+seed otherbot "[$(comment 1 'dependabot[bot]' "${marker} from another bot")]"
+post otherbot failure "${work}/red.md"
+check "a marker from another bot is never rewritten" otherbot calls otherbot '^PATCH ' 0
+check "a marker from another bot gets a digest beside it" otherbot comments_are otherbot \
+    'length == 2 and .[1].user.login == "github-actions[bot]"'
+
+post cancelled cancelled "${work}/red.md"
+check "a cancelled gate result exits 2" cancelled exits cancelled 2
+check "a cancelled gate result makes no API call" cancelled no_calls cancelled
 
 mkdir -p "${work}/shapeless" && echo '{"message": "Moved Permanently"}' > "${work}/shapeless/answer.json"
 post shapeless failure "${work}/red.md"
@@ -183,18 +222,38 @@ post missing failure "${work}/absent.md"
 check "a missing digest file exits 2" missing exits missing 2
 check "a missing digest file makes no API call" missing no_calls missing
 
-mkdir -p "${work}/workflow"
-awk '/- name: Say why the gate failed/ { on = 1 } on && /^      - / && !/Say why/ { exit } on' \
-    "${script_dir}/../workflows/check.yml" > "${work}/workflow/output"
-step_has() {
-    local line
+# wiring <case> <first-line> <sibling-prefix>: check.yml from <first-line> up to the next
+# line that opens with <sibling-prefix>, as that case's output.
+wiring() {
+    mkdir -p "${work}/$1"
+    awk -v first="$2" -v sibling="$3" 'index($0, first) == 1 { on = 1; print; next }
+        on && index($0, sibling) == 1 { exit } on' "${script_dir}/../workflows/check.yml" > "${work}/$1/output"
+}
+has_lines() {
+    local case_name="$1" line
+    shift
     for line in "$@"; do
-        grep -Fqx -- "${line}" "${work}/workflow/output" || return 1
+        grep -Fqx -- "${line}" "${work}/${case_name}/output" || return 1
     done
 }
-check "check.yml posts the digest on red and green, never failing the gate for it" workflow step_has \
-    '        continue-on-error: true' "        if: \${{ !cancelled() && steps.need.outputs.needed != 'false' }}" \
+has_timeout() { grep -Eqx '        timeout-minutes: [0-9]+' "${work}/$1/output"; }
+
+wiring checkout '      - uses: actions/checkout@v7' '      - '
+check "check.yml leaves no write token in .git/config for the PR's code" checkout has_lines checkout \
+    '          persist-credentials: false'
+
+wiring job '  check:' '    steps:'
+check "check.yml lets the gate job write its digest comment" job has_lines job '      pull-requests: write'
+
+wiring digest '      - name: Post or resolve the gate digest' '      - '
+check "check.yml posts the digest on red, green and prose-only, never failing the gate for it" digest has_lines digest \
+    "        if: \${{ !cancelled() && (steps.need.outputs.needed != 'false' || github.event_name == 'pull_request') }}" \
+    '        continue-on-error: true' \
+    "          GH_TOKEN: \${{ github.token }}" \
+    "          GATE_RESULT: \${{ job.status }}" \
+    "          PR_NUMBER: \${{ github.event.pull_request.number }}" \
     '          .github/scripts/comment-gate-digest.sh gate-digest.md'
+check "check.yml bounds the digest step's time" digest has_timeout digest
 
 if [ "${failures}" -ne 0 ]; then
     echo "::error::${failures} case(s) of the gate digest comment's behaviour failed"

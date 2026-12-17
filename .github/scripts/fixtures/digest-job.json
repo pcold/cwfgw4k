@@ -12,6 +12,6 @@
     {"name": "Set up Gradle", "status": "completed", "conclusion": "success", "number": 13},
     {"name": "./gradlew check", "status": "completed", "conclusion": "failure", "number": 14},
     {"name": "Did every gate task run bare?", "status": "completed", "conclusion": "skipped", "number": 15},
-    {"name": "Say why the gate failed", "status": "in_progress", "conclusion": null, "number": 18}
+    {"name": "Post or resolve the gate digest", "status": "in_progress", "conclusion": null, "number": 18}
   ]
 }
