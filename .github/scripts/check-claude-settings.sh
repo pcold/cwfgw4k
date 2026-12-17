@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # There is no exemption syntax: an entry that should stand changes the rule
-# here, where the case for it gets made and read.
+# here, where the case for it gets made and read. A value-taking option before
+# a git or gh star, as in `git -C . *`, is not caught.
 
 set -uo pipefail
 
@@ -63,6 +64,10 @@ rules='
     # the lookahead keeps a directory grant such as `scripts/*` whole.
     def wildcard_verb: capture("\\A(?<verb>[^\\s*]*)(\\s+-\\S*)*[\\s*]*\\*\\z").verb | sub("\\A.*/(?=[^/])"; "");
 
+    # A runner may take its program at any later word, so any star after it is any command.
+    # git, gh, cd and rtk take a subcommand there instead, which wildcard_verb judges.
+    def runner: [splits("\\s+") | select(test("\\A(\\w+=\\S*)?\\z") | not)][0] // "" | sub("\\A.*/(?=[^/])"; "");
+
     def names_a_file: test("/[\\w.*-]|\\w\\.[A-Za-z]");
 
     def has_line_range:
@@ -91,7 +96,8 @@ rules='
         timeout stdbuf setsid caffeinate doas script arch rtk" | [splits("\\s+")]) as $never_whole
     | (
         $allowed[]
-        | select(.tool == "Bash" and (.pattern | wildcard_verb | IN("", $never_whole[])))
+        | select(.tool == "Bash" and (any(.pattern | wildcard_verb; IN("", $never_whole[]))
+            or (.pattern | contains("*") and (runner | IN($never_whole[]) and (IN("git", "gh", "cd", "rtk") | not)))))
         | .entry | violation("bare-verb wildcard on git, gh, cd, a shell or a program runner, so grant its subcommands instead")
     ), (
         $allowed[]

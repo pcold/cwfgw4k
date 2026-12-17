@@ -107,6 +107,14 @@ for every_command in "git -C *" "git -c *" "bash -c *" "sh -c *" "bash -n *" "/u
     "env *" "xargs *" "eval *" "sudo *"; do
     allows "Bash(${every_command})" "${whole_tool}"
 done
+for runner_first in "timeout 60 *" "env FOO=1 *" "nice -n 10 *" "sudo -u root *" "command git *" \
+    "bash -c '*'" 'bash -c "*"' "FOO=1 /usr/bin/timeout 5 *" "command -v *"; do
+    allows "Bash(${runner_first})" "${whole_tool}"
+done
+allows "Read(env/*)"
+allows "Bash(npx timeout *)"
+allows "Bash(timeout 60 ./gradlew check)"
+allows "Bash(rtk discover*)"
 allows "Bash(git push *)"
 allows "Bash(gh pr *)"
 allows "Bash(git -C * status)"
