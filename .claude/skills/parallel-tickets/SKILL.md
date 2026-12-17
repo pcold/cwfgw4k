@@ -345,8 +345,9 @@ cd ui && npm ci                                # main may have moved package-loc
 - **MUST** rebase here and merge later. The branch has not been pushed yet, so
   its history is private and a rebase costs no force-push — which is the whole
   reason the repo forbids one. The moment the push below lands, that flips:
-  a pushed branch syncs with `git merge origin/main`, because reviewers are
-  now reading a history that a rebase would rewrite underneath them.
+  a pushed branch takes its base in only on conflict, by
+  `git merge origin/<base>`, because reviewers are now reading a history that
+  a rebase would rewrite underneath them.
 - Forced execution costs about half a minute here against a skipped run's under a second. For
   most branches this is the *only* `check` the tree ever gets, and the agent's
   own pass ran against a tree without `main` in it.
