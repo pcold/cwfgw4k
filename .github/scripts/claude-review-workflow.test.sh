@@ -349,7 +349,8 @@ event pushed pull_request synchronize "" 7 103
 event relabeled pull_request labeled re-review 7 104
 event other_label pull_request labeled bug 7 105
 event other_pr pull_request opened "" 8 106
-event bot_opened pull_request opened "" 9 107 'dependabot[bot]' 'dependabot[bot]'
+event bot_acted pull_request opened "" 9 107 'dependabot[bot]' octocat
+event bot_authored pull_request reopened "" 9 109 octocat 'dependabot[bot]'
 event comment issue_comment created "" 7 108
 
 expect 0 "opening a pull request starts a review" query runs "${work}/opened.json" pr-review
@@ -357,7 +358,9 @@ expect 0 "reopening a pull request starts a review" query runs "${work}/reopened
 expect 1 "a push to an open pull request starts no review" query runs "${work}/pushed.json" pr-review
 expect 0 "adding the re-review label starts a review" query runs "${work}/relabeled.json" pr-review
 expect 1 "adding any other label starts no review" query runs "${work}/other_label.json" pr-review
-expect 1 "a Dependabot pull request is not reviewed" query runs "${work}/bot_opened.json" pr-review
+expect 1 "an event Dependabot triggers starts no review" query runs "${work}/bot_acted.json" pr-review
+expect 1 "a Dependabot pull request is not reviewed when someone else triggers the event" \
+    query runs "${work}/bot_authored.json" pr-review
 expect 1 "a pull request comment starts no automated review" query runs "${work}/comment.json" pr-review
 
 triggers=$(query get on.pull_request.types)
@@ -387,6 +390,10 @@ expect 0 "the head-review check waits for the review" has_line "$(query needs he
 expect 0 "a push still runs the head-review check" query runs "${work}/pushed.json" head-review
 expect 0 "an unrelated label still runs the head-review check" query runs "${work}/other_label.json" head-review
 expect 1 "a pull request comment runs no head-review check" query runs "${work}/comment.json" head-review
+# shellcheck disable=SC2016 # a workflow expression, not a shell one
+expect 0 "the head-review check looks up the pull request's head, not its merge commit" \
+    test "$(query step head-review "Has a high-risk head been reviewed?" env | jq -r .HEAD_SHA)" \
+    = '${{ github.event.pull_request.head.sha }}'
 
 # The threads file reaches the model only through the prompt and the Read tool.
 steps=$(query get jobs.pr-review.steps)

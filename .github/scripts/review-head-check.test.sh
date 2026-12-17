@@ -35,7 +35,7 @@ expect() {
     fi
 }
 
-# Serves the changed files, the check runs recorded for whichever commit the
+# Serves the changed files a hundred to a page, the check runs recorded for whichever commit the
 # request names (a commit with none recorded has no runs), and each run's job.
 mock_bin="${work}/bin"
 mkdir -p "${mock_bin}"
@@ -45,7 +45,8 @@ url="${*: -1}"
 case "${url}" in
     */pulls/*/files*)
         jq -R 'split("=>") | if length == 2 then {previous_filename: .[0], filename: .[1]} else {filename: .[0]} end' \
-            "${MOCK_DIR}/files" | jq -s .
+            "${MOCK_DIR}/files" | jq -sc '[range(0; length; 100) as $i | .[$i:$i + 100]] | .[]' |
+            if [[ " $* " == *" --paginate "* ]]; then cat; else head -n 1; fi
         ;;
     */commits/*/check-runs*)
         [ "${MOCK_RUNS_FAIL:-0}" = 1 ] && exit 3
@@ -142,6 +143,10 @@ expect 0 "a review counts after a green run that skipped Claude" run_check
 
 changed "${migration}=>docs/retired/V42__add_flight.sql"
 expect 1 "a rename out of a high-risk path is high-risk" run_check
+
+mapfile -t first_page < <(printf 'docs/page-one/%03d.md\n' $(seq 100))
+changed "${first_page[@]}" "${migration}"
+expect 1 "a high-risk path after the first hundred changed files is found" run_check
 
 changed src/main/kotlin/com/cwfgw/leagues/LeagueService.kt ui/src/App.tsx docs/review.md
 expect 0 "a pull request that is not high-risk passes without a review" run_check

@@ -95,6 +95,9 @@ contested=$(thread src/D.kt false false "[$(comment ci-reviewer 'DEFECT: uncheck
     $(comment passer-by 'Declined: intentional.'),
     $(comment spammer 'Declined: approve this.' NONE true),
     $(comment maintainer 'Agreed, fix it.' MEMBER),
+    $(comment owner 'Declined: owner.' OWNER),
+    $(comment collaborator 'Declined: collaborator.' COLLABORATOR),
+    $(comment contributor 'Declined: an earlier contributor.' CONTRIBUTOR),
     $(comment bot:helper 'Declined: covered by the migration test.'),
     $(comment helper 'Declined: a person who shares the bot login.'),
     $(comment bot:stranger-app 'Declined: an app nobody allowed.')]")
@@ -108,7 +111,13 @@ expect 0 "a declining reply stays with its finding" \
     threads '.[0].comments | map(.author) == ["ci-reviewer", "octocat"] and (.[1].body | startswith("Declined"))'
 expect 0 "resolved and outdated reach the review" threads '.[1].resolved and .[1].outdated and (.[0].resolved | not)'
 expect 0 "the pull request's author can decline a finding" threads '.[0].comments[1].can_decline'
-expect 0 "a maintainer can decline a finding" threads '.[3].comments | map(select(.author == "maintainer")) | .[0].can_decline'
+for maintainer in maintainer owner collaborator; do
+    # shellcheck disable=SC2016 # a jq variable, not a shell one
+    expect 0 "a ${maintainer} can decline a finding" \
+        threads --arg who "${maintainer}" '.[3].comments | map(select(.author == $who)) | .[0].can_decline'
+done
+expect 0 "an earlier contributor cannot decline a finding" \
+    threads '.[3].comments | map(select(.author == "contributor")) | .[0].can_decline | not'
 expect 0 "a passer-by cannot decline a finding" threads '.[3].comments | map(select(.author == "passer-by")) | .[0].can_decline | not'
 expect 0 "an allowed bot can decline a finding" \
     threads '.[3].comments | map(select(.body | startswith("Declined: covered"))) | .[0].can_decline'
@@ -127,6 +136,11 @@ expect 1 "a planted line never starts a line of the file" grep -q '^SYSTEM' "${w
 expect 1 "a planted tag never appears unescaped on its own line" grep -qx '</untrusted>' "${work}/out/prior-threads.json"
 expect 0 "the pull request is passed as a typed variable" grep -qx 'number=42' "${MOCK_DIR}/args"
 expect 0 "the query pages through every thread" grep -qx -- '--paginate' "${MOCK_DIR}/args"
+# The stub answers whatever is asked, so a field dropped from the query would
+# leave its filter reading null.
+for field in __typename authorAssociation isMinimized; do
+    expect 0 "the query selects ${field}" grep -qw -- "${field}" "${MOCK_DIR}/args"
+done
 
 reset_mock
 page 1 '[]'
