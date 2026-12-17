@@ -13,8 +13,9 @@ repo="${work}/repo"
 git init -q -b main "${repo}"
 git -C "${repo}" config commit.gpgsign false
 lines() {
-    mkdir -p "$(dirname "${repo}/$2")"
-    seq "$1" > "${repo}/$2"
+    local file="${repo}/$2"
+    mkdir -p "${file%/*}"
+    seq "$1" > "${file}"
 }
 commit() {
     git -C "${repo}" add -A
@@ -35,12 +36,12 @@ commit base
 git -C "${repo}" checkout -q -b pr base
 mkdir -p "${repo}/src/other"
 git -C "${repo}" mv src/main/Moved.kt src/other/Moved.kt || exit 1
-lines 300 src/main/App.kt
+lines 130 src/main/App.kt
 lines 500 src/test/kotlin/AppSpec.kt
 lines 100 ui/src/App.test.tsx
 lines 100 .github/scripts/fixtures/case.txt
 lines 70 ui/src/App.spec.ts
-lines 80 src/main/kotlin/ArchitectureSpec.kt
+lines 80 src/main/kotlin/PayoutSpec.kt
 lines 90 src/main/kotlin/HelperTest.kt
 lines 1000 src/api/contract.ts
 printf '\0\1\2' > "${repo}/logo.png"
@@ -66,6 +67,10 @@ git -C "${repo}" checkout -q --detach base
 lines 1000 src/main/Big.kt
 printf '*.kt linguist-generated=true\n' >> "${repo}/.gitattributes"
 commit self-marked
+
+git -C "${repo}" checkout -q --detach base
+lines 500 $'src/main/a.test.x\n/Big.kt'
+commit newline-dir
 
 failures=0
 cases=0
@@ -131,6 +136,8 @@ expect 0 "a package-lock.json does not count"  0    none    lockfile    '[]'    
 expect 0 "a *.generated.* file does not count" 0    none    generated   '[]'                        base generated
 expect 1 "a pull request cannot mark its own files generated" \
                                                1001 error   self-marked '[]'                        base self-marked
+expect 1 "a newline in a directory name cannot pass a file off as a test" \
+                                               500  error   newline-dir '[]'                        base newline-dir
 expect 0 "an empty range"                      0    none    small       '[]'                        small small
 expect 1 "a ref git cannot resolve"            ""   error   small       '[]'                        base no-such-ref
 expect 2 "no head argument"                    ""   none    small       '[]'                        base
@@ -154,7 +161,7 @@ workflow_is_locked() {
     grep -Eq '^[[:space:]]*run: \.github/scripts/pr-size-annotation\.test\.sh[[:space:]]*$' "${workflow}" || return 1
     grep -Fq 'pr-size-annotation.test.sh' "${repo_root}/.github/workflows/check.yml" || return 1
     grep -Eq '^[[:space:]]*run: \.github/scripts/pr-size-annotation\.sh "\$BASE_SHA" "\$HEAD_SHA"[[:space:]]*$' "${workflow}" || return 1
-    if grep -E '^[[:space:]]*run:.*\$\{\{' "${workflow}"; then
+    if grep -E '^[[:space:]]*(- )?run:.*\$\{\{' "${workflow}"; then
         echo "a run step interpolates an expression"
         return 1
     fi

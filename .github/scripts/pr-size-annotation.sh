@@ -29,7 +29,10 @@ paths=()
 added=()
 deleted=()
 while IFS= read -r -d '' record; do
-    IFS=$'\t' read -r plus minus path <<< "${record}"
+    plus="${record%%$'\t'*}"
+    rest="${record#*$'\t'}"
+    minus="${rest%%$'\t'*}"
+    path="${rest#*$'\t'}"
     if [ -z "${path}" ]; then
         IFS= read -r -d '' _
         IFS= read -r -d '' path
@@ -47,7 +50,7 @@ if [ "${#paths[@]}" -gt 0 ]; then
 fi
 
 generated_path='(^|/)package-lock\.json$|\.generated\.[^/]+$'
-test_path='(^|/)src/test/|(^|/)test/|(^|/)fixtures/|\.(test|spec)\.[^/]+$|(Test|Spec)\.kt$'
+test_path='(^|/)src/test/|(^|/)test/|(^|/)fixtures/|\.(test|spec)\.[^/]+$'
 counted=0
 excluded=()
 for i in "${!paths[@]}"; do
