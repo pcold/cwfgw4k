@@ -16,6 +16,7 @@ out="${2:?output file}"
 query='query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
+      author { login }
       reviewThreads(first: 50, after: $endCursor) {
         pageInfo { hasNextPage endCursor }
         nodes {
@@ -23,7 +24,7 @@ query='query($owner: String!, $name: String!, $number: Int!, $endCursor: String)
           line
           isResolved
           isOutdated
-          comments(first: 100) { nodes { author { login } createdAt body } }
+          comments(first: 100) { nodes { author { login } authorAssociation isMinimized createdAt body } }
         }
       }
     }
@@ -31,18 +32,31 @@ query='query($owner: String!, $name: String!, $number: Int!, $endCursor: String)
 }'
 
 mkdir -p "$(dirname "${out}")"
+# Anyone can reply in a thread on a public repository, so only the pull
+# request's author or a maintainer can decline a finding. A hidden comment is
+# dropped.
 gh api graphql --paginate \
     -f query="${query}" \
     -f owner="${GH_REPO%%/*}" \
     -f name="${GH_REPO#*/}" \
     -F number="${pr}" |
-    jq -s '[
+    jq -s '.[0].data.repository.pullRequest.author.login as $pr_author | [
         .[].data.repository.pullRequest.reviewThreads.nodes[]
         | {
             path,
             line,
             resolved: .isResolved,
             outdated: .isOutdated,
-            comments: [.comments.nodes[] | {author: (.author.login // "ghost"), at: .createdAt, body}]
+            comments: [
+                .comments.nodes[]
+                | select(.isMinimized | not)
+                | {
+                    author: (.author.login // "ghost"),
+                    at: .createdAt,
+                    body,
+                    can_decline: ((.authorAssociation | IN("OWNER", "MEMBER", "COLLABORATOR"))
+                        or (.author != null and .author.login == $pr_author))
+                }
+            ]
         }
     ]' >"${out}"
