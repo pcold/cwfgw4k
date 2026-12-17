@@ -224,7 +224,8 @@ the reviewer who will read it cold.
 - **MUST** map pull requests to Linear issues one to one. Separable work
   becomes sub-issues when it is planned, never a second PR on one issue. The
   writer of a change heading past a few hundred non-test lines splits it into
-  sub-issues before the work starts, with no sign-off to wait for.
+  sub-issues as soon as the size is clear, before or during the work, with no
+  sign-off to wait for.
 - **MUST NOT** bundle unrelated refactors, formatting passes, or
   drive-by cleanups with feature work. If you spot something worth
   cleaning up while implementing a feature, do it in a separate
@@ -352,9 +353,12 @@ wins:
   `.github/scripts/pr-title-guard.sh` enforces it.
 - A PR body follows `.github/pull_request_template.md`, which holds the
   `## Review` section that **Working with AI Assistants** requires.
+- Nothing is pushed until `cwf-review` and the independent local review have
+  run, rather than opening the PR early for CI and bots to review alongside
+  the work. See **Working with AI Assistants**.
 - Only the branch tip must be green, not each commit. See **Change Scope**.
-- A pushed branch is never rebased or force-pushed. It takes `main` in only
-  when it conflicts with `main`, and then by `git merge origin/main`. See
+- A pushed branch is never rebased or force-pushed. It takes its base in only
+  when it conflicts with that base, and then by `git merge origin/<base>`. See
   **Iteration** and [`resolve-reviews`](skills/resolve-reviews/SKILL.md)
   step 4.
 - An agent never merges a PR. A human merges. See **Pushing**.

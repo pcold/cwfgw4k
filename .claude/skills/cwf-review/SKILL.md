@@ -44,8 +44,8 @@ finding already fixed.
 **First pick the tier** — see **Scale the gate to the change** in
 [`.claude/review-contract.md`](../../review-contract.md). It decides from what the
 diff touches whether this is a checklist pass (Tier 0), the standard one
-(Tier 1), or the adversarial one that puts the independent local review on
-Opus before the push (Tier 2). Pick it before Phase 1 so the recap says which
+(Tier 1), or the adversarial one that runs the independent local review on
+Opus and past the diff (Tier 2). Pick it before Phase 1 so the recap says which
 tier and why.
 
 Then run the phases in order. Within a tier, do **not** skip phases on the
@@ -290,6 +290,11 @@ absolute worktree path and the base SHA written into the prompt, and clear the
 preamble it opens with per [`.claude/review-contract.md`](../../review-contract.md)
 → The tree under review before reading a finding.
 
+Tell it to read past the diff: siblings of a touched table or repository,
+callers, and ordering. That is where a guard that compiles and is wrong, an
+unrecoverable ordering, or a constraint a sibling table has and this one lacks
+shows up.
+
 Treat its findings exactly as this skill's own: fix every DEFECT, and justify or
 fix every NEEDS JUSTIFICATION.
 
@@ -297,8 +302,8 @@ fix every NEEDS JUSTIFICATION.
 
 Fix every MUST defect, then re-run Phase 4 on the touched lines to confirm
 the defect is resolved and nothing new was introduced. When a human typed
-`/cwf-review`, list the defects numbered before fixing them, so they can name
-any fix to undo.
+`/cwf-review`, number the defects in the report and fix them all without
+waiting. The numbers let them name any fix to undo.
 
 Do **not** fix SHOULD violations or nits — justify each, or list it in
 `PR_BODY.md` for the human to judge on the PR.
