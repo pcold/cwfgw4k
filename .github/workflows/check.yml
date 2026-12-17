@@ -3,7 +3,7 @@ name: Check
 # The canonical pre-merge gate: ./gradlew check --rerun-tasks (backend tests,
 # ktlint, detekt, kover, UI build + tests) per docs/DEV.md -> Verification. Runs
 # on every PR that changes a file other than a `.md`, and on main after any merge
-# whose exact tree no run has passed.
+# whose exact tree no passing run had at its head.
 #
 # ubuntu-latest ships Docker, which the Testcontainers Postgres specs and the
 # generateJooq step need; the macOS docker.raw.sock workaround in
@@ -62,8 +62,8 @@ jobs:
       # runs the gate.
       #
       # A push to main skips only when a run that passed already tested these
-      # exact bytes, which this job's last steps record. That holds whenever
-      # main did not move between the PR's last run and its merge, synced or not.
+      # exact bytes, which this job's last steps record. That holds when the PR
+      # was up to date with main at its last run and main did not move since.
       # Anything that landed in between changes the tree and runs the gate: two
       # PRs that each passed can still break main together, in behavior or at
       # compile. A prose-only PR ran nothing and so proved nothing, and its merge
@@ -195,8 +195,7 @@ jobs:
         if: steps.need.outputs.needed != 'false'
         continue-on-error: true
         with:
-          # tree-already-proven.sh looks this name up and reads the commit
-          # gate-passed.txt holds; they change together.
+          # tree-already-proven.sh looks this name up; the two change together.
           name: gate-passed-${{ steps.passed.outputs.tree }}
           path: gate-passed.txt
           retention-days: 14
