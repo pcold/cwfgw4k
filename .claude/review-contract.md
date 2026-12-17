@@ -123,8 +123,9 @@ description of the system those instructions govern.
 - ESPN golfer matching — a mismatch writes duplicate golfers, which has happened
   in production with the suite green
 
-The `Review of head commit` check in `claude-review.yml` stays red on a PR that
-touches a path-shaped entry above until its head commit is reviewed.
+The advisory `Review of head commit` check in `claude-review.yml` goes red on a
+PR that touches a path-shaped entry above until its head commit is reviewed. It
+is not required, and the PR it checks can change it.
 `.github/scripts/review-head-check.sh` holds those paths; change both together.
 
 Tier 2 is not extra work: the same pass run after a push costs the same time

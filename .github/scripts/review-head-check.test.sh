@@ -120,6 +120,7 @@ changed "${migration}"
 runs_on "${older}" reviewed
 expect 1 "a high-risk head whose last review is of an older commit fails" run_check
 expect 0 "the failure says how to get a review" grep -q 're-review label' "${work}/check-log"
+expect 0 "the failure says a fork's pull request can't get one" grep -q 'from a fork is never reviewed' "${work}/check-log"
 expect 0 "the failure names the high-risk path" grep -qx "${migration}" "${work}/check-log"
 
 changed "${migration}"
@@ -194,6 +195,8 @@ check_name_in_script() {
 }
 expect 0 "the check looks for the review job by its name in the workflow" \
     test "$(review_job_name)" = "$(check_name_in_script)"
+expect 0 "the review contract calls the check advisory" \
+    grep -qF "advisory \`Review of head commit\` check" "${repo}/.claude/review-contract.md"
 
 echo
 echo "${cases} cases, ${failures} failed"

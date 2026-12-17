@@ -54,5 +54,5 @@ done
 
 echo "High-risk paths changed:"
 echo "${high_risk_files}"
-echo "::error::High-risk pull request, and head ${head_sha} has no review. Add the re-review label to review it."
+echo "::error::High-risk pull request, and head ${head_sha} has no review. Add the re-review label to review it; a pull request from a fork is never reviewed, so its check stays red."
 exit 1
