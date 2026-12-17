@@ -13,6 +13,8 @@ import java.io.File
 import java.time.Duration
 import java.time.Instant
 
+private val NOT_ALPHANUMERIC = Regex("[^A-Za-z0-9]")
+
 private fun nag(memory: File, entries: Int, lastSweep: String): HookRun =
     SILENT_SUCCESS.copy(
         stdout =
@@ -62,5 +64,28 @@ class MemorySweepHookSpec : FunSpec({
 
     test("silent when there is no memory to sweep") {
         runOn(tempdir()) shouldBe SILENT_SUCCESS
+    }
+
+    test("a worktree reads the memory Claude Code keeps under the main clone's path") {
+        val home = tempdir()
+        val mainClone = tempdir().canonicalFile
+        val worktree = tempdir().resolve("worktree")
+        git(mainClone, "init", "--quiet")
+        val identity = arrayOf("-c", "user.name=Spec", "-c", "user.email=spec@example.com")
+        git(mainClone, *identity, "commit", "--quiet", "--allow-empty", "--message", "base")
+        git(mainClone, "worktree", "add", "--quiet", "--detach", worktree.path)
+        val memory = home.resolve(".claude/projects/${mainClone.path.replace(NOT_ALPHANUMERIC, "-")}/memory")
+        memory.mkdirs()
+        memory.resolve("MEMORY.md").writeText("# Index\n")
+
+        val run =
+            runHook(
+                command = hookCommand("SessionStart", "memory-sweep-due.sh"),
+                payload = sessionStart(worktree),
+                cwd = worktree,
+                environment = mapOf("HOME" to home.path),
+            )
+
+        run shouldBe nag(memory, entries = 0, lastSweep = "never")
     }
 })

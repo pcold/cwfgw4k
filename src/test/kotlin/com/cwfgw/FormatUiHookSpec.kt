@@ -33,14 +33,12 @@ private const val HOOK = ".claude/hooks/format-ui.py"
 
 private const val PRETTIER = "ui/node_modules/.bin/prettier"
 
-private fun installedPrettier(): File? {
-    val commonDir = git(PROJECT_ROOT, "rev-parse", "--path-format=absolute", "--git-common-dir").trim()
-    return listOf(PROJECT_ROOT, File(commonDir).absoluteFile.parentFile)
-        .map { checkout -> checkout.resolve("ui/node_modules/prettier") }
-        .firstOrNull { candidate -> candidate.resolve("bin/prettier.cjs").exists() }
-}
+private fun installedPrettier(): File? =
+    PROJECT_ROOT.resolve("ui/node_modules/prettier").takeIf { prettier ->
+        prettier.resolve("bin/prettier.cjs").exists()
+    }
 
-/** Copied, not linked: `check` runs `npm ci` beside this spec and empties ui/node_modules while it works. */
+/** Copied, not linked: a `uiInstall` running beside this spec, under `-x uiBuild` or another build, empties it. */
 private fun installRealPrettier(project: File): Boolean {
     val installed = installedPrettier() ?: return false
     listOf("package.json", "prettier.config.js", ".prettierignore").forEach { config ->
