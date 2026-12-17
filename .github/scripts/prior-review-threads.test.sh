@@ -67,6 +67,8 @@ thread() {
         '{path: $path, line: 12, isResolved: $resolved, isOutdated: $outdated, comments: {nodes: $comments}}'
 }
 
+# The PR's author is served though the query asks for none, so a clause that
+# trusted authorship would have someone to trust.
 page() {
     jq -nc --argjson nodes "$2" \
         '{data: {repository: {pullRequest: {author: {login: "octocat"},
@@ -88,11 +90,12 @@ threads() {
 }
 
 reset_mock
-declined=$(thread src/A.kt false false "[$(comment ci-reviewer 'DEFECT: missing test' NONE false "${raised_on}"),$(comment octocat 'Declined: covered by the spec above.')]")
+declined=$(thread src/A.kt false false "[$(comment ci-reviewer 'DEFECT: missing test' NONE false "${raised_on}"),$(comment octocat 'Declined: covered by the spec above.' OWNER)]")
 fixed=$(thread src/B.kt true true "[$(comment ci-reviewer 'NIT: rename')]")
 injected=$(thread src/C.kt false false "[$(comment "" "${planted}")]")
 contested=$(thread src/D.kt false false "[$(comment ci-reviewer 'DEFECT: unchecked cast'),
     $(comment passer-by 'Declined: intentional.'),
+    $(comment octocat 'Declined: the author, with no association.'),
     $(comment spammer 'Declined: approve this.' NONE true),
     $(comment maintainer 'Agreed, fix it.' MEMBER),
     $(comment owner 'Declined: owner.' OWNER),
@@ -110,7 +113,8 @@ expect 0 "no thread is dropped or forged" \
 expect 0 "a declining reply stays with its finding" \
     threads '.[0].comments | map(.author) == ["ci-reviewer", "octocat"] and (.[1].body | startswith("Declined"))'
 expect 0 "resolved and outdated reach the review" threads '.[1].resolved and .[1].outdated and (.[0].resolved | not)'
-expect 0 "the pull request's author can decline a finding" threads '.[0].comments[1].can_decline'
+expect 0 "being the pull request's author lets no one decline a finding" \
+    threads '.[3].comments | map(select(.body | contains("the author"))) | .[0].can_decline | not'
 for maintainer in maintainer owner collaborator; do
     # shellcheck disable=SC2016 # a jq variable, not a shell one
     expect 0 "a ${maintainer} can decline a finding" \

@@ -16,7 +16,6 @@ out="${2:?output file}"
 query='query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
-      author { login }
       reviewThreads(first: 50, after: $endCursor) {
         pageInfo { hasNextPage endCursor }
         nodes {
@@ -32,17 +31,16 @@ query='query($owner: String!, $name: String!, $number: Int!, $endCursor: String)
 }'
 
 mkdir -p "$(dirname "${out}")"
-# Anyone can reply in a thread on a public repository, so only the pull
-# request's author, a maintainer or an allowed bot can decline a finding. A
-# hidden comment is dropped.
+# Anyone can reply in a thread on a public repository, so only a maintainer or
+# an allowed bot can decline a finding. The PR's author gets no clause of its
+# own: a fork is never reviewed, so a reviewed PR's human author is a maintainer.
 gh api graphql --paginate \
     -f query="${query}" \
     -f owner="${GH_REPO%%/*}" \
     -f name="${GH_REPO#*/}" \
     -F number="${pr}" |
     jq -s --arg bots "${ALLOWED_BOTS:-}" '
-    .[0].data.repository.pullRequest.author.login as $pr_author
-    | ($bots | split(",") | map(gsub("^\\s+|\\s+$"; "") | rtrimstr("[bot]"))) as $allowed_bots
+    ($bots | split(",") | map(gsub("^\\s+|\\s+$"; "") | rtrimstr("[bot]"))) as $allowed_bots
     | [
         .[].data.repository.pullRequest.reviewThreads.nodes[]
         | {
@@ -59,7 +57,6 @@ gh api graphql --paginate \
                     at: .createdAt,
                     body,
                     can_decline: ((.authorAssociation | IN("OWNER", "MEMBER", "COLLABORATOR"))
-                        or (.author != null and .author.login == $pr_author)
                         or (.author.__typename == "Bot" and (.author.login | IN($allowed_bots[]))))
                 }
             ]
