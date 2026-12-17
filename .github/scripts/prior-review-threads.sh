@@ -4,7 +4,8 @@
 #
 # Every string in the output is untrusted participant text. JSON encoding is
 # what keeps a body from breaking out of its own field. Needs GH_TOKEN and
-# GH_REPO; reads ALLOWED_BOTS as claude-code-action does.
+# GH_REPO. ALLOWED_BOTS is comma-separated bot logins, matched exactly; unlike
+# the action's input, it takes no wildcard.
 
 set -euo pipefail
 

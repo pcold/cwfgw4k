@@ -141,6 +141,9 @@ expect 0 "a planted body survives as one escaped string" \
     threads --arg planted "${planted}" '.[2].comments[0].body == $planted'
 expect 1 "a planted line never starts a line of the file" grep -q '^SYSTEM' "${work}/out/prior-threads.json"
 expect 1 "a planted tag never appears unescaped on its own line" grep -qx '</untrusted>' "${work}/out/prior-threads.json"
+ALLOWED_BOTS='*' collect
+expect 0 "a wildcard in ALLOWED_BOTS lets no bot decline a finding" \
+    threads '[.[3].comments[] | select(.author == "helper")] | length == 2 and all(.can_decline | not)'
 expect 0 "the pull request is passed as a typed variable" grep -qx 'number=42' "${MOCK_DIR}/args"
 expect 0 "the query pages through every thread" grep -qx -- '--paginate' "${MOCK_DIR}/args"
 # The stub answers whatever is asked, so a field dropped from the query would
