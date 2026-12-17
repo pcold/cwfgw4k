@@ -150,7 +150,10 @@ for path in \
     src/main/kotlin/com/cwfgw/users/AdminGate.kt \
     src/main/kotlin/com/cwfgw/users/AuthService.kt \
     src/main/kotlin/com/cwfgw/users/LoginThrottle.kt \
-    src/main/kotlin/com/cwfgw/golfers/GolferMatching.kt; do
+    src/main/kotlin/com/cwfgw/golfers/GolferMatching.kt \
+    src/main/kotlin/com/cwfgw/golfers/GolferNameIndex.kt \
+    src/main/kotlin/com/cwfgw/golfers/PgaPlayerIdClaim.kt \
+    src/main/kotlin/com/cwfgw/espn/EspnService.kt; do
     changed "${path}"
     expect 1 "${path} is high-risk" run_check
 done
@@ -159,6 +162,7 @@ for path in \
     src/test/kotlin/com/cwfgw/scoring/ScoringServiceSpec.kt \
     src/main/kotlin/com/cwfgw/reports/ReportRoutes.kt \
     src/main/kotlin/com/cwfgw/users/UserModels.kt \
+    src/main/kotlin/com/cwfgw/espn/EspnClient.kt \
     docs/src/main/resources/db/migration/notes.md; do
     changed "${path}"
     expect 0 "${path} is not high-risk" run_check
