@@ -68,7 +68,7 @@ private fun permissions(list: String): List<String> =
     claudeSettings().getValue("permissions").jsonObject.getValue(list).jsonArray
         .map { rule -> rule.jsonPrimitive.content }
 
-/** A hook is named by its script, or by the code-review-graph subcommand that has none in this repo. */
+/** code-review-graph has no script in this repo, so its subcommand names it. */
 private fun hookName(command: String): String =
     HOOK_SCRIPT.find(command)?.destructured?.let { (script) -> script }
         ?: GRAPH_SUBCOMMAND.find(command)?.destructured?.let { (subcommand) -> "code-review-graph $subcommand" }

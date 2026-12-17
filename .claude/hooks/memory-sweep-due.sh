@@ -1,5 +1,4 @@
 #!/bin/sh
-# SessionStart nag: one line when the auto-memory sweep is due, silence otherwise.
 # Never fails the session, so every path exits 0. MEMORY_DIR overrides the location for testing.
 cat >/dev/null 2>&1 || true
 
