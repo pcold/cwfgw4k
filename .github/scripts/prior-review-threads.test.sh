@@ -110,7 +110,7 @@ contested=$(thread src/D.kt false false "[$(comment ci-reviewer 'DEFECT: uncheck
 page 1 "[${declined},${fixed}]"
 page 2 "[${injected},${contested}]"
 
-expect 0 "the threads of every page are collected" collect
+expect 0 "collecting the threads succeeds" collect
 expect 0 "no thread is dropped or forged" \
     threads 'length == 4 and (map(.path) == ["src/A.kt", "src/B.kt", "src/C.kt", "src/D.kt"])'
 expect 0 "a declining reply stays with its finding" \

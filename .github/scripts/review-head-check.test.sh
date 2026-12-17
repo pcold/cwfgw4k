@@ -2,7 +2,7 @@
 #
 # The head-review check is advisory, so a weakened one stays green and nobody
 # looks. A missed high-risk path, a review of an older commit read as current,
-# or a skipped run read as a review would each pass a merge it should hold.
+# or a skipped run read as a review would each go green on a head no review saw.
 # The cases below drive the check against a stub gh.
 
 set -uo pipefail
