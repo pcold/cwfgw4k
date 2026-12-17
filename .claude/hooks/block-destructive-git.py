@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
-"""PreToolUse hook: exits 2 on a Bash command that rewrites shared history, discards work or lands on main.
-
-It catches habits; GitHub branch protection is the guarantee. It expands no variable, opens no script file,
-reads no text piped into a shell, resolves no gh alias, git config file, `GIT_CONFIG_*` or exported `GIT_DIR`,
-and does not judge a REST write to a file on a branch.
+"""It catches habits; GitHub branch protection is the guarantee. It expands no variable, opens no script file,
+reads no text piped into a shell, and resolves no gh alias, `GIT_CONFIG_*`, exported `GIT_DIR`, or push refspec
+or mirror set in a config file. Rulesets and REST writes to a file on a branch are not judged.
 
 `shlex` cannot replace `Parser`: it reads a quoted ";" as an operator and knows no `$( )` or heredoc.
 """
@@ -513,7 +511,7 @@ def is_main(destination: str | None) -> bool:
 
 
 def ask_git(call: Call, git_options: list[str], *question: str) -> str | None:
-    """None when git cannot say, which lets the command through. ValueError escapes: it may be the time limit."""
+    """A None lets the command through. Catch nothing broader: the time limit arrives as ValueError."""
     try:
         answer = subprocess.run(
             ["git", *git_options, *question],
@@ -538,6 +536,7 @@ MERGE_ENDPOINT = re.compile(r"pulls/[^/]+/merge|/merges\b")
 REF_ENDPOINT = re.compile(r"git/refs\b|branches/.+/(rename|protection)")
 QUERY_FILE = re.compile(r"(?:^|\0)(?:-F|--field)[\0=]?query=@([^\0]*)")
 MERGE_MUTATION = re.compile(r"mergePullRequest|enablePullRequestAutoMerge")
+REF_MUTATION = re.compile(r"(create|update|delete)(BranchProtectionRule|Refs?)\b")
 
 
 def gh_violations(call: Call) -> Iterator[str]:
@@ -566,6 +565,8 @@ def api_violations(call: Call, options: dict[str, str], endpoint: str) -> Iterat
         # The whole line, because the query may sit in a heredoc or in another command's output.
         if MERGE_MUTATION.search(call.script):
             yield MERGE
+        if REF_MUTATION.search(call.script):
+            yield REF_WRITE
         files = QUERY_FILE.findall("\0".join(call.arguments))
         if "--input" in options:
             files.append(options["--input"])

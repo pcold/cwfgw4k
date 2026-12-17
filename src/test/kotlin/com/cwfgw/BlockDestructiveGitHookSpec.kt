@@ -203,6 +203,13 @@ private val REF_WRITE =
                         "gh api -X DELETE repos/acme/app/branches/main/protection",
                         "gh api -X PUT repos/acme/app/branches/main/protection/enforce_admins",
                     ),
+                "a GraphQL mutation" to
+                    listOf(
+                        "gh api graphql -f query='mutation { deleteBranchProtectionRule(" +
+                            "input: {branchProtectionRuleId: \"BPR_x\"}) { clientMutationId } }'",
+                        "gh api graphql -f query='mutation { updateRef(" +
+                            "input: {refId: \"R\", oid: \"abc\", force: true}) { clientMutationId } }'",
+                    ),
             ),
     )
 
@@ -556,6 +563,8 @@ private val ALLOWED =
                 "gh api repos/acme/app/branches/main",
                 "gh api repos/acme/app/branches/main/protection",
                 "gh api graphql -f query='{ viewer { login } }'",
+                "gh api graphql -f query='{ repository(owner: \"acme\", name: \"app\") " +
+                    "{ branchProtectionRules(first: 5) { nodes { pattern } } } }'",
                 lines("gh api graphql --input - <<'EOF'", "{\"query\": \"{ viewer { login } }\"}", "EOF"),
                 lines("gh api graphql -F query=@- <<'EOF'", "{ viewer { login } }", "EOF"),
                 "gh api graphql -f query=@literal",
