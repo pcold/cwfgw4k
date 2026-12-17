@@ -120,7 +120,7 @@ expect 0 "being the pull request's author lets no one decline a finding" \
     threads '.[3].comments | map(select(.body | contains("the author"))) | .[0].can_decline | not'
 for maintainer in maintainer owner collaborator; do
     # shellcheck disable=SC2016 # a jq variable, not a shell one
-    expect 0 "a ${maintainer} can decline a finding" \
+    expect 0 "the ${maintainer} can decline a finding" \
         threads --arg who "${maintainer}" '.[3].comments | map(select(.author == $who)) | .[0].can_decline'
 done
 expect 0 "an earlier contributor cannot decline a finding" \
