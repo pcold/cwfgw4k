@@ -5,7 +5,8 @@ reviewers consume this file:
 
 - **`cwf-review`** (local, pre-push gate) — runs it as its style audit, and
   re-runs it inside `resolve-reviews` before pushing review fixes.
-- **`claude-review.yml`** (CI, on every PR push) — applies it to the PR diff.
+- **`claude-review.yml`** (CI, when a PR opens and on each `re-review` label) —
+  applies it to the PR diff.
 
 Running the *same* contract in both places is the point: CI must not be able to
 flag a checklist item the local run didn't, and the local run must not flag one
@@ -124,6 +125,11 @@ touches any of:
   dispatcher and block contract there are the fix for a production outage
 - ESPN golfer matching — a mismatch writes duplicate golfers, which has happened
   in production with the suite green
+
+The advisory `Review of head commit` check in `claude-review.yml` goes red on a
+PR that touches a path-shaped entry above until its head commit is reviewed. It
+is not required, and the PR it checks can change it.
+`.github/scripts/review-head-check.sh` holds those paths; change both together.
 
 ## Severity
 
