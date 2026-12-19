@@ -155,7 +155,7 @@ class EspnService(
      * services (e.g. [com.cwfgw.tournaments.TournamentOpsService]) that
      * need to separate the network call from the persistence step so the
      * latter can join an outer `tx.update` without holding a Postgres
-     * connection across an HTTP round trip (CWF-25).
+     * connection across an HTTP round trip.
      */
     suspend fun fetchEspnEvents(date: LocalDate): Result<List<EspnTournament>, EspnError.UpstreamUnavailable> =
         try {
@@ -624,7 +624,7 @@ private fun claimFor(
 /**
  * A partner row skips the full-name step: its name is a surname alone, which would fully match only a
  * name-only phantom row and let it outrank the rostered golfer. Only partners may break a surname tie by
- * roster; a full-named competitor guessed that way overwrote a rostered namesake's result (CWF-35).
+ * roster; a full-named competitor guessed that way overwrote a rostered namesake's result.
  */
 private fun resolveByName(
     competitor: EspnCompetitor,
@@ -779,7 +779,7 @@ internal fun buildLivePreviewForEvent(
 
     val teamPreviews =
         ctx.teams.map { team ->
-            buildTeamPreview(team, matchedCompetitors, tiedCounts, ctx, multiplier, isTeamEvent)
+            buildTeamPreview(team, matchedCompetitors, tiedCounts, ctx, multiplier, isTeamEvent = isTeamEvent)
         }
 
     return Result.Ok(

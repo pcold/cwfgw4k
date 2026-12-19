@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.cwfgw.health.HealthRoutesSpec" tests="2" skipped="0" failures="1" errors="0" timestamp="2026-12-16T15:03:29.112Z" hostname="runner" time="0.214">
+  <properties/>
+  <testcase name="reports ok when the database answers" classname="com.cwfgw.health.HealthRoutesSpec" time="0.041"/>
+  <testcase name="reports the database as down when the probe fails" classname="com.cwfgw.health.HealthRoutesSpec" time="0.173">
+    <failure message="io.kotest.assertions.AssertionFailedError: expected:&lt;&quot;down&quot;&gt; but was:&lt;&quot;up&quot;&gt;" type="io.kotest.assertions.AssertionFailedError">io.kotest.assertions.AssertionFailedError: expected:&lt;&quot;down&quot;&gt; but was:&lt;&quot;up&quot;&gt;
+	at app//com.cwfgw.health.HealthRoutesSpec.invokeSuspend(HealthRoutesSpec.kt:40)
+</failure>
+  </testcase>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,12 @@
+> Task :compileKotlin FAILED
+w: file:///home/runner/work/cwfgw4k/cwfgw4k/src/main/kotlin/com/cwfgw/users/User.kt:40:9 'fun legacyName(): String' is deprecated. Use name.
+e: file:///home/runner/work/cwfgw4k/cwfgw4k/src/main/kotlin/com/cwfgw/auth/AuthService.kt:57:21 Unresolved reference 'signIn'.
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':compileKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+
+BUILD FAILED in 48s

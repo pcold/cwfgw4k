@@ -1,4 +1,4 @@
-import type { Golfer } from '../types';
+import type { Golfer } from '@/shared/api/types';
 import { getJson } from './core';
 
 export const golfersApi = {

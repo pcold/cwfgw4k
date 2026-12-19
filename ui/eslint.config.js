@@ -66,6 +66,12 @@ const IMPORT_RESTRICTIONS = {
       group: BANNED_IMPORT_PATTERNS,
       message: 'This dependency is banned. Prefer Context + TanStack Query, Tailwind, Intl, or a small inline helper.',
     },
+    {
+      group: ['@/shared/api/client/*'],
+      message:
+        'Call the API through the `api` object from src/shared/api/client/index.ts. ' +
+        'A slice or client/core.ts is imported only by that object.',
+    },
   ],
 };
 
@@ -160,6 +166,28 @@ const CLASS_COMPONENT_RESTRICTIONS = [
   },
 ];
 
+const QUERY_KEY_LITERAL_MESSAGE =
+  'Build the query key with `queryKeys` from src/shared/api/queryKeys.ts. ' +
+  'A literal array drifts from the invalidation that must reach it.';
+
+const QUERY_KEY_RESTRICTIONS = [
+  {
+    selector: "Property[key.name='queryKey'][value.type='ArrayExpression']",
+    message: QUERY_KEY_LITERAL_MESSAGE,
+  },
+  {
+    selector:
+      "Property[key.name='queryKey'][value.type='TSAsExpression']" + "[value.expression.type='ArrayExpression']",
+    message: QUERY_KEY_LITERAL_MESSAGE,
+  },
+];
+
+// `../../DESIGN.md?raw` cannot use `@/`: the alias roots at `src/`, and the design doc is the parent of `ui/`.
+const PARENT_IMPORT_RESTRICTION = {
+  selector: 'ImportDeclaration[source.value=/^\\.\\./]:not([source.value=/DESIGN\\.md\\?raw$/])',
+  message: 'Use the `@/` alias for a parent import. A relative import is only for a sibling in the same directory.',
+};
+
 const FETCH_RESTRICTION = {
   name: 'fetch',
   message:
@@ -231,6 +259,8 @@ export default tseslint.config(
         ...FILLED_BUTTON_RESTRICTIONS,
         ...REACT_FC_RESTRICTIONS,
         ...CLASS_COMPONENT_RESTRICTIONS,
+        ...QUERY_KEY_RESTRICTIONS,
+        PARENT_IMPORT_RESTRICTION,
       ],
     },
   },
@@ -244,6 +274,8 @@ export default tseslint.config(
         ...PALETTE_RESTRICTIONS,
         ...FILLED_BUTTON_RESTRICTIONS,
         ...REACT_FC_RESTRICTIONS,
+        ...QUERY_KEY_RESTRICTIONS,
+        PARENT_IMPORT_RESTRICTION,
       ],
     },
   },
@@ -257,6 +289,8 @@ export default tseslint.config(
         ...PALETTE_RESTRICTIONS,
         ...REACT_FC_RESTRICTIONS,
         ...CLASS_COMPONENT_RESTRICTIONS,
+        ...QUERY_KEY_RESTRICTIONS,
+        PARENT_IMPORT_RESTRICTION,
       ],
     },
   },
@@ -283,6 +317,8 @@ export default tseslint.config(
         ...PALETTE_RESTRICTIONS,
         ...REACT_FC_RESTRICTIONS,
         ...CLASS_COMPONENT_RESTRICTIONS,
+        ...QUERY_KEY_RESTRICTIONS,
+        PARENT_IMPORT_RESTRICTION,
       ],
     },
   },
@@ -307,6 +343,8 @@ export default tseslint.config(
         ...FILLED_BUTTON_RESTRICTIONS,
         ...REACT_FC_RESTRICTIONS,
         ...CLASS_COMPONENT_RESTRICTIONS,
+        ...QUERY_KEY_RESTRICTIONS,
+        PARENT_IMPORT_RESTRICTION,
       ],
     },
   },

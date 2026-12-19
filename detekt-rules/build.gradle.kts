@@ -53,6 +53,8 @@ dependencies {
     // fixtures against. A stub of kotlin-logging would keep passing after the argument order
     // the rule resolves against had moved.
     ruleFixtures(libs.kotlin.logging)
+    // kotlin-logging 8 does not bring org.slf4j.LoggerFactory, which the logging rule resolves.
+    ruleFixtures(libs.slf4j.api)
 
     // This module shares the root `detekt.yml`, and detekt fails a run whose config names a
     // ruleset it did not load — so without loading its own output here, `:detekt-rules:detekt`

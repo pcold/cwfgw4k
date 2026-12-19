@@ -27,7 +27,7 @@ sealed interface TournamentOpsError {
 
     /**
      * Finalize only: the start date moved during the ESPN fetch, so the events fetched for [fetchedFor] are another
-     * day's. Refused rather than re-fetched, as CWF-203 decided.
+     * day's. Refused rather than re-fetched.
      */
     data class StartDateChanged(val fetchedFor: LocalDate, val startDate: LocalDate) : TournamentOpsError
 

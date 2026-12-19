@@ -11,8 +11,9 @@ or an agent that reports success without evidence. This skill is the contract
 for it; some incidents it cites predate this repo, and are kept where the rule
 they justify applies here too.
 
-You are the **coordinator**. Subagents implement and self-review; you plan the
-waves, run the verification gate, and open the PRs.
+You are the **coordinator**. Subagents implement and self-review, and a second
+agent that wrote none of the code reviews each final diff; you plan the waves,
+run the verification gate, and open the PRs.
 
 ---
 
@@ -73,10 +74,10 @@ finished inside it, that is the signal to sequence it instead.
 One git worktree per ticket, branched from **latest** `origin/main`:
 
 ```sh
-git fetch origin
-git worktree add -b "<user>/cwf-<num>-<slug>" "<worktrees>/cwf-<num>" origin/main
-(cd "<worktrees>/cwf-<num>/ui" && npm ci)
+bin/ticket-worktree CWF-<num> --branch "<Linear gitBranchName>" --path "<worktrees>/cwf-<num>"
 ```
+
+`bin/ticket-worktree` fetches origin, branches from the latest `origin/main`, and runs `npm ci` in `ui/`. It refuses a branch name the pre-push hook would reject, and a path inside the clone or another worktree of it.
 
 The branch takes Linear's `gitBranchName`, so a ticket number is required —
 file one first if the work does not have it. Renaming a PR's head branch
@@ -255,6 +256,19 @@ rejected alternative with reasoning. **MUST NOT** ask for both.
 Each agent runs [`cwf-review`](../cwf-review/SKILL.md) on its branch and fixes
 what it finds before reporting.
 
+That self-review does not clear the push. You **MUST** have the final diff
+reviewed by a fresh agent that did not write it, before the first push and again
+after each batch of CI review fixes. Brief it to apply the checklist,
+severities and verdict of the CI review prompt in
+`.github/workflows/claude-review.yml` and
+[`review-contract.md`](../../review-contract.md) to `git diff <base>...HEAD`,
+and pass `model: 'opus'` and the read-past-the-diff instruction of
+[`cwf-review`](../cwf-review/SKILL.md) → Phase 5b when the contract puts the
+diff in Tier 2. Whether to also run `/interrogate` is your call. Record each
+pass in the PR body's `## Review` section: reviewer, model, the head it
+reviewed, and what it found, declined findings with the reason, so the CI
+review does not raise them again.
+
 ---
 
 ## Phase 5 — Verify serially, then push
@@ -331,8 +345,9 @@ cd ui && npm ci                                # main may have moved package-loc
 - **MUST** rebase here and merge later. The branch has not been pushed yet, so
   its history is private and a rebase costs no force-push — which is the whole
   reason the repo forbids one. The moment the push below lands, that flips:
-  a pushed branch syncs with `git merge origin/main`, because reviewers are
-  now reading a history that a rebase would rewrite underneath them.
+  a pushed branch takes its base in only on conflict, by
+  `git merge origin/<base>`, because reviewers are now reading a history that
+  a rebase would rewrite underneath them.
 - Forced execution costs about half a minute here against a skipped run's under a second. For
   most branches this is the *only* `check` the tree ever gets, and the agent's
   own pass ran against a tree without `main` in it.
@@ -393,138 +408,13 @@ the chat. The delivery has to push: an instruction to go and read the log is onl
 ever read by a coordinator who is not, at that moment, forgetting to.
 
 `Monitor` has no `persistent` option: `timeout_ms` caps at 1800000 (30 minutes) and silently clamps
-anything larger. Arm at the cap and re-arm on every expiry notice; the loop's state file below is what
+anything larger. Arm at the cap and re-arm on every expiry notice; the state file in the command below is what
 lets a re-arm resume rather than re-announce every open PR.
 
+The loop is `bin/pr-monitor`. Its comments carry the reason for each choice, so keep its code out of this file. The skill loader rewrites a dollar sign followed by a digit in loaded text into the invocation's arguments. Arm `Monitor` on the main clone's copy, because a worktree's copy goes away when its PR merges. Never paste the script into this file.
+
 ```sh
-#!/bin/bash
-# bash, not the session `zsh`. Three of that shell's settings each kill this
-# loop on its own: `noclobber` refuses every `>` below, `mv` and `cp` are
-# aliased to their `-i` forms and answer their own prompt with "not
-# overwritten", and `grep` is a function wrapping `ugrep`, whose `--ignore-files`
-# skips the very temp files the state lives in. Write this to a file and arm
-# `Monitor` on `bash <path>`; pasting it inline reintroduces all three.
-set +o noclobber
-
-cd <repo-root>
-
-# The CI review posts a placeholder comment on start and then EDITS IT IN PLACE
-# to deliver the verdict, so the signal is the latest timestamp across all three
-# endpoints and never a count: a count moves once for the placeholder and never
-# again, leaving the BLOCK that replaces it unread. A review still in progress
-# stamps `submitted_at` null, which would outsort every real date. All three page
-# at 30 oldest-first, and `--jq` runs per page, so the read must paginate and take
-# the max across pages. The size is explicit because `--paginate` documents none.
-stamp() {
-  local inline reviews toplevel
-  toplevel=$(gh api --paginate "repos/{owner}/{repo}/issues/$1/comments?per_page=100" \
-               --jq '.[].updated_at' 2>/dev/null) || return 1
-  inline=$(gh api --paginate "repos/{owner}/{repo}/pulls/$1/comments?per_page=100" \
-             --jq '.[].updated_at' 2>/dev/null) || return 1
-  reviews=$(gh api --paginate "repos/{owner}/{repo}/pulls/$1/reviews?per_page=100" \
-              --jq '.[].submitted_at // empty' 2>/dev/null) || return 1
-  printf '%s\n%s\n%s\n' "$toplevel" "$inline" "$reviews" | awk 'NF' | sort | tail -1   # ISO-8601 sorts as text
-}
-
-# Two verdict shapes ship. The review contract writes `Verdict: CLEAN` inline;
-# the CI reviewer writes a `### Verdict` heading and bolds the token on a line
-# below it. A regex anchored to the inline shape reads the second as no verdict
-# at all — which is the shape every CI review on this repo uses — so scan a few
-# lines past the last heading instead of matching one line.
-VERDICT_AWK='
-  { line[NR] = $0; if ($0 ~ /Verdict/) last = NR }
-  END {
-    if (!last) exit
-    for (i = last; i <= last + 5 && i <= NR; i++) {
-      if (match(line[i], /PROCEED WITH JUSTIFICATIONS/)) { print "PROCEED WITH JUSTIFICATIONS"; exit }
-      if (match(line[i], /BLOCK/))                       { print "BLOCK"; exit }
-      if (match(line[i], /CLEAN/))                       { print "CLEAN"; exit }
-    }
-  }'
-
-# State is a file of "<number> <stamp> <woke> <verdict…>" rows. Not an associative
-# array: macOS ships bash 3.2, where `declare -A` fails *without stopping the
-# script* — every PR then looks new forever and no merge ever fires. The watcher
-# may not depend on the shell it runs under. Not a shell variable either: the rows
-# are newline-joined and `awk -v` rejects a newline in an assignment. The verdict
-# is multi-word (`PROCEED WITH JUSTIFICATIONS`), so it sits last.
-# A fixed path, not mktemp, so a re-arm after the 30-minute expiry resumes from it.
-seen="<session scratchpad>/pr-monitor.state"; touch "$seen"
-open=$(mktemp)
-failures=0
-while true; do
-  # Re-read the set every round, so a PR opened later needs no arming step. Own
-  # branches only: a long-lived dependabot PR would otherwise wake this on every
-  # bump, and a monitor that cries wolf gets ignored. The limit sits far past any
-  # real wave because the default is the thirty newest and the branch filter runs
-  # after that cut, and the terminal check below reads a dropped PR as
-  # merged-or-closed.
-  if ! gh pr list --state open --limit 200 --json number,headRefName \
-         --jq '.[]|select(.headRefName|startswith("<user>/"))|.number' > "$open" 2>/dev/null; then
-    # Skipping the round is right — a failed poll must not read as "all merged".
-    # Skipping it quietly is not: three in a row is an expired token or a limit,
-    # not a blip, and by then the reader has spent minutes taking this loop's
-    # silence for a calm queue. The count sits here rather than in `stamp()`
-    # because every round passes through this one read.
-    failures=$((failures + 1))
-    [ "$failures" -ge 3 ] && { echo "cannot read the PR list — the queue is NOT confirmed quiet"; failures=0; }
-    sleep 60; continue
-  fi
-  failures=0
-
-  # Leaving the open set is the terminal signal — one check covering merged and
-  # closed, so neither can be the silent case.
-  for n in $(cut -d' ' -f1 "$seen"); do
-    grep -qx "$n" "$open" && continue
-    state=$(gh pr view "$n" --json state --jq .state 2>/dev/null || echo UNKNOWN)
-    echo "PR #$n $state — if MERGED: prune, pull main, re-map footprints, start next unblocked ticket"
-  done
-
-  : > "$seen.next"
-  for n in $(cat "$open"); do
-    row=$(grep "^$n " "$seen")
-    # First sight baselines at "-", never at what the PR already carries: a review
-    # that starts and finishes inside a single round would otherwise be recorded
-    # as already seen and never triaged.
-    was_stamp=$(printf '%s' "$row" | cut -d' ' -f2); : "${was_stamp:=-}"
-    woke=$(printf '%s' "$row" | cut -d' ' -f3); : "${woke:=-}"
-    was_verdict=$(printf '%s' "$row" | cut -d' ' -f4-); : "${was_verdict:=-}"
-
-    if ! now=$(stamp "$n"); then
-      # Do not invent a delta.
-      printf '%s %s %s %s\n' "$n" "$was_stamp" "$woke" "$was_verdict" >> "$seen.next"
-      continue
-    fi
-    : "${now:=-}"                        # no feedback yet, and it keeps the row four fields wide
-
-    # Read the verdict while the PR is already in hand, so the wake carries it.
-    # "Verdict: BLOCK" is acted on where "feedback changed" is filed for later.
-    # Split from the awk, and checked, for the reason `stamp()` is: a pipeline
-    # reports only its last command, so a failed `gh` arrives as a PR carrying no
-    # verdict. That is the "feedback moved with no verdict on it" wake fired at a
-    # PR that has one, and a row that forgets the verdict it already triaged and
-    # re-fires it next round. Carry the old row forward and fire nothing; the
-    # next round re-reads both fields anyway.
-    if ! body=$(gh pr view "$n" --json comments \
-                  --jq '[.comments[]|select(.author.login=="claude")|.body]|last // ""' 2>/dev/null); then
-      printf '%s %s %s %s\n' "$n" "$was_stamp" "$woke" "$was_verdict" >> "$seen.next"
-      continue
-    fi
-    verdict=$(printf '%s' "$body" | awk "$VERDICT_AWK")
-    : "${verdict:=-}"
-
-    if [ "$verdict" != "$was_verdict" ] && [ "$verdict" != "-" ]; then
-      echo "PR #$n — Verdict: $verdict — read the review body; fix every valid DEFECT on the branch, carried or not"
-      woke=verdict
-    elif [ "$now" != "$was_stamp" ] && [ "$woke" != "stamp" ]; then
-      echo "PR #$n — feedback moved with no verdict on it — open the thread"
-      woke=stamp
-    fi
-    printf '%s %s %s %s\n' "$n" "$now" "$woke" "$verdict" >> "$seen.next"
-  done
-  cat "$seen.next" > "$seen"   # not mv, which the coordinator's shell aliases to mv -i
-  sleep 60
-done
+bash <repo-root>/bin/pr-monitor --prefix "<user>" --state "<session scratchpad>/pr-monitor.state"
 ```
 
 A **CLOSED** PR is not a merge: do not start the next ticket on it, ask. The loop
@@ -581,13 +471,15 @@ for the watch to exist at all.
 this one is built to survive a failed round quietly. So read
 `<session tasks>/<task id>.output` once, a minute after arming. `file exists:` is
 `noclobber` refusing a redirect and `not overwritten` is an `-i` alias answering
-its own prompt; either means the snippet is being run by the wrong shell and the
-monitor is dead. `cannot read the PR list` three rounds running says the same
-thing from the other end, and looks exactly like an expired token.
+its own prompt; either means the script is being run by the wrong shell and the
+monitor is dead. `bin/pr-monitor` exits 2 and names bash when another shell is running it.
+`cannot read the PR list` three rounds
+running says the same thing from the other end, and looks exactly like an expired token.
 
-A second read, against a PR that already carries a review, is what proves the
-verdict half: `gh pr view <n> --json comments` piped through the extractor must
-print one of the three tokens. A monitor that polls correctly and extracts
+A second run proves the verdict half, while some open PR already carries a review.
+Use the same command with `--rounds 1` and a fresh state file in place of the armed
+one. A fresh file baselines every PR at `-`, so that PR must print a `Verdict:` line
+with one of the three tokens. A monitor that polls correctly and extracts
 nothing wakes you for stamps forever and never once for a `BLOCK`.
 
 The monitor dies with the session. If a session ends with PRs open, say so in the
@@ -629,7 +521,9 @@ job log and find out why before assuming.
 Adjudicate each finding against the code and the guides rather than against the
 reviewer's confidence — check the claim, don't weigh the tone.
 
-- **Accept** → fix as new commits, re-verify, push. Never amend. The push
+- **Accept** → fix as new commits, re-verify, then have a fresh agent that did
+  not write the fixes review the final diff per Phase 4, record it in the PR
+  body's `## Review` section, and push. Never amend. The push
   re-triggers review, so expect another round and keep watching for it. A
   finding on code the diff only carried — moved, rewrapped, re-indented — is
   accepted like any other. The brief has the agent report a break its change

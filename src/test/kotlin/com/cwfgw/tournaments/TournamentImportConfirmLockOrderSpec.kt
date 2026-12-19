@@ -211,7 +211,7 @@ private fun competitor(
         espnId = espnId,
         name = name,
         order = 1,
-        scoreStr = "-12",
+        displayScore = "-12",
         scoreToPar = -12,
         totalStrokes = 276,
         roundScores = listOf(69, 69, 69, 69),

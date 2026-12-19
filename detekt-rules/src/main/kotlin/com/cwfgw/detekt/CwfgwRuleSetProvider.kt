@@ -16,7 +16,32 @@ public class CwfgwRuleSetProvider : RuleSetProvider {
     override val ruleSetId: RuleSetId = RuleSetId(RULE_SET_ID)
 
     override fun instance(): RuleSet =
-        RuleSet(ruleSetId, listOf(::KDocLength, ::UnsafeMessageInterpolation, ::ForbiddenKotlinResult))
+        RuleSet(
+            ruleSetId,
+            listOf(
+                ::KDocLength,
+                ::UnsafeMessageInterpolation,
+                ::ForbiddenKotlinResult,
+                ::ApplyOnDataClass,
+                ::CaughtExceptionLogging,
+                ::ChainDepth,
+                ::CommentLength,
+                ::CommentedOutCode,
+                ::ElseIfChain,
+                ::FullyQualifiedReference,
+                ::ListIndexing,
+                ::MoneyAsBinaryFloat,
+                ::NonLocalReturn,
+                ::PositionalBoolean,
+                ::RouteDispatcherShape,
+                ::SealedResultError,
+                ::SilentQueryParam,
+                ::ThrowingCast,
+                ::TransactorInWithContext,
+                ::TypeEncodedName,
+                ::VarInProduction,
+            ),
+        )
 
     public companion object {
         public const val RULE_SET_ID: String = "cwfgw"

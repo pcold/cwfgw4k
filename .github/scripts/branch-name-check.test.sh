@@ -14,6 +14,14 @@ workflow="${repo}/.github/workflows/branch-name-check.yml"
 work="$(mktemp -d)"
 trap 'rm -rf "${work}"' EXIT
 
+stub_bin="${work}/bin"
+mkdir -p "${stub_bin}"
+cat > "${stub_bin}/gh" <<'EOF'
+#!/bin/sh
+echo 0
+EOF
+chmod +x "${stub_bin}/gh"
+
 failures=0
 cases=0
 tip="5f2c2a6c0ad4ea273e68d54e579803dfc90911cd"
@@ -40,16 +48,28 @@ mkdir "${elsewhere}"
 
 # pre_push <ref line>... — the lines git writes to the hook's stdin for one push.
 pre_push() {
-    (cd "${elsewhere}" && printf '%s\n' "$@" | "${hook}" origin git@github.com:pcold/cwfgw4k.git)
+    (
+        cd "${elsewhere}"
+        PATH="${stub_bin}:${PATH}"
+        printf '%s\n' "$@" | "${hook}" origin git@github.com:pcold/cwfgw4k.git
+    )
 }
 
 # Git ends every line it writes; a line piped to the hook by hand need not end.
 unterminated_push() {
-    (cd "${elsewhere}" && printf '%s' "$1" | "${hook}" origin git@github.com:pcold/cwfgw4k.git)
+    (
+        cd "${elsewhere}"
+        PATH="${stub_bin}:${PATH}"
+        printf '%s' "$1" | "${hook}" origin git@github.com:pcold/cwfgw4k.git
+    )
 }
 
 nothing_to_push() {
-    (cd "${elsewhere}" && "${hook}" origin git@github.com:pcold/cwfgw4k.git < /dev/null)
+    (
+        cd "${elsewhere}"
+        PATH="${stub_bin}:${PATH}"
+        "${hook}" origin git@github.com:pcold/cwfgw4k.git < /dev/null
+    )
 }
 
 # The form Actions gives a Linux step that names no shell.

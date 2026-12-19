@@ -167,9 +167,6 @@ What stays in the UI:
     input): `useState`.
   - **Cross-component shared state that is not server data** (auth
     status, selected league/season): `useContext` with a typed provider.
-- **MUST NOT** introduce Redux, Zustand, Jotai, or any other
-  client-state library without explicit discussion. Context + Query
-  covers everything this app needs.
 - **MUST** type the context value precisely and throw from the hook if
   used outside the provider — silent `undefined` is worse than a clear
   error:
@@ -192,10 +189,6 @@ What stays in the UI:
 
 ## Data Fetching (TanStack Query)
 
-- **MUST** route every API call through the typed `api` object that
-  `src/shared/api/client/index.ts` assembles from one slice per domain.
-  No call site imports a slice or `client/core.ts`, whose `request()` alone
-  owns error decoding and the session-expiry report.
 - **MUST** use a stable, hierarchical query key structured by entity, built
   by that entity's entry in `queryKeys` (`src/shared/api/queryKeys.ts`):
 
@@ -223,14 +216,6 @@ What stays in the UI:
   every page.
 - **MUST NOT** call `useQuery` conditionally. Use the `enabled` option
   to gate the fetch instead.
-- **MUST NOT** spell a query-key root as a literal outside
-  `src/shared/api/queryKeys.ts`, which sits beside the fetchers in
-  `client/`, and the pin in `queryKeys.test.ts`. A reader and every
-  invalidation that targets it take the key from the same `queryKeys` entry,
-  and a new key spreads the wider key it narrows. A literal that drifts still
-  type-checks and the write still succeeds; only the open page stays stale.
-  The pin holds each key's value, so a new key gets an entry in its entity's
-  chain there.
 
 ---
 
@@ -239,9 +224,6 @@ What stays in the UI:
 - **MUST** use controlled components — read the value from state, write
   it back through `onChange`. `ref`s only when interacting with the DOM
   imperatively (focus, scroll, file inputs).
-- **MUST NOT** introduce a form library (Formik, React Hook Form) for
-  the size of forms in this app. Hand-rolled controlled inputs plus a
-  validation function are sufficient.
 - **MUST NOT** stash event objects in state. Copy the field you need.
 - **SHOULD** validate on submit and on blur, not on every keystroke,
   unless the field has a real-time correctness signal (password
@@ -251,8 +233,7 @@ What stays in the UI:
 
 ## Styling (Tailwind)
 
-- **MUST** use Tailwind utility classes inline. No CSS modules, no
-  styled-components, no Emotion.
+- **MUST** use Tailwind utility classes inline.
 - **SHOULD** extract a small reusable component the third time the same
   class string appears. Don't pre-extract on the second occurrence — a
   `<Button>` shouldn't exist until there's a real third caller.
@@ -317,8 +298,6 @@ What stays in the UI:
   primary type when the file is named after it (`AdminPage.tsx`
   default-exports `AdminPage`); named exports for everything else
   (helpers, types, secondary components in the same file).
-- **MUST** use the `@/` path alias for cross-folder imports. Relative
-  paths only for siblings in the same directory.
 - **MUST** colocate tests next to source as `Foo.test.tsx`.
 
 ---
@@ -329,8 +308,6 @@ What stays in the UI:
   for any UI change.
 - **MUST** keep `cd ui && npm test` green. See root
   [`.claude/CLAUDE.md`](../.claude/CLAUDE.md) → Verification.
-- **MUST NOT** lower the `vitest` coverage thresholds in
-  `vite.config.ts` to make a build pass. Add tests instead.
 - **MUST** run `cd ui && npm run format` before the first gate of a UI
   change, and commit what it rewrites; `uiFormatCheck` fails the gate on
   any file Prettier would change.

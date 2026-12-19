@@ -44,8 +44,8 @@ finding already fixed.
 **First pick the tier** — see **Scale the gate to the change** in
 [`.claude/review-contract.md`](../../review-contract.md). It decides from what the
 diff touches whether this is a checklist pass (Tier 0), the standard one
-(Tier 1), or the adversarial one that runs `/code-review` before the push
-(Tier 2). Pick it before Phase 1 so the recap says which tier and why.
+(Tier 1), or the adversarial one (Tier 2). Pick it before Phase 1 so the recap
+says which tier and why.
 
 Then run the phases in order. Within a tier, do **not** skip phases on the
 assumption that a diff is small — the audit catches the patterns most often
@@ -282,32 +282,27 @@ when writing the verdict rather than from memory.
 
 ### Phase 5b — Tier 2 only: the adversarial pass, before the push
 
-For a Tier 2 diff, run `/code-review` on the branch **now** — after the phases
-above and before the first push. Spawn it with the absolute worktree path and
-the base SHA written into the prompt, and name the branch as its target: a
-worktree shares the main clone's object store and refs, so a pass that resolved
-the wrong toplevel still reads the right commits from a branch target.
+For a Tier 2 diff, the adversarial pass is the independent local review that
+root [`.claude/CLAUDE.md`](../../CLAUDE.md) → Working with AI Assistants
+requires after this skill and before the first push; spawn no extra one here.
+Whoever spawns it — you when you work alone, or the coordinator under
+[`parallel-tickets`](../parallel-tickets/SKILL.md) — runs it on Opus with the
+absolute worktree path and the base SHA in the prompt, checks its preamble per
+[`.claude/review-contract.md`](../../review-contract.md) → The tree under
+review, and tells it to read past the diff: siblings of a touched table or
+repository, callers, and ordering. That is where a guard that compiles and is
+wrong, an ordering that is unrecoverable, or a constraint a sibling table has
+and this one lacks shows up.
 
-`/code-review` ships with the CLI rather than with this repo, so it does not
-return the contract's preamble, and a pass that mis-resolved is silent in exactly
-the way a compliant one would be. Clear it against its findings instead: every
-file it names must appear in `cd <worktree> && git diff --name-only <base sha>...HEAD`,
-and one that does not means the pass read another tree and none of its output
-counts.
-
-Treat its findings exactly as this skill's own: fix every DEFECT, and justify or
-fix every NEEDS JUSTIFICATION.
-
-It reads the whole repository rather than the diff, which is why it is the pass
-that catches a defect the checklist reads past — a guard that compiles and is
-wrong, an ordering that is unrecoverable, a constraint a sibling table has and
-this one does not.
+Fix its DEFECTs per Phase 6, re-running Phase 4 on the touched lines, and
+justify or fix every NEEDS JUSTIFICATION.
 
 ### Phase 6 — Fix defects only
 
 Fix every MUST defect, then re-run Phase 4 on the touched lines to confirm
 the defect is resolved and nothing new was introduced. When a human typed
-`/cwf-review`, list the defects numbered and fix only the ones they pick.
+`/cwf-review`, number the defects in the report so they can name any fix to
+undo.
 
 Do **not** fix SHOULD violations or nits — justify each, or list it in
 `PR_BODY.md` for the human to judge on the PR.

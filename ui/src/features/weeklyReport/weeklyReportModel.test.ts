@@ -13,7 +13,7 @@ import {
   cellEarnings,
   isSeasonReport,
   reportSubtitle,
-  sideBetAmountByRound,
+  sideBetStake,
   sideBetRowLabel,
   sideBetWinnersByRound,
   teamCellsByRound,
@@ -86,17 +86,20 @@ describe('sideBetWinnersByRound', () => {
   });
 });
 
-describe('sideBetAmountByRound', () => {
-  it("maps each of the season's side-bet rounds to the season's amount", () => {
-    const amounts = sideBetAmountByRound({ amountPerTeam: 20, rounds: [2, 3] });
-    expect([...amounts]).toEqual([
-      [2, 20],
-      [3, 20],
-    ]);
+describe('sideBetStake', () => {
+  it("returns the season's amount on each side-bet round", () => {
+    const rules = { amountPerTeam: 20, rounds: [2, 3] };
+    expect(sideBetStake(rules, 2)).toBe(20);
+    expect(sideBetStake(rules, 3)).toBe(20);
   });
 
-  it('is empty for a season that stakes nothing on side bets', () => {
-    expect(sideBetAmountByRound(null).size).toBe(0);
+  it('returns nothing for a round the season does not stake, and for a season that stakes nothing', () => {
+    expect(sideBetStake({ amountPerTeam: 20, rounds: [2, 3] }, 1)).toBeUndefined();
+    expect(sideBetStake(null, 2)).toBeUndefined();
+  });
+
+  it('returns nothing when a cached report omitted the rules', () => {
+    expect(sideBetStake(undefined, 2)).toBeUndefined();
   });
 });
 

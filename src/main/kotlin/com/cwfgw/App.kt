@@ -14,7 +14,7 @@ import com.cwfgw.http.appJson
 import com.cwfgw.http.installCompression
 import com.cwfgw.http.installErrorHandling
 import com.cwfgw.http.installRequestLogging
-import com.cwfgw.http.spaFallback
+import com.cwfgw.http.spaFallbackRoutes
 import com.cwfgw.http.staticRoutes
 import com.cwfgw.leagues.leagueRoutes
 import com.cwfgw.reports.reportRoutes
@@ -39,10 +39,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 
-/**
- * Apart from `Main.kt` because no spec can start the process entry point, and every route spec
- * runs this one through `testing/ApiTest.kt` — so nothing here may read the environment.
- */
 fun Application.module(
     services: AppServices,
     poolMetrics: PoolMetrics? = null,
@@ -60,15 +56,11 @@ fun Application.module(
         apiRoutes(services)
         if (services.debugEnabled) debugRoutes()
         staticRoutes()
-        spaFallback()
+        spaFallbackRoutes()
     }
 }
 
-/**
- * `ops/` filters logs on the `cwfgw4k.db.pool …` line format, so it is a contract. A sustained
- * non-zero `waiting` means requests are queueing. No catch: a snapshot reads in-memory counters,
- * closed pool included, and throws only on a programming error.
- */
+/** A sustained non-zero `waiting` means requests are queueing. A snapshot throws only on a programming error. */
 private fun Application.launchPoolMetricsLog(metrics: PoolMetrics) {
     val intervalMs = POOL_METRICS_INTERVAL_SECONDS * 1000L
     launch {

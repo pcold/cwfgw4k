@@ -87,7 +87,7 @@ private fun espnCompetitor(
         espnId = espnId,
         name = name,
         order = position,
-        scoreStr = "-10",
+        displayScore = "-10",
         scoreToPar = -10,
         totalStrokes = 270,
         roundScores = listOf(67, 68, 67, 68),

@@ -102,7 +102,7 @@ private fun cell(
         round = round,
         golferName = "GOLFER",
         golferId = golferId,
-        positionStr = null,
+        positionLabel = null,
         finish = null,
         earnings = earnings,
         ownershipPct = BigDecimal(100),
@@ -265,7 +265,7 @@ class LiveOverlayServiceSpec : FunSpec({
         val overlaid = mergeLiveData(base, listOf(live), DEFAULT_RULES)
         overlaid.live shouldBe true
         overlaid.teams.single().cells.single().earnings.compareTo(BigDecimal(18)) shouldBe 0
-        overlaid.teams.single().cells.single().positionStr shouldBe "1"
+        overlaid.teams.single().cells.single().positionLabel shouldBe "1"
         overlaid.teams.single().cells.single().finish shouldBe ReportCellFinish(position = 1, tied = false)
     }
 
@@ -289,7 +289,7 @@ class LiveOverlayServiceSpec : FunSpec({
         val cells = mergeLiveData(base, listOf(live), DEFAULT_RULES).teams.single().cells
 
         cells.map { it.finish } shouldContainExactly List(2) { ReportCellFinish(position = 2, tied = true) }
-        cells.map { it.positionStr } shouldContainExactly listOf("T2", "T2")
+        cells.map { it.positionLabel } shouldContainExactly listOf("T2", "T2")
     }
 
     test("mergeLiveData leaves a golfer split across two teams untied when he stands alone at his position") {
@@ -313,7 +313,7 @@ class LiveOverlayServiceSpec : FunSpec({
         val cells = mergeLiveData(base, listOf(live), DEFAULT_RULES).teams.flatMap { it.cells }
 
         cells.map { it.finish } shouldContainExactly List(2) { ReportCellFinish(position = 1, tied = false) }
-        cells.map { it.positionStr } shouldContainExactly listOf("1", "1")
+        cells.map { it.positionLabel } shouldContainExactly listOf("1", "1")
     }
 
     test("mergeLiveData marks a rostered golfer tied when the field ties him with an undrafted one") {
@@ -324,7 +324,7 @@ class LiveOverlayServiceSpec : FunSpec({
         val cell = mergeLiveData(base, listOf(live), DEFAULT_RULES).teams.single().cells.single()
 
         cell.finish shouldBe ReportCellFinish(position = 2, tied = true)
-        cell.positionStr shouldBe "T2"
+        cell.positionLabel shouldBe "T2"
     }
 
     test("mergeLiveData marks a team event's partner tied when a second pair shares the position") {
@@ -339,7 +339,7 @@ class LiveOverlayServiceSpec : FunSpec({
         val cell = mergeLiveData(base, listOf(live), DEFAULT_RULES).teams.single().cells.single()
 
         cell.finish shouldBe ReportCellFinish(position = 2, tied = true)
-        cell.positionStr shouldBe "T2"
+        cell.positionLabel shouldBe "T2"
     }
 
     test("mergeLiveData leaves a team event's partner untied when his pair has the position to itself") {
@@ -354,7 +354,7 @@ class LiveOverlayServiceSpec : FunSpec({
         val cell = mergeLiveData(base, listOf(live), DEFAULT_RULES).teams.single().cells.single()
 
         cell.finish shouldBe ReportCellFinish(position = 1, tied = false)
-        cell.positionStr shouldBe "1"
+        cell.positionLabel shouldBe "1"
     }
 
     test("mergeLiveData bumps team.topTenMoney + topTenCount for live wins") {
@@ -595,7 +595,7 @@ class LiveOverlayServiceSpec : FunSpec({
         // Season aggregates DO update for the prior tournament's win.
         a.cells.single().seasonEarnings.compareTo(BigDecimal(18)) shouldBe 0
         a.cells.single().seasonTopTens shouldBe 1
-        // Previous bumped by zero-sum +18; subtotal = previous + (existing) weekly 0
+        // Previous was bumped by a zero-sum of 18. The subtotal is previous plus the existing weekly amount of 0.
         a.previous.compareTo(BigDecimal(18)) shouldBe 0
         overlaid.live shouldBe true
     }

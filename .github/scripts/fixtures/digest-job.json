@@ -1,0 +1,17 @@
+{
+  "id": 2002,
+  "run_id": 1001,
+  "html_url": "https://github.com/pcold/cwfgw4k/actions/runs/1001/job/2002",
+  "status": "in_progress",
+  "conclusion": null,
+  "name": "gradle check",
+  "steps": [
+    {"name": "Set up job", "status": "completed", "conclusion": "success", "number": 1},
+    {"name": "Run actions/checkout@v7", "status": "completed", "conclusion": "success", "number": 3},
+    {"name": "Does the bare-task assertion still catch a bad log?", "status": "completed", "conclusion": "success", "number": 4},
+    {"name": "Set up Gradle", "status": "completed", "conclusion": "success", "number": 13},
+    {"name": "./gradlew check", "status": "completed", "conclusion": "failure", "number": 14},
+    {"name": "Did every gate task run bare?", "status": "completed", "conclusion": "skipped", "number": 15},
+    {"name": "Post or resolve the gate digest", "status": "in_progress", "conclusion": null, "number": 18}
+  ]
+}

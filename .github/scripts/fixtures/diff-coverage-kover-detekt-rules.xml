@@ -1,0 +1,25 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<report name="Kover Gradle Plugin XML report for :detekt-rules">
+<package name="com/cwfgw/detekt">
+<class name="com/cwfgw/detekt/HandicapNaming" sourcefilename="HandicapNaming.kt">
+<method name="visitProperty" desc="(Lorg/jetbrains/kotlin/psi/KtProperty;)V">
+<counter type="INSTRUCTION" missed="6" covered="3"/>
+<counter type="BRANCH" missed="1" covered="1"/>
+<counter type="LINE" missed="1" covered="1"/>
+</method>
+<counter type="INSTRUCTION" missed="6" covered="3"/>
+<counter type="LINE" missed="1" covered="1"/>
+<counter type="METHOD" missed="0" covered="1"/>
+</class>
+<sourcefile name="HandicapNaming.kt">
+<line nr="4" mi="0" ci="3" mb="1" cb="1"/>
+<line nr="5" mi="6" ci="0" mb="0" cb="0"/>
+<counter type="INSTRUCTION" missed="6" covered="3"/>
+<counter type="LINE" missed="1" covered="1"/>
+</sourcefile>
+<counter type="INSTRUCTION" missed="6" covered="3"/>
+<counter type="LINE" missed="1" covered="1"/>
+</package>
+<counter type="INSTRUCTION" missed="6" covered="3"/>
+<counter type="LINE" missed="1" covered="1"/>
+</report>

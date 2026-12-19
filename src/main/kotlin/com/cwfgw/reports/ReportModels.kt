@@ -19,7 +19,6 @@ import java.math.BigDecimal
  * BigDecimal serialization is wired at file scope (above) rather than per
  * property because [TeamRanking.series] is a `List<BigDecimal>` and kotlinx
  * can't apply `@Serializable(with = ...)` to a type argument cleanly.
- * Going file-wide keeps the property declarations uncluttered too.
  */
 
 /** A type of its own, rather than two nullable fields on [ReportCell], so a tie without a position cannot be built. */
@@ -42,9 +41,10 @@ data class ReportCell(
     val round: Int,
     val golferName: String?,
     val golferId: GolferId?,
-    val positionStr: String?,
+    @SerialName("positionStr")
+    val positionLabel: String?,
     /**
-     * Set exactly where [positionStr] is a finish label, which a season cell's top-ten count is not. Position
+     * Set exactly where [positionLabel] is a finish label, which a season cell's top-ten count is not. Position
      * and tie state are read from here, never parsed back out of that label.
      */
     val finish: ReportCellFinish?,
@@ -196,10 +196,6 @@ enum class ReportScope {
     Tournament,
 }
 
-/**
- * [lost] is a sum of losses, so zero or negative, and [net] is [won] plus it. The constructor is private so
- * that [over] is the only way the server builds one; a decode bypasses it and keeps the three the JSON carried.
- */
 @Serializable
 @ConsistentCopyVisibility
 data class WonLostTotals private constructor(
@@ -207,6 +203,12 @@ data class WonLostTotals private constructor(
     val lost: BigDecimal,
     val net: BigDecimal,
 ) {
+    init {
+        require(won.signum() >= 0 && lost.signum() <= 0 && net.compareTo(won.add(lost)) == 0) {
+            "won is never negative, lost is never positive, and net is their sum"
+        }
+    }
+
     companion object {
         /** A zero amount counts on neither side. */
         fun over(amounts: List<BigDecimal>): WonLostTotals {
@@ -379,13 +381,17 @@ sealed interface TeamStanding {
     }
 }
 
-/** [amount] is never negative: the distance between the two totals, whichever side this team is on. */
+/** [amount] is the distance between the two totals, whichever side this team is on. */
 @Serializable
 data class StandingGap(
     val position: Int,
     val tied: Boolean,
     val amount: BigDecimal,
-)
+) {
+    init {
+        require(amount.signum() >= 0) { "amount is never negative" }
+    }
+}
 
 /** One top-10 finish in a golfer's season history. */
 @Serializable

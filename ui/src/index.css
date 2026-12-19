@@ -45,7 +45,6 @@
   /* Not the brand line the hairlines share: 1.36:1 on white, and a field on the canvas shows by its border alone. */
   --color-control-border: var(--color-slate-500);
 
-  /* On a light canvas the darker step is the higher-contrast ink, so `-strong` is never lighter than `ink`. */
   --color-ink-strong: var(--brand-navy);
   --color-ink: var(--brand-navy);
   --color-ink-body: var(--brand-navy);

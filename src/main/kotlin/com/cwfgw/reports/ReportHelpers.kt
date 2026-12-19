@@ -6,10 +6,9 @@ import com.cwfgw.tournaments.Tournament
 import java.math.BigDecimal
 import java.math.RoundingMode
 
-// Pure helpers shared between weekly-report assembly and live overlay.
-// Lives in its own file so unit tests can hammer it without spinning up a
-// service. Anything that needs a DB or ESPN call belongs in the service
-// layer; helpers here are total functions of their inputs.
+// Pure helpers for weekly-report assembly and live overlay, total functions of their inputs.
+// They live in this file so a unit test does not start a service. A helper that needs a
+// database or an ESPN call belongs in the service.
 
 /**
  * Tournament ordering used everywhere a chronological sort is needed:
@@ -45,7 +44,7 @@ internal fun finishAt(
         tied = PayoutTable.tiedUnits(numTied = numTied, isTeamEvent = isTeamEvent) > 1,
     )
 
-/** The only place a finish becomes [ReportCell.positionStr], so the label cannot disagree with the typed fact. */
+/** The only place a finish becomes [ReportCell.positionLabel], so the label cannot disagree with the typed fact. */
 internal fun ReportCellFinish.label(): String = if (tied) "T$position" else position.toString()
 
 /** [lead] is the row whose position, score and rounds the slot shows; a team event's partners share them. */

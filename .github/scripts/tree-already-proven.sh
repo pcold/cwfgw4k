@@ -9,6 +9,9 @@
 # The tree and not a commit, because a squash merge is a new commit whose bytes
 # can be exactly the ones a PR's gate tested, and only the tree says so.
 #
+# A pull request can edit the check.yml that names and fills the artifact, so
+# the tree must also be the one GitHub records for the run's head commit.
+#
 # A lookup prints one line either way, for the step summary.
 
 set -uo pipefail
@@ -36,11 +39,14 @@ run_ids=$(jq -r '.artifacts[] | select(.expired == false) | .workflow_run.id | n
 for run_id in ${run_ids}; do
     # A run that cannot be read proves nothing, but another candidate still might.
     run=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}") || continue
-    # The path, because any workflow can upload an artifact under this name.
-    if jq -e '.path == ".github/workflows/check.yml" and .conclusion == "success"' <<<"${run}" >/dev/null; then
+    # The path, because any workflow can upload an artifact under this name. The
+    # event, because check.yml declares only push and pull_request.
+    if jq -e --arg tree "${tree}" '.path == ".github/workflows/check.yml" and .conclusion == "success"
+        and (.event == "push" or .event == "pull_request")
+        and .head_commit.tree_id == $tree' <<<"${run}" >/dev/null; then
         echo "Skipping the gate: tree ${tree} already passed in $(jq -r '.html_url' <<<"${run}")."
         exit 0
     fi
 done
 
-run_the_gate "no passing run of check.yml has recorded tree ${tree}"
+run_the_gate "no run that passed the gate had tree ${tree} at its head"

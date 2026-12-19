@@ -1,0 +1,39 @@
+name: Vitest threshold guard
+
+# ui/vite.config.ts holds the vitest coverage floors. A pull request may raise
+# one. It may not lower or drop one that the merge base already committed.
+# Judged against the merge base, so main raising a floor after this branch
+# forked does not fail a branch that never touched the file.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vitest-threshold-guard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    name: Vitest threshold guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The floors are read from the merge base. One commit cannot.
+          fetch-depth: 0
+          # The job never pushes. The checkout token in .git/config would be
+          # a live credential on disk.
+          persist-credentials: false
+
+      - name: Does the guard still catch a lowered threshold?
+        run: .github/scripts/vitest-threshold-guard.test.sh
+
+      - name: Refuse a lowered vitest coverage threshold
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: .github/scripts/vitest-threshold-guard.sh "$BASE_SHA"

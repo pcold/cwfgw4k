@@ -8,6 +8,7 @@ import com.cwfgw.tournaments.TournamentStatus
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.int
@@ -220,9 +221,9 @@ class ReportHelpersSpec : FunSpec({
             )
 
         val result = recomputeSideBetPayouts(entries, numTeams = 3, sideBetPerTeam = BigDecimal("5"))
-        result.single { it.teamId == entries[0].teamId }.payout shouldBe BigDecimal("-5")
-        result.single { it.teamId == entries[1].teamId }.payout shouldBe BigDecimal("10")
-        result.single { it.teamId == entries[2].teamId }.payout shouldBe BigDecimal("-5")
+        result.single { it.teamId == entries.getOrNull(0).shouldNotBeNull().teamId }.payout shouldBe BigDecimal("-5")
+        result.single { it.teamId == entries.getOrNull(1).shouldNotBeNull().teamId }.payout shouldBe BigDecimal("10")
+        result.single { it.teamId == entries.getOrNull(2).shouldNotBeNull().teamId }.payout shouldBe BigDecimal("-5")
     }
 
     test("recomputeSideBetPayouts treats numerically-equal earnings with different scales as tied") {
@@ -236,9 +237,11 @@ class ReportHelpersSpec : FunSpec({
             )
 
         val result = recomputeSideBetPayouts(entries, numTeams = 3, sideBetPerTeam = BigDecimal("5"))
-        result.single { it.teamId == entries[0].teamId }.payout.compareTo(BigDecimal("2.5")) shouldBe 0
-        result.single { it.teamId == entries[1].teamId }.payout.compareTo(BigDecimal("2.5")) shouldBe 0
-        result.single { it.teamId == entries[2].teamId }.payout shouldBe BigDecimal("-5")
+        result.single { it.teamId == entries.getOrNull(0).shouldNotBeNull().teamId }
+            .payout.compareTo(BigDecimal("2.5")) shouldBe 0
+        result.single { it.teamId == entries.getOrNull(1).shouldNotBeNull().teamId }
+            .payout.compareTo(BigDecimal("2.5")) shouldBe 0
+        result.single { it.teamId == entries.getOrNull(2).shouldNotBeNull().teamId }.payout shouldBe BigDecimal("-5")
     }
 
     test("recomputeSideBetPayouts splits the pool when multiple teams tie for the lead") {
@@ -252,10 +255,10 @@ class ReportHelpersSpec : FunSpec({
 
         val result = recomputeSideBetPayouts(entries, numTeams = 4, sideBetPerTeam = BigDecimal("6"))
         // Two losers pay 6 each = 12 pool; split 2 ways = 6 each to the leaders.
-        result.single { it.teamId == entries[0].teamId }.payout shouldBe BigDecimal("6")
-        result.single { it.teamId == entries[1].teamId }.payout shouldBe BigDecimal("6")
-        result.single { it.teamId == entries[2].teamId }.payout shouldBe BigDecimal("-6")
-        result.single { it.teamId == entries[3].teamId }.payout shouldBe BigDecimal("-6")
+        result.single { it.teamId == entries.getOrNull(0).shouldNotBeNull().teamId }.payout shouldBe BigDecimal("6")
+        result.single { it.teamId == entries.getOrNull(1).shouldNotBeNull().teamId }.payout shouldBe BigDecimal("6")
+        result.single { it.teamId == entries.getOrNull(2).shouldNotBeNull().teamId }.payout shouldBe BigDecimal("-6")
+        result.single { it.teamId == entries.getOrNull(3).shouldNotBeNull().teamId }.payout shouldBe BigDecimal("-6")
     }
 
     test("recomputeSideBetPayouts rounds an uneven split to cents and stays zero-sum instead of throwing") {

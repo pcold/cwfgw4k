@@ -28,15 +28,6 @@ import java.time.format.DateTimeFormatter
 
 private val log = KotlinLogging.logger {}
 
-/**
- * Fetches PGA leaderboards from ESPN's public scoreboard API.
- *
- * ESPN's JSON is read with the implementation's own [Json], never `appJson`, whose settings are our API's
- * contract and change without regard to ESPN. Exposing the response types internally keeps that boundary clean.
- *
- * Scope: one responsibility — fetch, deserialize, and parse. HTTP retries
- * and error policy belong to the caller (EspnService).
- */
 interface EspnClient {
     /**
      * Fetch tournaments (completed + in-progress) for a specific date.
@@ -211,9 +202,9 @@ private class HttpEspnClient(
     private val baseUrl: String,
 ) : EspnClient {
     override suspend fun fetchScoreboard(date: LocalDate): List<EspnTournament> {
-        val dateStr = date.format(DateTimeFormatter.BASIC_ISO_DATE)
-        val body = fetchBody(url = "$baseUrl?dates=$dateStr", subject = dateStr)
-        return parsedOrMalformed(subject = dateStr) { parseScoreboard(body) }
+        val scoreboardDate = date.format(DateTimeFormatter.BASIC_ISO_DATE)
+        val body = fetchBody(url = "$baseUrl?dates=$scoreboardDate", subject = scoreboardDate)
+        return parsedOrMalformed(subject = scoreboardDate) { parseScoreboard(body) }
     }
 
     override suspend fun fetchCalendar(): List<EspnCalendarEntry> {
@@ -431,7 +422,7 @@ private fun parseCompetitor(
             espnId = entryId,
             name = displayName,
             order = order,
-            scoreStr = score,
+            displayScore = score,
             scoreToPar = scoreToPar,
             totalStrokes = totalStrokes,
             roundScores = roundScores,
@@ -485,8 +476,8 @@ internal fun assignPositions(
     val groups = mutableListOf<MutableList<EspnCompetitor>>()
     for (competitor in sorted) {
         val current = groups.lastOrNull()
-        val currentScore = current?.firstOrNull()?.scoreStr
-        if (current != null && currentScore != null && currentScore == competitor.scoreStr) {
+        val currentScore = current?.firstOrNull()?.displayScore
+        if (current != null && currentScore != null && currentScore == competitor.displayScore) {
             current += competitor
         } else {
             groups += mutableListOf(competitor)

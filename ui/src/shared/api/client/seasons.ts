@@ -1,4 +1,4 @@
-import type { CleanSeasonResult, CreateSeasonRequest, Season, SeasonRules } from '../types';
+import type { CleanSeasonResult, CreateSeasonRequest, Season, SeasonRules } from '@/shared/api/types';
 import { deleteNoContent, getJson, postJson } from './core';
 
 export const seasonsApi = {

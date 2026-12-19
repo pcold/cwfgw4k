@@ -455,7 +455,7 @@ private fun overlayTeamCells(
                 cell.copy(
                     inField = inField,
                     earnings = live.payout,
-                    positionStr = live.finish.label(),
+                    positionLabel = live.finish.label(),
                     finish = live.finish,
                     seasonEarnings = cell.seasonEarnings.add(live.payout),
                     seasonTopTens = cell.seasonTopTens + 1,

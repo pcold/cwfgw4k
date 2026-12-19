@@ -36,7 +36,7 @@ private val NORMALIZED_NAME: Field<String?> =
 
 private val HAS_FIRST_NAME: Condition = DSL.trim(GOLFERS.FIRST_NAME).ne("")
 
-// Per league, not CWF-41's one global latest season, which ignores every other league's current roster.
+// Per league, not one global latest season, which ignores every other league's current roster.
 private val CURRENTLY_ROSTERED: Condition =
     GOLFERS.ID.`in`(
         DSL.select(TEAM_ROSTERS.GOLFER_ID)

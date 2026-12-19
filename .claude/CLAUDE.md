@@ -60,10 +60,10 @@ wrong, not the rule — the code gets reworked.
 ## Hygiene Rules
 
 - **MUST** use meaningful names.
-- **MUST NOT** embed types in names. `val employeeList: List<Employee>` is
+- **MUST NOT** embed types in names. `val golferList: List<Golfer>` is
   wrong; it should be something more descriptive like `val activeRoster:
-  List<Employee>`. Same for nullable types: `val managerOpt: Employee?` is
-  wrong; `val manager: Employee?` is right.
+  List<Golfer>`. Same for nullable types: `val tournamentOpt: Tournament?` is
+  wrong; `val tournament: Tournament?` is right.
 - **MUST NOT** use Hungarian notation or any other type-encoding prefix/suffix.
 - **MUST NOT** commit commented-out code. Remove it. Git remembers.
 - **MUST** write tests for new code. Stack-specific test guidance lives in
@@ -84,18 +84,18 @@ wrong, not the rule — the code gets reworked.
 
   ```kotlin
   // WRONG — the line beneath it already says this
-  // The employer / group name (CWF-28) — one lookup off the employee's companyId.
-  val company = companies.findById(employee.companyId)
+  // The league name — one lookup off the season's leagueId.
+  val league = leagues.findById(season.leagueId)
 
   // RIGHT — the reason for a choice the reader would otherwise undo
-  // A real plan year, not a dangling random id: gather reads the row to resolve
-  // the effective date, so a fabricated id would silently resolve to null.
-  val planYear = planYears.insert(...)
+  // A real season, not a dangling random id: cleanSeasonResults reads the row,
+  // so a fabricated id would silently resolve to null.
+  val season = seasons.create(...)
   ```
 
   Appending a because-clause to a restatement does not convert it into
-  intent. "Pre-resolved into the context from the employee's company — the
-  employer name is a company property" restates a `findById` call twice.
+  intent. "Pre-resolved into the context from the season's league — the
+  league name is a league property" restates a `findById` call twice.
 
   The test is **per clause, never to the block as a whole**. A restatement is
   not laundered by an earning sentence beside it any more than by a
@@ -127,8 +127,8 @@ wrong, not the rule — the code gets reworked.
   the code cannot say; the budget is what catches it.
   - Argumentation is deleted: name the rejected alternative an editor would
     reach for and the constraint that rules it out, not the case against it.
-  - History is pointed to — a `docs/*.md` section, or for a decision record a
-    ticket cited per the rule below — never retold.
+  - History is pointed to — a `docs/*.md` section — never retold in a comment,
+    and never by a ticket id.
   - The summary opener the test above calls a restatement by construction is
     deleted, never trimmed to fit.
 
@@ -154,14 +154,11 @@ wrong, not the rule — the code gets reworked.
 
   The budget caps the *length* of a catalog entry's doc and of cross-module
   KDoc; it waives neither the catalog rule nor the KDoc rule below.
-- **MUST NOT** annotate code with a ticket id (`CWF-NNN`) as a matter of
-  course. Lineage already lives in `git blame`, the commit, and the PR;
-  a ticket id in a comment is a second copy that rots and that reads as
-  justification for a comment which would otherwise be deleted. Cite a
-  ticket only when a reader needs the *decision record* to understand a
-  non-obvious constraint — a rejected alternative, an ESPN quirk, a
-  deliberate deferral — and then cite it once, at the type or function that
-  owns the constraint, never on each line of a change.
+- **MUST NOT** put a ticket id (`CWF-` plus digits) in a source comment.
+  Lineage already lives in `git blame`, the commit, and the PR. A ticket id
+  in a comment is a second copy that rots, and it reads as justification for
+  a comment which would otherwise be deleted. State the constraint itself.
+  `.github/scripts/comment-ticket-guard.py` rejects that pattern in comments.
 - **MUST** size doc comments to what the declaration cannot say itself. A
   new entry in an existing catalog, enum, or field set matches the length of
   its siblings, within the budget above; if it needs materially more prose
@@ -204,7 +201,7 @@ wrong, not the rule — the code gets reworked.
   `val appJson: Json = Json { ... }`). The test is what calling it does: one
   that touches a database, file, socket, clock or global state is not a
   constant however immutable its fields, while a `Regex` or jOOQ `Condition` is.
-- **SHOULD** prefer full words over abbreviations (`employee` not `emp`).
+- **SHOULD** prefer full words over abbreviations (`tournament` not `tourn`).
   Exceptions: widely understood domain abbreviations (SSN, URL, HTTP, ID) and
   conventional loop variables.
 - **MUST** name functions for what they do, not how. `findActivePlayers()`,
@@ -225,8 +222,9 @@ the reviewer who will read it cold.
   understand end-to-end: a feature, a fix, a refactor, or a migration
   — not three of those at once.
 - **MUST** map pull requests to Linear issues one to one. Separable work
-  becomes sub-issues when it is planned, never a second PR on one issue; a
-  change heading past a few hundred non-test lines proposes its split first.
+  becomes sub-issues when it is planned, never a second PR on one issue. The
+  writer of a change heading past a few hundred non-test lines splits it into
+  sub-issues as soon as the size is clear, with no sign-off to wait for.
 - **MUST NOT** bundle unrelated refactors, formatting passes, or
   drive-by cleanups with feature work. If you spot something worth
   cleaning up while implementing a feature, do it in a separate
@@ -258,9 +256,12 @@ the reviewer who will read it cold.
   repository + service + routes + UI + tests) is one logical change;
   a cross-cutting refactor that touches many domains is not — split
   by domain or by concern.
-- **SHOULD** keep PRs small enough to review carefully in one
-  sitting. If a single PR is reaching hundreds of lines of
-  non-mechanical diff, look for a natural split.
+- **MUST** keep PRs small enough to review carefully in one
+  sitting. The PR size check fails past 400 changed lines outside
+  tests, specs, fixtures, generated files and binaries. The one way
+  past it is the `size-exception` label, and the check still warns
+  that the label was used. AI **MUST NOT** add the `size-exception`
+  label; the repository owner adds it.
 - **SHOULD** colocate tests with the code they cover in the same
   pull request. Production code in one PR followed by a tests-only PR
   splits a single logical change across two reviews, neither of which
@@ -342,6 +343,24 @@ remains the guarantee. An allow rule's text is no tighter: `Bash(sed -n *)`,
 kept because `sed` is outside the built-in read-only set, also approves `-i`
 and sed's `w` command, both of which write files.
 
+### Differences from pstack
+
+pstack's playbooks apply here except at these points:
+
+- A PR title is `CWF-<n>: <summary>`, not `type(scope): subject`.
+  `.github/scripts/pr-title-guard.sh` enforces it.
+- A PR body follows `.github/pull_request_template.md`, which holds the
+  `## Review` section that **Working with AI Assistants** requires.
+- Nothing is pushed until `cwf-review` and the independent local review have
+  run, rather than opening the PR early for CI and bots to review alongside
+  the work. See **Working with AI Assistants**.
+- Only the branch tip must be green, not each commit. See **Change Scope**.
+- A pushed branch is never rebased or force-pushed. It takes its base in only
+  when it conflicts with that base, and then by `git merge origin/<base>`. See
+  **Iteration** and [`resolve-reviews`](skills/resolve-reviews/SKILL.md)
+  step 4.
+- An agent never merges a PR. See **Pushing**.
+
 ---
 
 ## Verification
@@ -404,8 +423,8 @@ When an AI assistant generates code against this guide:
 
 - Generated code **MUST** match the idioms in this document and the per-stack
   guides. Mutable collections in a public API are wrong even when they compile.
-- When two valid approaches exist, the AI **SHOULD** surface both and let the
-  human choose rather than silently picking.
+- When two valid approaches exist, the AI **SHOULD** pick one and proceed,
+  then name the other and why it lost, so the human can reverse the pick.
 - AI-generated domain models **MUST** be reviewed especially carefully. The
   shape of the domain is load-bearing; mistakes compound.
 - AI **MUST NOT** introduce new top-level dependencies (libraries, Gradle
@@ -442,5 +461,15 @@ When an AI assistant generates code against this guide:
   Each potential violation must be fixed or explicitly justified before the
   first push; the human reads the diff on the PR. User agreement to a plan
   does not stand in for the gate.
+- AI **MUST** then have the final diff reviewed by someone other than its
+  writer, a separate session or agent that did not write the code, before the
+  first push and again after each batch of CI review fixes. The reviewer
+  applies the checklist, severities and verdict of the CI review prompt in
+  `.github/workflows/claude-review.yml` and
+  [`review-contract.md`](review-contract.md) to `git diff <base>...HEAD`, on
+  Opus when the diff is Tier 2. Whether to also run `/interrogate` is the
+  writer's call. The result, declined findings and their reasons included,
+  goes in the PR body's `## Review` section so the CI review does not raise
+  them again.
 - When the user asks to review a change locally first, AI **MUST** stage or
   commit it and stop before pushing. The push waits for their word.

@@ -1,0 +1,12 @@
+> Task :test
+
+> Task :test FAILED
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':test'.
+> Failed to store cache entry 9c1f4be2a7d03e6f5b8a1c2d4e6f7a8b for task ':test': Could not store entry 9c1f4be2a7d03e6f5b8a1c2d4e6f7a8b in local build cache
+   > java.nio.file.NoSuchFileException: /home/runner/.gradle/caches/build-cache-1/9c1f4be2a7d03e6f5b8a1c2d4e6f7a8b.part
+
+BUILD FAILED in 4m 52s
