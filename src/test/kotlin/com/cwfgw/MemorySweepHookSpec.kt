@@ -40,7 +40,7 @@ class MemorySweepHookSpec : FunSpec({
             environment = mapOf("MEMORY_DIR" to memory.path),
         )
 
-    test("silent below both thresholds") {
+    test("silent when neither threshold is crossed") {
         runOn(memory(entries = 40, sweptDaysAgo = 29)) shouldBe SILENT_SUCCESS
     }
 
