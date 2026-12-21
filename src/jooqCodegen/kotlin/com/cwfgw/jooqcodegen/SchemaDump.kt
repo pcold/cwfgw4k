@@ -1,6 +1,6 @@
 package com.cwfgw.jooqcodegen
 
-import org.testcontainers.containers.PostgreSQLContainer
+import org.testcontainers.postgresql.PostgreSQLContainer
 import java.io.File
 
 private val GENERATED_HEADER =
@@ -43,7 +43,7 @@ fun main(args: Array<String>) {
  * Run inside the container, so the client version always equals the server's and no host needs
  * `pg_dump` installed.
  */
-private fun dumpSchema(postgres: PostgreSQLContainer<Nothing>): String {
+private fun dumpSchema(postgres: PostgreSQLContainer): String {
     val result =
         postgres.execInContainer(
             "pg_dump",

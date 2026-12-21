@@ -1,16 +1,16 @@
 package com.cwfgw.jooqcodegen
 
 import org.flywaydb.core.Flyway
-import org.testcontainers.containers.PostgreSQLContainer
+import org.testcontainers.postgresql.PostgreSQLContainer
 
 internal const val SCHEMA = "cwfgw4k"
 private const val POSTGRES_IMAGE = "postgres:18-alpine"
 
 internal fun <T> withMigratedPostgres(
     migrationsDir: String,
-    block: (PostgreSQLContainer<Nothing>) -> T,
+    block: (PostgreSQLContainer) -> T,
 ): T =
-    PostgreSQLContainer<Nothing>(POSTGRES_IMAGE).use { postgres ->
+    PostgreSQLContainer(POSTGRES_IMAGE).use { postgres ->
         postgres.start()
         Flyway.configure()
             .dataSource(postgres.jdbcUrl, postgres.username, postgres.password)

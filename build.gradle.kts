@@ -70,11 +70,13 @@ dependencies {
     testImplementation(libs.ktor.client.mock)
     testImplementation(libs.bundles.kotest)
     testImplementation(libs.konsist)
-    testImplementation(libs.kotest.extensions.testcontainers)
-    testImplementation(libs.testcontainers.junit)
+    // Built against Testcontainers 1.x, whose module names 2.x renamed: without the exclude Gradle
+    // resolves both, and two JdbcDatabaseContainer classes land on the test classpath.
+    testImplementation(libs.kotest.extensions.testcontainers) {
+        exclude(group = "org.testcontainers")
+        exclude(group = "org.apache.kafka", module = "kafka-clients")
+    }
     testImplementation(libs.testcontainers.postgres)
-    testImplementation(libs.docker.java.api)
-    testImplementation(libs.docker.java.transport.zerodep)
 }
 
 // Mac Docker Desktop 29+ needs DOCKER_API_VERSION=1.44 against the docker.raw.sock workaround;
@@ -178,8 +180,6 @@ dependencies {
     "jooqCodegenImplementation"(libs.flyway.postgres)
     "jooqCodegenImplementation"(libs.postgres)
     "jooqCodegenImplementation"(libs.testcontainers.postgres)
-    "jooqCodegenImplementation"(libs.docker.java.api)
-    "jooqCodegenImplementation"(libs.docker.java.transport.zerodep)
     "jooqCodegenImplementation"(libs.logback.classic)
 }
 
