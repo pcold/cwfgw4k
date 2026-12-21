@@ -10,7 +10,7 @@ import org.flywaydb.core.api.configuration.FluentConfiguration
 import org.jooq.DSLContext
 import org.jooq.SQLDialect
 import org.jooq.impl.DSL
-import org.testcontainers.containers.PostgreSQLContainer
+import org.testcontainers.postgresql.PostgreSQLContainer
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -54,7 +54,7 @@ internal class PostgresHarness(
  * One container per test JVM. `install` starts it unsynchronized, which is safe while specs run one
  * at a time in a fork: there is no Kotest `ProjectConfig`, so `maxParallelForks` is the only parallelism.
  */
-private val sharedPostgres = PostgreSQLContainer<Nothing>(IMAGE)
+private val sharedPostgres = PostgreSQLContainer(IMAGE)
 
 private val sharedPostgresExtension =
     JdbcDatabaseContainerExtension(container = sharedPostgres, afterStart = ::migrateTemplateDatabase)

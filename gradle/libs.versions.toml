@@ -15,8 +15,7 @@ hoplite = "3.0.8"
 kotest = "5.9.1"
 konsist = "0.18.1"
 kotest-extensions-testcontainers = "2.0.2"
-testcontainers = "1.21.4"
-docker-java = "3.7.1"
+testcontainers = "2.0.5"
 shadow = "9.6.1"
 detekt = "2.0.0-alpha.6"
 ktlint-gradle = "14.2.0"
@@ -72,10 +71,7 @@ kotest-framework-datatest = { module = "io.kotest:kotest-framework-datatest", ve
 kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
 kotest-extensions-testcontainers = { module = "io.kotest.extensions:kotest-extensions-testcontainers", version.ref = "kotest-extensions-testcontainers" }
 konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }
-testcontainers-junit = { module = "org.testcontainers:junit-jupiter", version.ref = "testcontainers" }
-testcontainers-postgres = { module = "org.testcontainers:postgresql", version.ref = "testcontainers" }
-docker-java-api = { module = "com.github.docker-java:docker-java-api", version.ref = "docker-java" }
-docker-java-transport-zerodep = { module = "com.github.docker-java:docker-java-transport-zerodep", version.ref = "docker-java" }
+testcontainers-postgres = { module = "org.testcontainers:testcontainers-postgresql", version.ref = "testcontainers" }
 
 # The detekt rule module (:detekt-rules) compiles against these.
 detekt-api = { module = "dev.detekt:detekt-api", version.ref = "detekt" }

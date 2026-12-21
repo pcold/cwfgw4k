@@ -7,7 +7,7 @@ import org.jooq.meta.jaxb.Generate
 import org.jooq.meta.jaxb.Generator
 import org.jooq.meta.jaxb.Jdbc
 import org.jooq.meta.jaxb.Target
-import org.testcontainers.containers.PostgreSQLContainer
+import org.testcontainers.postgresql.PostgreSQLContainer
 
 fun main(args: Array<String>) {
     require(args.size == 3) {
@@ -23,7 +23,7 @@ fun main(args: Array<String>) {
 }
 
 private fun buildJooqConfig(
-    postgres: PostgreSQLContainer<Nothing>,
+    postgres: PostgreSQLContainer,
     outputDir: String,
     packageName: String,
 ): Configuration =
