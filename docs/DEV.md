@@ -114,7 +114,7 @@ The author replies in each thread and resolves the thread once the point is fixe
 - **Auto-compact at 200k tokens**, through `CLAUDE_CODE_AUTO_COMPACT_WINDOW`.
 - **The status line**, drawn by `.claude/statusline.sh` (it needs `jq`): model and effort level, directory, branch, account, context used against the compact window, and rate-limit usage.
 - **The code-review-graph MCP server**, enabled without a prompt; see the next section.
-- **Hooks.** `.claude/hooks/block-destructive-git.py` refuses a Bash command that force-pushes, amends, hard-resets, cleans, deletes a remote branch, pushes to `main` or to a target it cannot read, writes a ref or branch protection through the API, or merges a PR. `format-ui.py` runs the checkout's Prettier over a file edited under `ui/`. `memory-sweep-due.sh` says at session start when the agent memory is due for the `memory-sweep` skill. The `Claude settings` workflow lints this file with `.github/scripts/check-claude-settings.sh`.
+- **Hooks.** `.claude/hooks/block-destructive-git.py` refuses a Bash command that force-pushes, amends, hard-resets, cleans, deletes a remote branch, pushes to `main` or to a target it cannot read, writes a ref or branch protection through the API, or merges a PR. `format-ui.py` runs the checkout's Prettier over a file edited under `ui/`. `memory-sweep-due.sh` says at session start when the agent memory is due for the `memory-sweep` skill. `session-start-agents.sh` prints `AGENTS.md` at session start. The `Claude settings` workflow lints this file with `.github/scripts/check-claude-settings.sh`.
 
 Personal overrides go in `.claude/settings.local.json`, which is gitignored. Every path rule under a home directory goes there too, wherever the clone lives.
 

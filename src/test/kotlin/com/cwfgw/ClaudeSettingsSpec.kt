@@ -128,11 +128,12 @@ class ClaudeSettingsSpec : FunSpec({
                 )
         }
 
-        test("a session opens with the code graph's status and the memory-sweep nag") {
+        test("a session opens with the code graph's status, the memory-sweep nag, and AGENTS.md") {
             wiring("SessionStart") shouldBe
                 listOf(
                     "" to listOf("code-review-graph status"),
                     "" to listOf("memory-sweep-due.sh"),
+                    "" to listOf("session-start-agents.sh"),
                 )
         }
     }
