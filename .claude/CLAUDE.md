@@ -1,5 +1,20 @@
 # Code Style Guide
 
+## Agent kickoff
+
+Start every coding session with `/poteto-mode` as the very first text of the
+prompt. `/poteto-mode` only takes effect when it is the very first text of a
+prompt. A line like "Run /poteto-mode. You are..." is just text and does
+nothing.
+
+Use prove-it-works. On a risky diff, run blast-radius and interrogate.
+
+Fill in every section of `.github/pull_request_template.md`. Before opening a
+pull request, run blast-radius and then the Opening a PR playbook to fill in
+the template.
+
+The same kickoff is in [`AGENTS.md`](../AGENTS.md).
+
 Code hygiene is of the utmost importance. You should generally follow the
 principles of clean code. This document uses **MUST**, **MUST NOT**, **SHOULD**,
 **SHOULD NOT**, and **MAY** in the RFC 2119 sense. Deviations from **MUST** rules
@@ -350,8 +365,11 @@ pstack's playbooks apply here except at these points:
 
 - A PR title is `CWF-<n>: <summary>`, not `type(scope): subject`.
   `.github/scripts/pr-title-guard.sh` enforces it.
-- A PR body follows `.github/pull_request_template.md`, which holds the
+- A PR body fills every section of `.github/pull_request_template.md`, in
+  order: Why, What changed, Scope, Blast Radius, Verification, and the
   `## Review` section that **Working with AI Assistants** requires.
+  `.github/scripts/pr-body-sections-check.sh` fails a missing or empty
+  section.
 - Nothing is pushed until `cwf-review` and the independent local review have
   run, rather than opening the PR early for CI and bots to review alongside
   the work. See **Working with AI Assistants**.
