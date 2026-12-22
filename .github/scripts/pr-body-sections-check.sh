@@ -172,19 +172,20 @@ normalize_markdown() { printf '%s\n' "$1" | tr -d '\r' | strip_html_comments; }
 
 extract_section() {
     normalize_markdown "$1" | awk -v heading="$2" "${markdown_awk}"'
-        BEGIN { grab = 0; in_fence = 0; html_mode = ""; prev = ""; prev_para = 0 }
+        BEGIN { grab = 0; done = 0; in_fence = 0; html_mode = ""; prev = ""; prev_para = 0 }
         {
+            if (done) next
             line = $0; sub(/[[:space:]]+$/, "", line)
             if (skip_block(line)) { if (grab && prev != "") print prev; prev = ""; prev_para = 0; if (grab) print; next }
             title = atx_title(line)
             if (title != "" && atx_level <= 2) {
-                if (grab) exit
+                if (grab) { if (prev != "") print prev; done = 1; next }
                 if (atx_level == 2 && title == heading) grab = 1
                 prev = ""; prev_para = 0
                 next
             }
             if (setext_level(line) > 0 && prev_para) {
-                if (grab) exit
+                if (grab) { if (prev != "") print prev; done = 1; next }
                 if (setext_level(line) == 2 && indent_rest(prev) == heading) grab = 1
                 prev = ""; prev_para = 0
                 next
@@ -193,19 +194,20 @@ extract_section() {
             prev = line
             prev_para = (line !~ /^[[:space:]]*$/ && title == "")
         }
-        END { if (grab && prev != "") print prev }
+        END { if (grab && !done && prev != "") print prev }
     '
 }
 
 heading_index() {
     normalize_markdown "$1" | awk -v heading="$2" "${markdown_awk}"'
-        BEGIN { in_fence = 0; html_mode = ""; prev = ""; prev_para = 0 }
+        BEGIN { found = 0; in_fence = 0; html_mode = ""; prev = ""; prev_para = 0 }
         {
+            if (found) next
             line = $0; sub(/[[:space:]]+$/, "", line)
             if (skip_block(line)) { prev = ""; prev_para = 0; next }
             title = atx_title(line)
-            if (title != "" && atx_level == 2 && title == heading) { print NR; exit }
-            if (setext_level(line) == 2 && prev_para && indent_rest(prev) == heading) { print NR - 1; exit }
+            if (title != "" && atx_level == 2 && title == heading) { print NR; found = 1; next }
+            if (setext_level(line) == 2 && prev_para && indent_rest(prev) == heading) { print NR - 1; found = 1; next }
             prev = line
             prev_para = (line !~ /^[[:space:]]*$/ && title == "")
         }

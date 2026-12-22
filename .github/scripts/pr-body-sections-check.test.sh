@@ -339,6 +339,14 @@ nbsp_in_prose="$(replace_section "${filled}" "Why" $'Need a briefing.\xc2\xa0')"
 expect_out 0 "NBSP beside real prose still fills Why" "Pull request body sections OK." \
     run_check "${nbsp_in_prose}"
 
+long_tail="$(filled_body)"$'\n'"$(printf 'padding line\n%.0s' {1..4000})"
+expect_out 0 "a long filled body still passes" "Pull request body sections OK." \
+    run_check "${long_tail}"
+
+tight_headings=$'## Why\n\nReason.\n## What changed\n\nChanged.\n## Scope\n\nIn.\n## Blast Radius\n\nCI.\n## Verification\n\nRan.\n## Review\n\nLooked.\n'
+expect_out 0 "a section keeps its last line when the next heading follows immediately" "Pull request body sections OK." \
+    run_check "${tight_headings}"
+
 backtick_info=$'```foo`bar\n## Why\n\nReason.\n\n## What changed\n\nChanged.\n\n## Scope\n\nIn.\n\n## Blast Radius\n\nCI.\n\n## Verification\n\nRan.\n\n## Review\n\nLooked.\n'
 expect_out 0 "a backtick in a fence info string is not a fence" "Pull request body sections OK." \
     run_check "${backtick_info}"
