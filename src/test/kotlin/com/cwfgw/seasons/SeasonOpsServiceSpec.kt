@@ -5,7 +5,6 @@ import com.cwfgw.leagues.LeagueId
 import com.cwfgw.scoring.FakeScoringRepository
 import com.cwfgw.scoring.FantasyScore
 import com.cwfgw.scoring.FantasyScoreId
-import com.cwfgw.scoring.ScoringService
 import com.cwfgw.teams.FakeTeamRepository
 import com.cwfgw.teams.TeamId
 import com.cwfgw.testing.FakeTransactor
@@ -16,7 +15,6 @@ import com.cwfgw.tournaments.Tournament
 import com.cwfgw.tournaments.TournamentId
 import com.cwfgw.tournaments.TournamentResult
 import com.cwfgw.tournaments.TournamentResultId
-import com.cwfgw.tournaments.TournamentService
 import com.cwfgw.tournaments.TournamentStatus
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty

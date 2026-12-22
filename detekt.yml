@@ -153,6 +153,10 @@ style:
     active: true
   UnusedVariable:
     active: true
+  StringShouldBeRawString:
+    active: false
+
+standard-library:
   UseCheckNotNull:
     active: true
   UseCheckOrError:

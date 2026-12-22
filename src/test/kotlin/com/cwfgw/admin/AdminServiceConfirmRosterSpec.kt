@@ -11,17 +11,14 @@ import com.cwfgw.seasons.CreateSeasonRequest
 import com.cwfgw.seasons.SeasonRepository
 import com.cwfgw.teams.NewTeam
 import com.cwfgw.teams.TeamRepository
-import com.cwfgw.teams.TeamService
 import com.cwfgw.testing.orFail
 import com.cwfgw.testing.postgresHarness
 import com.cwfgw.testing.testEspnService
 import com.cwfgw.tournamentLinks.TournamentLinkRepository
-import com.cwfgw.tournamentLinks.TournamentLinkService
 import com.cwfgw.tournaments.TournamentRepository
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
-import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.runBlocking
 

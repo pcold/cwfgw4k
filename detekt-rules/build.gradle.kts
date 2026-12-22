@@ -105,11 +105,11 @@ tasks.withType<dev.detekt.gradle.Detekt>().configureEach {
 // The rule resolves types, so it reports nothing — as a green build — without a compile
 // classpath, or on code detekt could not resolve. Mirrors the root module.
 tasks.named<dev.detekt.gradle.Detekt>("detekt") {
-    classpath.setFrom(sourceSets["test"].runtimeClasspath, sourceSets["test"].output)
+    libraries.setFrom(sourceSets["test"].runtimeClasspath, sourceSets["test"].output)
     val analysisOutput = StringBuilder()
     val outputCapture = StandardOutputListener { analysisOutput.append(it) }
     doFirst {
-        check(classpath.files.isNotEmpty()) {
+        check(libraries.files.isNotEmpty()) {
             "detekt has no compile classpath, so every type-resolving rule would be skipped silently"
         }
         logging.addStandardOutputListener(outputCapture)

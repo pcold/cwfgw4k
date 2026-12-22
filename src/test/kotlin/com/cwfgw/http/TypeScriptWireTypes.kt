@@ -35,4 +35,4 @@ internal val UNMODELLED_WIRE_TYPES: Set<String> =
  * A response can be read partially and stay correct, so an omitted key is a decision, recorded here.
  * The spec fails once the wire stops carrying the field, so the excuse cannot outlive it.
  */
-internal val UNMODELLED_WIRE_FIELDS: Map<String, Set<String>> = mapOf()
+internal val UNMODELLED_WIRE_FIELDS: Map<String, Set<String>> = emptyMap()
