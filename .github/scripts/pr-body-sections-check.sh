@@ -123,9 +123,36 @@ strip_html_comments() {
     '
 }
 
+# GitHub renders these as a blank paragraph. LC_ALL=C leaves them outside
+# [[:space:]], so a section that holds only one of them would otherwise pass.
+strip_blank_marks() {
+    sed -e $'s/\xc2\xa0//g' \
+        -e $'s/\xe1\x9a\x80//g' \
+        -e $'s/\xe2\x80\x80//g' \
+        -e $'s/\xe2\x80\x81//g' \
+        -e $'s/\xe2\x80\x82//g' \
+        -e $'s/\xe2\x80\x83//g' \
+        -e $'s/\xe2\x80\x84//g' \
+        -e $'s/\xe2\x80\x85//g' \
+        -e $'s/\xe2\x80\x86//g' \
+        -e $'s/\xe2\x80\x87//g' \
+        -e $'s/\xe2\x80\x88//g' \
+        -e $'s/\xe2\x80\x89//g' \
+        -e $'s/\xe2\x80\x8a//g' \
+        -e $'s/\xe2\x80\x8b//g' \
+        -e $'s/\xe2\x80\xaf//g' \
+        -e $'s/\xe2\x81\x9f//g' \
+        -e $'s/\xe3\x80\x80//g' \
+        -e $'s/\xef\xbb\xbf//g' \
+        -e 's/&nbsp;//g' \
+        -e 's/&#0*160;//g' \
+        -e 's/&#[Xx]0*[Aa]0;//g'
+}
+
 canonicalize() {
     printf '%s\n' "$1" | tr -d '\r' | strip_html_comments \
         | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' \
+        | strip_blank_marks \
         | awk '/^[[:space:]]*$/ { blanks++; next }
             /^\[\/\/\]: #/ { next }
             /^\[[^]]+\]:/ { next }
@@ -178,7 +205,7 @@ heading_index() {
             if (skip_block(line)) { prev = ""; prev_para = 0; next }
             title = atx_title(line)
             if (title != "" && atx_level == 2 && title == heading) { print NR; exit }
-                if (setext_level(line) == 2 && prev_para && indent_rest(prev) == heading) { print NR - 1; exit }
+            if (setext_level(line) == 2 && prev_para && indent_rest(prev) == heading) { print NR - 1; exit }
             prev = line
             prev_para = (line !~ /^[[:space:]]*$/ && title == "")
         }
@@ -210,6 +237,7 @@ if [ ! -f "${template_path}" ]; then
 fi
 
 body="${PR_BODY-}"
+body="${body#$'\xef\xbb\xbf'}"
 template="$(cat "${template_path}")"
 previous_index=0
 for heading in "${required_headings[@]}"; do

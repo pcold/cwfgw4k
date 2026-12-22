@@ -311,6 +311,34 @@ br_only=$'## Why\n\n<br>\n\n## What changed\n\nChanged.\n\n## Scope\n\nIn.\n\n##
 expect_out 1 "a section whose only content is a br tag is empty" "section 'Why' is empty." \
     run_check "${br_only}"
 
+bom_body=$'\xef\xbb\xbf'"$(filled_body)"
+expect_out 0 "a leading UTF-8 BOM does not hide Why" "Pull request body sections OK." \
+    run_check "${bom_body}"
+
+nbsp_only="$(replace_section "${filled}" "Why" $'\xc2\xa0')"
+expect_out 1 "a Why section filled only with NBSP is empty" "section 'Why' is empty." \
+    run_check "${nbsp_only}"
+
+nbsp_entity="$(replace_section "${filled}" "Why" '&nbsp;')"
+expect_out 1 "a Why section filled only with an nbsp entity is empty" "section 'Why' is empty." \
+    run_check "${nbsp_entity}"
+
+nbsp_decimal="$(replace_section "${filled}" "Why" '&#0160;')"
+expect_out 1 "a Why section filled only with a decimal nbsp entity is empty" "section 'Why' is empty." \
+    run_check "${nbsp_decimal}"
+
+nbsp_upper="$(replace_section "${filled}" "Why" '&NBSP;')"
+expect_out 0 "an unknown NBSP entity still fills Why" "Pull request body sections OK." \
+    run_check "${nbsp_upper}"
+
+zwsp_only="$(replace_section "${filled}" "Why" $'\xe2\x80\x8b')"
+expect_out 1 "a Why section filled only with a zero-width space is empty" "section 'Why' is empty." \
+    run_check "${zwsp_only}"
+
+nbsp_in_prose="$(replace_section "${filled}" "Why" $'Need a briefing.\xc2\xa0')"
+expect_out 0 "NBSP beside real prose still fills Why" "Pull request body sections OK." \
+    run_check "${nbsp_in_prose}"
+
 backtick_info=$'```foo`bar\n## Why\n\nReason.\n\n## What changed\n\nChanged.\n\n## Scope\n\nIn.\n\n## Blast Radius\n\nCI.\n\n## Verification\n\nRan.\n\n## Review\n\nLooked.\n'
 expect_out 0 "a backtick in a fence info string is not a fence" "Pull request body sections OK." \
     run_check "${backtick_info}"
