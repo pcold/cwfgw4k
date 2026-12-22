@@ -9,7 +9,6 @@ import com.cwfgw.espn.FakeEspnClient
 import com.cwfgw.golfers.FakeGolferRepository
 import com.cwfgw.golfers.Golfer
 import com.cwfgw.golfers.GolferId
-import com.cwfgw.golfers.GolferService
 import com.cwfgw.leagues.LeagueId
 import com.cwfgw.result.Result
 import com.cwfgw.scoring.FakeScoringRepository
@@ -21,13 +20,11 @@ import com.cwfgw.seasons.FakeSeasonRepository
 import com.cwfgw.seasons.SeasonId
 import com.cwfgw.teams.FakeTeamRepository
 import com.cwfgw.teams.TeamId
-import com.cwfgw.teams.TeamService
 import com.cwfgw.testing.FakeTransactor
 import com.cwfgw.testing.noopTransactionContext
 import com.cwfgw.testing.orFail
 import com.cwfgw.testing.testEspnService
 import com.cwfgw.tournamentLinks.FakeTournamentLinkRepository
-import com.cwfgw.tournamentLinks.TournamentLinkService
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly

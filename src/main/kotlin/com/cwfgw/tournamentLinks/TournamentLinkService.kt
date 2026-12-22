@@ -1,6 +1,5 @@
 package com.cwfgw.tournamentLinks
 
-import com.cwfgw.db.TransactionContext
 import com.cwfgw.db.Transactor
 import com.cwfgw.db.WriteTransactionContext
 import com.cwfgw.golfers.CreateGolferRequest
