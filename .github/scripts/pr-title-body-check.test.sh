@@ -101,7 +101,7 @@ reject_body "the template with CRLF" "${template_body//$'\n'/$'\r\n'}"
 reject_body "the template with trailing spaces" "$(printf '%s\n' "${template_body}" | sed 's/$/   /')"
 reject_body "the template with every box ticked" "${template_body//\[ \]/[x]}"
 reject_body "the template with a placeholder rewritten" \
-    "${template_body/What changed, and why./Wrote the summary here.}"
+    "${template_body/Why does this change exist?/Wrote the summary here.}"
 reject_body "the template with a blank line doubled" \
     "${template_body//$'\n\n'/$'\n\n\n'}"
 reject_body "whitespace" $'  \n\t\n'
@@ -114,7 +114,7 @@ filled="$(
         BEGIN { inserted = 0 }
         {
             print
-            if (!inserted && $0 == "## Summary") {
+            if (!inserted && $0 == "## Why") {
                 print ""
                 print "Added a title check so an empty description fails."
                 inserted = 1
@@ -122,7 +122,7 @@ filled="$(
         }
     '
 )"
-expect_out 0 "a sentence after the summary heading" "Pull request title and body OK." \
+expect_out 0 "a sentence after the Why heading" "Pull request title and body OK." \
     run_check "CWF-1: Describe the change" "${filled}"
 expect_out 0 "prose with no template around it" "Pull request title and body OK." \
     run_check "CWF-1: Describe the change" "Added the check and ran the script tests."

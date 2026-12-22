@@ -1,0 +1,45 @@
+name: PR body sections
+
+# The template names six sections a reviewer reads. A heading followed only
+# by whitespace, HTML comments, or the template placeholder does not count.
+#
+# `edited` is not in the default pull_request types, and a body fix has to
+# re-run this check. The body is untrusted, so it is passed through the
+# environment and never interpolated into a run script.
+#
+# Dependabot is exempt: its body is a changelog, and its title is rewritten
+# after open by a token whose edit does not start a new run.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: pr-body-sections-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  sections:
+    name: PR body sections
+    if: ${{ github.event.pull_request.user.login != 'dependabot[bot]' && !startsWith(github.head_ref, 'dependabot/') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Does a missing or empty template section still fail?
+        run: .github/scripts/pr-body-sections-check.test.sh
+
+      - name: Validate this pull request body
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+        run: .github/scripts/pr-body-sections-check.sh
