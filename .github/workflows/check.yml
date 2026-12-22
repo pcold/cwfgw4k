@@ -122,6 +122,10 @@ jobs:
         if: steps.need.outputs.needed != 'false'
         run: .github/scripts/pr-title-body-check.test.sh
 
+      - name: Does a missing or empty template section still fail?
+        if: steps.need.outputs.needed != 'false'
+        run: .github/scripts/pr-body-sections-check.test.sh
+
       - name: Does a placeholder commit subject still fail?
         if: steps.need.outputs.needed != 'false'
         run: .github/scripts/commit-subject-guard.test.sh
