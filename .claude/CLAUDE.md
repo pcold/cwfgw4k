@@ -1,20 +1,5 @@
 # Code Style Guide
 
-## Agent kickoff
-
-Start every coding session with `/poteto-mode` as the very first text of the
-prompt. `/poteto-mode` only takes effect when it is the very first text of a
-prompt. A line like "Run /poteto-mode. You are..." is just text and does
-nothing.
-
-Use prove-it-works. On a risky diff, run blast-radius and interrogate.
-
-Fill in every section of `.github/pull_request_template.md`. Before opening a
-pull request, run blast-radius and then the Opening a PR playbook to fill in
-the template.
-
-The same kickoff is in [`AGENTS.md`](../AGENTS.md).
-
 Code hygiene is of the utmost importance. You should generally follow the
 principles of clean code. This document uses **MUST**, **MUST NOT**, **SHOULD**,
 **SHOULD NOT**, and **MAY** in the RFC 2119 sense. Deviations from **MUST** rules
@@ -492,3 +477,5 @@ When an AI assistant generates code against this guide:
   them again.
 - When the user asks to review a change locally first, AI **MUST** stage or
   commit it and stop before pushing. The push waits for their word.
+
+Working rules for coding sessions live in [AGENTS.md](../AGENTS.md).
