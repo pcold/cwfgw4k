@@ -478,4 +478,6 @@ When an AI assistant generates code against this guide:
 - When the user asks to review a change locally first, AI **MUST** stage or
   commit it and stop before pushing. The push waits for their word.
 
-Working rules for coding sessions live in [AGENTS.md](../AGENTS.md).
+Working rules for coding sessions live in [`poteto-mode.md`](poteto-mode.md). Session start prints [AGENTS.md](../AGENTS.md), which points at that file.
+
+@poteto-mode.md
