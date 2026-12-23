@@ -33,6 +33,10 @@ current head and every check is green. It then reports and ends. If something
 it cannot fix blocks it, it reports the blocker and ends. It never merges. A
 human merges.
 
+The exception is a run that the user starts with
+[`parallel-tickets`](.claude/skills/parallel-tickets/SKILL.md). That skill
+splits these steps between a coordinator and its agents.
+
 ### Starting a session
 
 Start the session in the background and wait for it to end. Do not poll it,
@@ -45,7 +49,9 @@ Run it on Opus, signed in with the Claude Code subscription login. Never set
 ## How to work
 
 Match the task to a playbook: investigation, bug fix, feature, refactoring,
-or opening a pull request.
+or opening a pull request. The playbooks, blast-radius, and interrogate come
+from the pstack plugin. If the Skill tool refuses one, read its file in the
+plugin and follow it.
 
 Use prove-it-works. Verify against the real artifact, not a proxy, a
 self-report, or "it compiles".
@@ -73,14 +79,15 @@ Nothing is pushed until these have run on the branch diff, in this order:
    is risky when it touches a migration, auth, money, an API contract, or
    scoring.
 4. Have a separate session or agent that did not write the code review the
-   final diff with the prompt in `.github/workflows/claude-review.yml`. Repeat
-   this step after each batch of CI review fixes.
+   final diff with the prompt in `.github/workflows/claude-review.yml`.
 
 ## Verification gate
 
 The gate is `./gradlew check --rerun-tasks` and every
 `.github/scripts/*.test.sh`. The branch tip must pass both before each push.
-**Verification** in the style guide says how to read the result.
+**Verification** in the style guide says how to read the result. Step 5 of
+[`resolve-reviews`](.claude/skills/resolve-reviews/SKILL.md) has the one
+exception, for a prose fix made after the gate ran.
 
 ## Pull requests
 
@@ -118,12 +125,15 @@ the size check fails, split the change or report it.
 Repeat these steps until the session is done:
 
 1. Wait with a command that blocks, such as `gh pr checks <number> --watch`.
+   The review run removes the `re-review` label when it ends. While the label
+   is on, the verdict you see is the old one.
 2. Fix every red check, and every DEFECT and NEEDS JUSTIFICATION finding in
-   the Automated PR review. NITs are optional.
-3. Push the fixes as new commits.
-4. Reply on the thread of each finding, then resolve the thread. Start the
-   reply with `⛳ <user>:`, where `<user>` is the part of the branch name
-   before the first slash.
+   the Automated PR review. If a finding is wrong, decline it with a reason
+   instead. NITs are optional.
+3. Repeat local review step 4 and the verification gate, then push the fixes
+   as new commits.
+4. Reply on the thread of each finding with the fix or the reason, then
+   resolve the thread. Start the reply with `⛳ <user>:`, where `<user>` is the
+   part of the branch name before the first slash.
 5. Add the `re-review` label, because a push alone starts no review. Step 6 of
-   [`resolve-reviews`](.claude/skills/resolve-reviews/SKILL.md) has the
-   command.
+   `resolve-reviews` has the command.
