@@ -7,6 +7,8 @@ import kotlinx.serialization.Serializable
 /**
  * Each created golfer is listed once, under its most severe kind: one that twins a rostered surname is in
  * [rosteredSurnameTwins], not [createdGolfers]. A competitor that ends up with a result row is never unplaced.
+ *
+ * Stored on its tournament's row, so a field added here or to [Golfer] needs a default for older rows to decode.
  */
 @Serializable
 data class EspnImportWarnings(

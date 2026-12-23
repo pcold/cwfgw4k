@@ -30,7 +30,19 @@ class TournamentOpsService(
     private val espnService: EspnService,
     private val tx: Transactor,
 ) {
-    suspend fun finalizeAndReport(tournamentId: TournamentId): Result<FinalizedTournament, TournamentOpsError> {
+    suspend fun finalizeAndReport(tournamentId: TournamentId): Result<FinalizedTournament, TournamentOpsError> =
+        fetchAndFinalize(tournamentId) { _, _ -> true }
+
+    /** Checked under the lock, since a reset that turns auto-finalize off can commit after the read that asked. */
+    suspend fun autoFinalize(tournamentId: TournamentId): Result<FinalizedTournament, TournamentOpsError> =
+        fetchAndFinalize(tournamentId) { locked, events ->
+            locked.isAutoFinalized && findLinkedEvent(events, locked)?.completed == true
+        }
+
+    private suspend fun fetchAndFinalize(
+        tournamentId: TournamentId,
+        isAllowed: (Tournament, List<EspnTournament>) -> Boolean,
+    ): Result<FinalizedTournament, TournamentOpsError> {
         val tournament =
             tx.read { tournamentRepository.findById(tournamentId) }
                 ?: return Result.Err(TournamentOpsError.TournamentNotFound(tournamentId))
@@ -40,7 +52,7 @@ class TournamentOpsService(
                 .getOrElse { return Result.Err(TournamentOpsError.UpstreamUnavailable(it.failure)) }
 
         return try {
-            tx.update { finalizeLockedIn(tournamentId, fetchedFor = tournament.startDate, events) }
+            tx.update { finalizeLockedIn(tournamentId, fetchedFor = tournament.startDate, events, isAllowed) }
         } catch (aborted: FinalizeAborted) {
             log.warn(aborted) { "Finalize of '${tournament.name}' rolled back: ${aborted.error}" }
             Result.Err(aborted.error)
@@ -56,6 +68,7 @@ class TournamentOpsService(
         tournamentId: TournamentId,
         fetchedFor: LocalDate,
         events: List<EspnTournament>,
+        isAllowed: (Tournament, List<EspnTournament>) -> Boolean,
     ): Result<FinalizedTournament, TournamentOpsError> {
         val tournament =
             tournamentRepository.findByIdForUpdate(tournamentId)
@@ -69,6 +82,10 @@ class TournamentOpsService(
             return Result.Err(TournamentOpsError.StartDateChanged(fetchedFor, tournament.startDate))
         }
 
+        if (!isAllowed(tournament, events)) {
+            return Result.Err(TournamentOpsError.NotAutoFinalizable(tournamentId))
+        }
+
         val blocking = tournamentRepository.findEarlierUnfinalized(tournament)
         if (blocking.isNotEmpty()) {
             return Result.Err(TournamentOpsError.OutOfOrder(TournamentOpsError.Action.Finalize, blocking))
@@ -76,6 +93,7 @@ class TournamentOpsService(
 
         log.info { "Finalizing tournament '${tournament.name}' (${tournament.id.value})..." }
         val imported = persistEspnEventsIn(tournament, events)
+        imported.warnings.forEach { tournamentRepository.storeImportWarnings(it) }
         // The import completes each match, which its own finalize then refuses: a match not scored here stays
         // unscored until a reset.
         (imported.matches + tournament).forEach { scoreIn(it) }
@@ -94,7 +112,10 @@ class TournamentOpsService(
         scoringService.calculateScoresIn(tournament.seasonId, tournament.id)
             .getOrElse { throw FinalizeAborted(it.toOpsError(tournament)) }
 
-    suspend fun resetTournament(tournamentId: TournamentId): Result<Tournament, TournamentOpsError> =
+    suspend fun resetTournament(
+        tournamentId: TournamentId,
+        autoFinalize: Boolean = true,
+    ): Result<Tournament, TournamentOpsError> =
         tx.update {
             // Finalize locks before its upserts; this must match: the reverse order deadlocks the two.
             val tournament =
@@ -109,11 +130,7 @@ class TournamentOpsService(
             log.info { "Resetting tournament '${tournament.name}' (${tournament.id.value})..." }
             scoringRepository.deleteByTournament(tournamentId)
             tournamentRepository.deleteResultsByTournament(tournamentId)
-            val updated =
-                tournamentRepository.update(
-                    tournamentId,
-                    UpdateTournamentRequest(status = TournamentStatus.Upcoming),
-                )
+            val updated = tournamentRepository.reset(tournamentId, autoFinalize = autoFinalize)
             log.info { "Reset complete for '${tournament.name}'" }
             Result.Ok(updated ?: tournament)
         }
@@ -122,12 +139,22 @@ class TournamentOpsService(
      * Reset refuses a tournament with any completed one after it, so it accepts exactly the completed ones on the
      * latest completed start date. That restates [findLaterCompleted]; the spec resetting each listed one holds them.
      */
-    suspend fun listResettable(seasonId: SeasonId): List<Tournament> =
+    suspend fun listResettable(seasonId: SeasonId): List<Tournament> = tx.read { findResettableIn(seasonId) }
+
+    /** Only while a reset is accepted can an admin act on a warning, so it goes once a later tournament finalizes. */
+    suspend fun listImportWarnings(seasonId: SeasonId): List<EspnImportWarnings> =
         tx.read {
-            val completed = TournamentFilter(seasonId = seasonId, statuses = setOf(TournamentStatus.Completed))
-            val latestStart = tournamentRepository.findAll(completed).lastOrNull()?.startDate
-            latestStart?.let { tournamentRepository.findAll(completed.copy(startsOn = it)) }.orEmpty()
+            val resettable = findResettableIn(seasonId).map { it.id }
+            val stored = tournamentRepository.getImportWarnings(resettable)
+            resettable.mapNotNull { stored[it] }
         }
+
+    context(ctx: TransactionContext)
+    private fun findResettableIn(seasonId: SeasonId): List<Tournament> {
+        val completed = TournamentFilter(seasonId = seasonId, statuses = setOf(TournamentStatus.Completed))
+        val latestStart = tournamentRepository.findAll(completed).lastOrNull()?.startDate
+        return latestStart?.let { tournamentRepository.findAll(completed.copy(startsOn = it)) }.orEmpty()
+    }
 
     context(ctx: WriteTransactionContext)
     private fun persistEspnEventsIn(

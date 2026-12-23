@@ -28,6 +28,7 @@ import com.cwfgw.testing.testEspnService
 import com.cwfgw.tournamentLinks.TournamentLinkRepository
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import java.time.LocalDate
 
@@ -86,6 +87,20 @@ class TournamentFinalizeImportWarningsSpec : FunSpec({
                         ),
                 ),
             )
+    }
+
+    test("listImportWarnings answers what a finalize reported until a reset deletes what it imported") {
+        val (seasonId, _) = tx.update { seedRosteredSeason() }
+        val zurich = tx.update { seedTournament(seasonId, "Zurich Classic", ZURICH_ESPN_ID) }
+        val field = listOf(finisher(espnId = "9999", name = "Rasmus Hojgaard", position = 1))
+        val ops = opsService(tx, listOf(event(ZURICH_ESPN_ID, field)))
+
+        val finalized = ops.finalizeAndReport(zurich).orFail()
+
+        finalized.importWarnings.single().rosteredSurnameTwins shouldHaveSize 1
+        ops.listImportWarnings(seasonId) shouldBe finalized.importWarnings
+        ops.resetTournament(zurich).orFail()
+        ops.listImportWarnings(seasonId).shouldBeEmpty()
     }
 
     test("a created golfer whose rostered namesake has its own result in the event is created, not a twin") {
@@ -161,8 +176,10 @@ class TournamentFinalizeImportWarningsSpec : FunSpec({
                 event(VALSPAR_ESPN_ID, listOf(finisher(espnId = "4410", name = "Nicolai Højgaard", position = 1))),
             )
 
-        val finalized = opsService(tx, scoreboard).finalizeAndReport(unlinked).orFail()
+        val ops = opsService(tx, scoreboard)
+        val finalized = ops.finalizeAndReport(unlinked).orFail()
 
+        ops.listImportWarnings(seasonId) shouldBe finalized.importWarnings
         val twin = RosteredSurnameTwin(created = tx.createdGolfer("9999"), rostered = listOf(roster.nicolaiHojgaard))
         finalized.importWarnings shouldBe
             listOf(

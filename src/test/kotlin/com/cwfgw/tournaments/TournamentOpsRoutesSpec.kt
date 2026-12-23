@@ -397,6 +397,32 @@ class TournamentOpsRoutesSpec : FunSpec({
         }
     }
 
+    listOf("" to true, "?auto_finalize=true" to true, "?auto_finalize=false" to false).forEach { (query, expected) ->
+        test("POST /api/v1/tournaments/{id}/reset$query leaves the tournament's auto-finalize flag $expected") {
+            val masters =
+                tournament(MASTERS_ID, "The Masters", "2026-04-09", status = TournamentStatus.Completed)
+                    .copy(autoFinalize = !expected)
+            val tournaments = FakeTournamentRepository(initial = listOf(masters))
+            authenticatedApiTest({ tournamentRepository = tournaments }) { client ->
+                client.post("/api/v1/tournaments/${MASTERS_ID.value}/reset$query").status shouldBe HttpStatusCode.OK
+
+                val reset = with(noopTransactionContext) { tournaments.findById(MASTERS_ID) }
+                reset shouldBe masters.copy(status = TournamentStatus.Upcoming, autoFinalize = expected)
+            }
+        }
+    }
+
+    test("POST /api/v1/tournaments/{id}/reset returns 400 for an auto_finalize that is not a boolean") {
+        val masters = tournament(MASTERS_ID, "The Masters", "2026-04-09", status = TournamentStatus.Completed)
+        val tournaments = FakeTournamentRepository(initial = listOf(masters))
+        authenticatedApiTest({ tournamentRepository = tournaments }) { client ->
+            val response = client.post("/api/v1/tournaments/${MASTERS_ID.value}/reset?auto_finalize=no")
+
+            response.status shouldBe HttpStatusCode.BadRequest
+            with(noopTransactionContext) { tournaments.findById(MASTERS_ID) } shouldBe masters
+        }
+    }
+
     test("POST /api/v1/tournaments/{id}/reset is refused when a later tournament is already completed") {
         val sony = tournament(SONY_ID, "Sony Open", "2026-01-15", status = TournamentStatus.Completed)
         val masters = tournament(MASTERS_ID, "The Masters", "2026-04-09", status = TournamentStatus.Completed)

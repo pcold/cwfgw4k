@@ -790,6 +790,7 @@ internal fun buildLivePreviewForEvent(
             isTeamEvent = isTeamEvent,
             leaderboard = buildLivePreviewLeaderboard(matchedCompetitors, unstarted, ctx.teams, ctx.rosters),
             fieldGolferIds = fieldGolferIds,
+            completed = event.completed,
         ),
     )
 }

@@ -2,7 +2,9 @@ package com.cwfgw.tournaments
 
 import com.cwfgw.db.TransactionContext
 import com.cwfgw.db.WriteTransactionContext
+import com.cwfgw.espn.EspnImportWarnings
 import com.cwfgw.golfers.GolferId
+import com.cwfgw.http.appJson
 import com.cwfgw.seasons.SeasonId
 import com.cwfgw.testing.POSTGRES_UUID_ORDER
 import com.cwfgw.testing.fakeTableOf
@@ -37,6 +39,9 @@ class FakeTournamentRepository(
 
     /** Encoded as Postgres holds them, so a read rebuilds each card the way the Jooq repository's does. */
     private val storedScorecards = fakeTableOf<TournamentResultId, String>()
+
+    /** @see storedScorecards */
+    private val storedImportWarnings = fakeTableOf<TournamentId, String>()
 
     init {
         initial.forEach { tournaments[it.id] = it }
@@ -127,6 +132,30 @@ class FakeTournamentRepository(
         return updated
     }
 
+    context(ctx: WriteTransactionContext)
+    override fun reset(
+        id: TournamentId,
+        autoFinalize: Boolean,
+    ): Tournament? {
+        val current = tournaments[id] ?: return null
+        val updated = current.copy(status = TournamentStatus.Upcoming, autoFinalize = autoFinalize)
+        tournaments[id] = updated
+        storedImportWarnings.remove(id)
+        return updated
+    }
+
+    context(ctx: WriteTransactionContext)
+    override fun storeImportWarnings(warnings: EspnImportWarnings) {
+        if (tournaments[warnings.tournamentId] == null) return
+        storedImportWarnings[warnings.tournamentId] = appJson.encodeToString(warnings)
+    }
+
+    context(ctx: TransactionContext)
+    override fun getImportWarnings(ids: Collection<TournamentId>): Map<TournamentId, EspnImportWarnings> =
+        ids.mapNotNull { storedImportWarnings[it] }
+            .map { appJson.decodeFromString<EspnImportWarnings>(it) }
+            .associateBy { it.tournamentId }
+
     context(ctx: TransactionContext)
     override fun getResults(tournamentId: TournamentId): List<TournamentResult> =
         results.values
@@ -199,7 +228,10 @@ class FakeTournamentRepository(
     context(ctx: WriteTransactionContext)
     override fun resetSeasonTournaments(seasonId: SeasonId): Int {
         val matching = tournaments.values.filter { it.seasonId == seasonId }
-        matching.forEach { tournaments[it.id] = it.copy(status = TournamentStatus.Upcoming) }
+        matching.forEach {
+            tournaments[it.id] = it.copy(status = TournamentStatus.Upcoming)
+            storedImportWarnings.remove(it.id)
+        }
         return matching.size
     }
 
