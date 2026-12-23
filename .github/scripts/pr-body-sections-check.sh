@@ -18,6 +18,29 @@ function indent_rest(text,    n) {
     while (n < 3 && substr(text, n + 1, 1) == " ") n++
     return substr(text, n + 1)
 }
+function leading_spaces(text,    n) {
+    n = 0
+    while (substr(text, n + 1, 1) == " ") n++
+    return n
+}
+function list_content_start(text,    i, digits, ch) {
+    i = 0
+    while (substr(text, i + 1, 1) == " ") i++
+    ch = substr(text, i + 1, 1)
+    if (ch == "-" || ch == "*" || ch == "+") {
+        i++
+    } else {
+        digits = 0
+        while (substr(text, i + 1, 1) ~ /^[0-9]$/) { i++; digits++ }
+        if (digits < 1 || digits > 9) return 0
+        ch = substr(text, i + 1, 1)
+        if (ch != "." && ch != ")") return 0
+        i++
+    }
+    if (substr(text, i + 1, 1) != " ") return 0
+    while (substr(text, i + 1, 1) == " ") i++
+    return i
+}
 function fence_run(text,    rest, ch, n) {
     rest = indent_rest(text); ch = substr(rest, 1, 1)
     if (ch != "`" && ch != "~") return 0
@@ -34,6 +57,12 @@ function fence_closes(text,    n, rest) {
     rest = fence_info
     sub(/^[[:space:]]+/, "", rest); sub(/[[:space:]]+$/, "", rest)
     return rest == ""
+}
+function open_fence(text,    n) {
+    n = fence_run(text)
+    if (n < 3) return 0
+    in_fence = 1; open_char = fence_char; open_len = n
+    return 1
 }
 function html_tag(text,    rest, tag) {
     rest = tolower(indent_rest(text))
@@ -78,11 +107,30 @@ function skip_block(line) {
         return 1
     }
     if (in_fence) {
-        if (fence_closes(line)) in_fence = 0
+        # A list-item fence ends when a non-blank line leaves the item, even
+        # with no closer, so a later heading is still a heading.
+        if (list_content_indent > 0 && line !~ /^[[:space:]]*$/ && leading_spaces(line) < list_content_indent) {
+            in_fence = 0
+            list_content_indent = 0
+        } else {
+            if (list_content_indent > 0) {
+                if (leading_spaces(line) >= list_content_indent && fence_closes(substr(line, list_content_indent + 1))) {
+                    in_fence = 0
+                    list_content_indent = 0
+                }
+            } else if (fence_closes(line)) {
+                in_fence = 0
+            }
+            return 1
+        }
+    }
+    list_marker = list_content_start(line)
+    if (list_marker > 0 && open_fence(substr(line, list_marker + 1))) {
+        list_content_indent = list_marker
         return 1
     }
-    if (fence_run(line) >= 3) {
-        in_fence = 1; open_char = fence_char; open_len = fence_run(line)
+    if (open_fence(line)) {
+        list_content_indent = 0
         return 1
     }
     html_mode = html_mode_for(line)
@@ -99,7 +147,7 @@ one_line() { printf '%s' "$1" | tr -d '\n\r'; }
 
 strip_html_comments() {
     awk "${markdown_awk}"'
-        BEGIN { in_comment = 0; in_fence = 0; html_mode = "" }
+        BEGIN { in_comment = 0; in_fence = 0; html_mode = ""; list_content_indent = 0 }
         {
             trimmed = $0; sub(/[[:space:]]+$/, "", trimmed)
             if (skip_block(trimmed)) { print; next }
@@ -172,7 +220,7 @@ normalize_markdown() { printf '%s\n' "$1" | tr -d '\r' | strip_html_comments; }
 
 extract_section() {
     normalize_markdown "$1" | awk -v heading="$2" "${markdown_awk}"'
-        BEGIN { grab = 0; done = 0; in_fence = 0; html_mode = ""; prev = ""; prev_para = 0 }
+        BEGIN { grab = 0; done = 0; in_fence = 0; html_mode = ""; list_content_indent = 0; prev = ""; prev_para = 0 }
         {
             if (done) next
             line = $0; sub(/[[:space:]]+$/, "", line)
@@ -200,7 +248,7 @@ extract_section() {
 
 heading_index() {
     normalize_markdown "$1" | awk -v heading="$2" "${markdown_awk}"'
-        BEGIN { found = 0; in_fence = 0; html_mode = ""; prev = ""; prev_para = 0 }
+        BEGIN { found = 0; in_fence = 0; html_mode = ""; list_content_indent = 0; prev = ""; prev_para = 0 }
         {
             if (found) next
             line = $0; sub(/[[:space:]]+$/, "", line)
