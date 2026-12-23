@@ -61,6 +61,9 @@ pull requests to issues one to one.
 
 ## Git
 
+Start each ticket in a new worktree with `bin/ticket-worktree`. It branches
+from the latest `origin/main`. Name the branch what Linear gives the issue.
+
 Never push to `main`. Never amend a commit. After the first push, only add
 commits: never rebase, and never force-push. Merge the base branch in only
 when GitHub shows that the pull request conflicts with it.
@@ -79,7 +82,8 @@ Nothing is pushed until these have run on the branch diff, in this order:
    is risky when it touches a migration, auth, money, an API contract, or
    scoring.
 4. Have a separate session or agent that did not write the code review the
-   final diff with the prompt in `.github/workflows/claude-review.yml`.
+   final diff with the prompt in `.github/workflows/claude-review.yml`. Before
+   the pull request exists, the diff is `git diff <base>...HEAD`.
 
 ## Verification gate
 
@@ -133,7 +137,8 @@ Repeat these steps until the session is done:
 3. Repeat local review step 4 and the verification gate, then push the fixes
    as new commits.
 4. Reply on the thread of each finding with the fix or the reason, then
-   resolve the thread. Start the reply with `⛳ <user>:`, where `<user>` is the
-   part of the branch name before the first slash.
+   resolve the thread with the GraphQL mutation `resolveReviewThread`. Start
+   the reply with `⛳ <user>:`, where `<user>` is the part of the branch name
+   before the first slash.
 5. Add the `re-review` label, because a push alone starts no review. Step 6 of
    `resolve-reviews` has the command.
