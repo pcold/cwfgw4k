@@ -37,7 +37,7 @@ sealed interface TournamentOpsError {
      */
     data class TournamentFinalized(val id: TournamentId) : TournamentOpsError
 
-    /** Auto-finalize only: under the lock, the tournament is an admin's to finalize or ESPN has not completed it. */
+    /** Auto-finalize only: under the lock, the tournament is an admin's or ESPN does not list it as completed. */
     data class NotAutoFinalizable(val id: TournamentId) : TournamentOpsError
 
     /** ESPN was unreachable (or returned non-2xx) during the import step of finalize. */

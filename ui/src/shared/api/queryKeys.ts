@@ -182,7 +182,7 @@ function invalidateEach(queryClient: QueryClient, stale: readonly SeasonScopedKe
 }
 
 /**
- * For a write that stores, deletes or finalizes scores. `golferHistory`, `resettableTournaments` and
+ * For a client write that stores, deletes or finalizes scores. `golferHistory`, `resettableTournaments` and
  * `importWarnings` go stale after these alone: they read results and finalized tournaments, and no
  * team, roster or link row.
  */

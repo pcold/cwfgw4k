@@ -50,7 +50,6 @@ private fun linked(name: String): Tournament =
         createdAt = Instant.EPOCH,
     )
 
-/** Nothing launched runs until [runHeld], so a spec sees what a request started before any of it has happened. */
 private class HeldDispatcher : CoroutineDispatcher() {
     private val held = ConcurrentLinkedQueue<Runnable>()
     val waiting: Int get() = held.size

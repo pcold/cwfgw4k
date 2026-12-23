@@ -248,9 +248,9 @@ data class WeeklyReport(
     /** Set only when the live overlay matched an ESPN event nobody has teed off, listed field or not. */
     val awaitingTeeOff: Boolean = false,
     /**
-     * No live read finalizes this tournament, so an admin must.
-     * No earlier tournament in the season is unfinalized, by finalize's own guard. False unless a builder asks, so a
-     * report that never does offers no finalize; off the wire, where [finalizable] carries it.
+     * No live read finalizes this tournament, and finalize's own guard finds no earlier one unfinalized. False
+     * unless a builder asks, so a report that never does offers no finalize; off the wire, where [finalizable]
+     * carries it.
      */
     @Transient val awaitsAdminFinalize: Boolean = false,
 ) {

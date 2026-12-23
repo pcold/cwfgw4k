@@ -685,6 +685,27 @@ describe('ScoreboardPage', () => {
       });
     });
 
+    it("hides a manual finalize's own warnings too once the admin's session ends", async () => {
+      mockSignedIn('admin');
+      finalizeMock.mockResolvedValue(finalizedWith([twinWarnings]));
+
+      const user = userEvent.setup();
+      renderWithProviders(
+        <>
+          <ScoreboardPage />
+          <LogOutButton />
+        </>,
+        { withAuthProvider: true, withMyTeamProvider: true },
+      );
+      await user.click(await screen.findByRole('button', { name: /Finalize Results/i }));
+      await screen.findByRole('region', { name: 'ESPN import warnings' });
+      await user.click(screen.getByRole('button', { name: 'Log out' }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole('region', { name: 'ESPN import warnings' })).not.toBeInTheDocument();
+      });
+    });
+
     it('gives way to the warnings of a manual finalize, and returns on another tournament', async () => {
       mockSignedIn('admin');
       importWarningsMock.mockResolvedValue([storedWarnings]);

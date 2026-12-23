@@ -76,11 +76,10 @@ interface TournamentRepository {
         autoFinalize: Boolean,
     ): Tournament?
 
-    /** Replaces whatever the last import into the same tournament stored. */
     context(ctx: WriteTransactionContext)
     fun storeImportWarnings(warnings: EspnImportWarnings)
 
-    /** Leaves out a tournament nothing was imported into since its last reset. */
+    /** Leaves out a tournament with none stored: never imported, reset since, or finalized before they were kept. */
     context(ctx: TransactionContext)
     fun getImportWarnings(ids: Collection<TournamentId>): Map<TournamentId, EspnImportWarnings>
 

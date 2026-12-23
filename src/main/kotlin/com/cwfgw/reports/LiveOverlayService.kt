@@ -127,7 +127,7 @@ class LiveOverlayService(
                     overlayPriorLivePreview(acc, matched, rules)
                 }
 
-        return when (val selected = fetchPreview(previewCtx, selectedTournament)) {
+        return when (val selected = previewAndRequestFinalize(previewCtx, selectedTournament)) {
             is Result.Ok -> mergeLiveData(withPrior, listOf(selected.value), rules)
             is Result.Err -> {
                 logIfUnavailable(selected.error, "live overlay $tournamentId")
@@ -144,16 +144,12 @@ class LiveOverlayService(
         tournament: Tournament,
         context: String,
     ): EspnLivePreview? =
-        fetchPreview(previewCtx, tournament).getOrElse { error ->
+        previewAndRequestFinalize(previewCtx, tournament).getOrElse { error ->
             logIfUnavailable(error, context)
             null
         }
 
-    /**
-     * Every preview comes through here, so a finished tournament is asked for whichever report shows it. Only the
-     * season's earliest is, since finalize refuses a later one until that has committed.
-     */
-    private suspend fun fetchPreview(
+    private suspend fun previewAndRequestFinalize(
         previewCtx: LivePreviewContext,
         tournament: Tournament,
     ): Result<EspnLivePreview, LivePreviewError> {

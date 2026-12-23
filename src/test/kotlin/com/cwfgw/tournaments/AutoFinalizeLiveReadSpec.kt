@@ -222,7 +222,6 @@ private fun once(action: suspend () -> Unit): suspend () -> Unit {
     return { if (done.compareAndSet(false, true)) action() }
 }
 
-/** One server instance as a live read sees it. [finalizeClient] fails the finalize without failing the read. */
 private class LiveApp(
     tx: Transactor,
     private val event: Tournament,
@@ -240,20 +239,20 @@ private class LiveApp(
 
     suspend fun view(): WeeklyReport = reports.getReport(event.seasonId, event.id, live = true).orFail()
 
-    suspend fun awaitFinalize() = withTimeout(JOB_DEADLINE) { finalizeTx.updated.await() }
+    suspend fun awaitFinalize() = withTimeout(JOB_DEADLINE) { finalizeTx.ended.await() }
 }
 
-/** [updated] completes once a write transaction has ended, whichever way: finalize opens exactly one. */
+/** [ended] completes on a rollback too. It fires once, as a finalize opens exactly one write transaction. */
 private class SignallingTransactor(
     private val delegate: Transactor,
 ) : Transactor by delegate {
-    val updated = CompletableDeferred<Unit>()
+    val ended = CompletableDeferred<Unit>()
 
     override suspend fun <A> update(block: context(WriteTransactionContext) () -> A): A =
         try {
             delegate.update(block)
         } finally {
-            updated.complete(Unit)
+            ended.complete(Unit)
         }
 }
 
@@ -339,7 +338,6 @@ private fun reportService(
         tx = tx,
     )
 
-/** What a finalize wrote, without the row ids and timestamps a second one writes afresh. */
 private data class Outcome(
     val tournament: Tournament,
     val results: List<TournamentResult>,
@@ -376,7 +374,6 @@ private fun CapturedLogs.finalizeWarnings(): List<String> =
         .map { it.formattedMessage }
         .filter { it.startsWith("cwfgw4k.finalize") }
 
-/** The runner-up has no golfer row, so the import creates one: a write a refused finalize must not make. */
 context(ctx: WriteTransactionContext)
 private fun seedRosteredEvent(espnId: String? = EVENT_ESPN_ID): Tournament {
     val event = checkNotNull(TournamentRepository().findById(seedTournament(pgaTournamentId = espnId)))

@@ -104,7 +104,7 @@ data class EspnLivePreview(
     val leaderboard: List<PreviewLeaderboardEntry>,
     /** @see LivePreviewError.NotStarted.fieldGolferIds */
     val fieldGolferIds: Set<GolferId>,
-    /** ESPN's own flag, the one finalize's import goes by, not a guess from the dates. */
+    /** ESPN's own flag, not a guess from the dates. */
     val completed: Boolean,
     val isTeamEvent: Boolean = false,
 )

@@ -26,7 +26,6 @@ class AutoFinalizer(
     // Without it a burst of views would park a pool connection each on the season lock.
     private val inFlight: MutableSet<TournamentId> = ConcurrentHashMap.newKeySet()
 
-    /** Returns at once, so a live read can call it before answering. */
     fun request(tournament: Tournament) {
         if (!inFlight.add(tournament.id)) return
         val logFailure =

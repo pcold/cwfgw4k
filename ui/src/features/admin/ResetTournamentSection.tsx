@@ -111,7 +111,6 @@ function ResetTournamentSection(): ReactNode {
           onChange={setTournamentId}
         />
         <label className={`flex items-center gap-2 ${TAP_TARGET_CLASS} cursor-pointer text-xs text-ink-muted`}>
-          {/* Disabled until a tournament is picked, since picking one clears it. */}
           <input
             type="checkbox"
             checked={staysUnfinalized}

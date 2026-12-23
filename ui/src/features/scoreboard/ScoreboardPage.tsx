@@ -75,7 +75,6 @@ function ScoreboardPage(): ReactNode {
     },
   });
   const finalizeErr = mutationError(finalizeMutation.error);
-  // Shown only beside the tournament the admin finalized; on any other, the season's stored warnings take its place.
   const finalized = finalizeMutation.variables === tournamentId ? finalizeMutation.data : undefined;
 
   function renderTournamentField(loaded: readonly Tournament[], selectedId: string, idSuffix: string): ReactNode {
@@ -125,9 +124,9 @@ function ScoreboardPage(): ReactNode {
   }
 
   function renderImportWarnings(): ReactNode {
-    if (finalized) return <FinalizeWarnings finalized={finalized} />;
-    // Not left to the skipped query: after a logout it still holds what the admin read.
+    // Checked before either source: after a logout both still hold what the admin read.
     if (!isAdmin) return null;
+    if (finalized) return <FinalizeWarnings finalized={finalized} />;
     return (
       <QueryState query={importWarningsQuery} label="ESPN import warnings">
         {(importWarnings) => <ImportWarnings importWarnings={importWarnings} />}

@@ -1,4 +1,4 @@
--- import_warnings is the last import's EspnImportWarnings; NULL means nothing imported since the last reset.
+-- NULL import_warnings: nothing imported since the last reset, or finalized before this column existed.
 ALTER TABLE tournaments
     ADD COLUMN auto_finalize BOOLEAN NOT NULL DEFAULT TRUE,
     ADD COLUMN import_warnings JSONB,
