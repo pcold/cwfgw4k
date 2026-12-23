@@ -1,12 +1,12 @@
 package com.cwfgw.tournaments
 
 import com.cwfgw.espn.EspnImportWarnings
-import com.cwfgw.espn.UnmatchedCompetitor
 import com.cwfgw.seasons.SeasonId
 import com.cwfgw.testing.apiTest
 import com.cwfgw.testing.authenticatedApiTest
 import com.cwfgw.testing.noopTransactionContext
 import com.cwfgw.testing.regularUserApiTest
+import com.cwfgw.testing.warningsNaming
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.ktor.client.call.body
@@ -40,16 +40,6 @@ private fun finalized(
         createdAt = Instant.parse("2026-04-01T00:00:00Z"),
     )
 
-private fun warningsOf(tournament: Tournament): EspnImportWarnings =
-    EspnImportWarnings(
-        tournamentId = tournament.id,
-        tournamentName = tournament.name,
-        rosteredSurnameTwins = emptyList(),
-        createdGolfers = emptyList(),
-        unmatchedCompetitors = listOf(UnmatchedCompetitor(espnCompetitorId = "5502", name = "Tom Kim")),
-        contestedCompetitors = emptyList(),
-    )
-
 class TournamentImportWarningsRoutesSpec : FunSpec({
 
     test("GET /api/v1/tournaments/import-warnings lists every finalized tournament's, newest first") {
@@ -58,7 +48,7 @@ class TournamentImportWarningsRoutesSpec : FunSpec({
         val importedNothing = finalized("Corales Puntacana", "2026-04-09")
         val tournaments = FakeTournamentRepository(initial = listOf(sony, masters, importedNothing))
         with(noopTransactionContext) {
-            listOf(sony, masters).forEach { tournaments.storeImportWarnings(warningsOf(it)) }
+            listOf(sony, masters).forEach { tournaments.storeImportWarnings(warningsNaming(it)) }
         }
 
         authenticatedApiTest({ tournamentRepository = tournaments }) { client ->
@@ -66,7 +56,7 @@ class TournamentImportWarningsRoutesSpec : FunSpec({
 
             response.status shouldBe HttpStatusCode.OK
             response.body<List<EspnImportWarnings>>() shouldBe
-                listOf(warningsOf(masters), warningsOf(sony))
+                listOf(warningsNaming(masters), warningsNaming(sony))
         }
     }
 

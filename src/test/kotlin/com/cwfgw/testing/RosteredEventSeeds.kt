@@ -4,8 +4,6 @@ import com.cwfgw.db.WriteTransactionContext
 import com.cwfgw.espn.EspnCompetitor
 import com.cwfgw.espn.EspnStatus
 import com.cwfgw.espn.EspnTournament
-import com.cwfgw.golfers.CreateGolferRequest
-import com.cwfgw.golfers.GolferRepository
 import com.cwfgw.teams.NewRosterEntry
 import com.cwfgw.teams.TeamRepository
 import com.cwfgw.tournaments.NewTournament
@@ -22,10 +20,7 @@ const val UNSEEN_RUNNER_UP_ESPN_ID: String = "3470"
 context(ctx: WriteTransactionContext)
 fun seedRosteredEvent(espnId: String? = EVENT_ESPN_ID): Tournament {
     val event = checkNotNull(TournamentRepository().findById(seedTournament(pgaTournamentId = espnId)))
-    val winner =
-        GolferRepository().create(
-            CreateGolferRequest(pgaPlayerId = ROSTERED_WINNER_ESPN_ID, firstName = "Scottie", lastName = "Scheffler"),
-        )
+    val winner = seedGolfer(firstName = "Scottie", lastName = "Scheffler", pgaPlayerId = ROSTERED_WINNER_ESPN_ID)
     TeamRepository().addToRoster(seedTeams(event.seasonId).first(), NewRosterEntry(golferId = winner.id))
     return event
 }

@@ -3,9 +3,8 @@ package com.cwfgw.tournaments
 import com.cwfgw.db.LOCK_TIMEOUT_MS
 import com.cwfgw.db.Transactor
 import com.cwfgw.db.WriteTransactionContext
-import com.cwfgw.espn.EspnClient
-import com.cwfgw.espn.EspnTournament
 import com.cwfgw.espn.FakeEspnClient
+import com.cwfgw.espn.HookedEspnClient
 import com.cwfgw.golfers.GolferRepository
 import com.cwfgw.result.Result
 import com.cwfgw.scoring.ScoringRepository
@@ -29,7 +28,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
-import java.time.LocalDate
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -143,7 +141,7 @@ private class PausingTournamentRepository(
     }
 }
 
-/** [duringFetch] runs where finalize has read the tournament and holds no transaction. */
+/** @see HookedEspnClient */
 private fun opsService(
     tx: Transactor,
     event: Tournament,
@@ -163,7 +161,7 @@ private fun opsService(
         scoringRepository = ScoringRepository(),
         espnService =
             testEspnService(
-                client = PausingEspnClient(scoreboard, duringFetch),
+                client = HookedEspnClient(scoreboard, duringFetch),
                 seasonRepository = SeasonRepository(),
                 golferRepository = GolferRepository(),
                 teamRepository = TeamRepository(),
@@ -173,14 +171,4 @@ private fun opsService(
             ),
         tx = tx,
     )
-}
-
-private class PausingEspnClient(
-    private val delegate: EspnClient,
-    private val duringFetch: suspend () -> Unit,
-) : EspnClient by delegate {
-    override suspend fun fetchScoreboard(date: LocalDate): List<EspnTournament> {
-        duringFetch()
-        return delegate.fetchScoreboard(date)
-    }
 }

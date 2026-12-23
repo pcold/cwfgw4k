@@ -3,11 +3,11 @@ package com.cwfgw.tournaments
 import com.cwfgw.db.TransactionContext
 import com.cwfgw.db.Transactor
 import com.cwfgw.db.WriteTransactionContext
-import com.cwfgw.espn.EspnClient
 import com.cwfgw.espn.EspnCompetitor
 import com.cwfgw.espn.EspnStatus
 import com.cwfgw.espn.EspnTournament
 import com.cwfgw.espn.FakeEspnClient
+import com.cwfgw.espn.HookedEspnClient
 import com.cwfgw.golfers.Golfer
 import com.cwfgw.golfers.GolferRepository
 import com.cwfgw.result.Result
@@ -145,7 +145,7 @@ private fun opsService(
         scoringRepository = ScoringRepository(),
         espnService =
             testEspnService(
-                client = FetchHookedEspnClient(scoreboard, duringFetch),
+                client = HookedEspnClient(scoreboard, duringFetch),
                 seasonRepository = SeasonRepository(),
                 golferRepository = golferRepository,
                 teamRepository = TeamRepository(),
@@ -155,16 +155,6 @@ private fun opsService(
             ),
         tx = tx,
     )
-}
-
-private class FetchHookedEspnClient(
-    private val delegate: EspnClient,
-    private val duringFetch: suspend () -> Unit,
-) : EspnClient by delegate {
-    override suspend fun fetchScoreboard(date: LocalDate): List<EspnTournament> {
-        duringFetch()
-        return delegate.fetchScoreboard(date)
-    }
 }
 
 context(ctx: WriteTransactionContext)

@@ -1,8 +1,6 @@
 package com.cwfgw.testing
 
 import com.cwfgw.db.Transactor
-import com.cwfgw.espn.EspnImportWarnings
-import com.cwfgw.espn.UnmatchedCompetitor
 import com.cwfgw.golfers.GolferId
 import com.cwfgw.result.Result
 import com.cwfgw.seasons.SeasonId
@@ -41,19 +39,6 @@ private fun masters(seasonId: SeasonId): NewTournament =
     )
 
 private val COMPLETED = UpdateTournamentRequest(status = TournamentStatus.Completed)
-
-private fun warningsNaming(
-    tournament: Tournament,
-    unmatchedName: String,
-): EspnImportWarnings =
-    EspnImportWarnings(
-        tournamentId = tournament.id,
-        tournamentName = tournament.name,
-        rosteredSurnameTwins = emptyList(),
-        createdGolfers = emptyList(),
-        unmatchedCompetitors = listOf(UnmatchedCompetitor(espnCompetitorId = "5502", name = unmatchedName)),
-        contestedCompetitors = emptyList(),
-    )
 
 private val RESULT_ORDER: Comparator<TournamentResult> =
     compareBy<TournamentResult, Int?>(nullsLast()) { it.position }.thenBy(POSTGRES_UUID_ORDER) { it.id.value }
@@ -208,7 +193,7 @@ private val tournamentRowContract: List<ContractCase<TournamentRepository>> =
             created.autoFinalize shouldBe true
             tx.update {
                 repository.update(created.id, COMPLETED)
-                repository.storeImportWarnings(warningsNaming(created, "Tom Kim"))
+                repository.storeImportWarnings(warningsNaming(created))
             }
 
             val withoutAuto = tx.update { repository.reset(created.id, autoFinalize = false) }
@@ -228,9 +213,9 @@ private val tournamentRowContract: List<ContractCase<TournamentRepository>> =
                     }
                 }
             tx.update {
-                repository.storeImportWarnings(warningsNaming(warned, "Tom Kim"))
+                repository.storeImportWarnings(warningsNaming(warned))
                 repository.storeImportWarnings(warningsNaming(warned, "Sam Burns"))
-                repository.storeImportWarnings(warningsNaming(unasked, "Tom Kim"))
+                repository.storeImportWarnings(warningsNaming(unasked))
             }
 
             tx.get { repository.getImportWarnings(listOf(warned.id, clean.id)) } shouldBe
@@ -244,7 +229,7 @@ private val tournamentRowContract: List<ContractCase<TournamentRepository>> =
             val other = tx.update { repository.create(masters(otherSeason).copy(pgaTournamentId = null)) }
             tx.update {
                 repository.reset(mine.id, autoFinalize = false)
-                listOf(mine, other).forEach { repository.storeImportWarnings(warningsNaming(it, "Tom Kim")) }
+                listOf(mine, other).forEach { repository.storeImportWarnings(warningsNaming(it)) }
             }
 
             tx.update { repository.resetSeasonTournaments(seasonId) }

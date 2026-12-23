@@ -8,9 +8,9 @@ import com.cwfgw.db.WriteTransactionContext
 import com.cwfgw.espn.EspnClient
 import com.cwfgw.espn.EspnImportWarnings
 import com.cwfgw.espn.EspnService
-import com.cwfgw.espn.EspnTournament
 import com.cwfgw.espn.EspnUpstreamException
 import com.cwfgw.espn.FakeEspnClient
+import com.cwfgw.espn.HookedEspnClient
 import com.cwfgw.golfers.GolferId
 import com.cwfgw.golfers.GolferRepository
 import com.cwfgw.reports.LiveOverlayService
@@ -49,7 +49,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.time.Duration
 import java.time.Instant
-import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -281,16 +280,6 @@ private class ThrowingOnceScoringRepository(
     }
 }
 
-private class HookedEspnClient(
-    private val delegate: EspnClient,
-    private val duringFetch: suspend () -> Unit,
-) : EspnClient by delegate {
-    override suspend fun fetchScoreboard(date: LocalDate): List<EspnTournament> {
-        duringFetch()
-        return delegate.fetchScoreboard(date)
-    }
-}
-
 private fun espnServiceOver(
     tx: Transactor,
     client: EspnClient,
@@ -375,6 +364,6 @@ private fun scoreboardOf(
     event: Tournament,
     completed: Boolean = true,
 ): EspnClient {
-    val scoreboard = listOf(rosteredEventScoreboard(completed))
+    val scoreboard = listOf(rosteredEventScoreboard(completed = completed))
     return FakeEspnClient(mapOf(event.startDate to scoreboard, event.startDate.plusDays(1) to scoreboard))
 }
