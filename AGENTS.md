@@ -83,13 +83,15 @@ Nothing is pushed until these have run on the branch diff, in this order:
    is risky when it touches a migration, auth, money, an API contract, or
    scoring.
 4. Have a separate session or agent that did not write the code review the
-   final diff with the prompt in `.github/workflows/claude-review.yml`. Before
-   the pull request exists, the diff is `git diff <base>...HEAD`.
+   final diff with the prompt in `.github/workflows/claude-review.yml`. Give
+   the reviewer `git diff <base>...HEAD`, not `gh pr diff`, which leaves out
+   commits that are not pushed yet.
 
 ## Verification gate
 
 The gate is `./gradlew check --rerun-tasks` and every
-`.github/scripts/*.test.sh`. The branch tip must pass both before each push.
+`.github/scripts/*.test.sh`, plus the tests of any other script the change
+touches. The branch tip must pass all of it before each push.
 **Verification** in the style guide says how to read the result. Step 5 of
 [`resolve-reviews`](.claude/skills/resolve-reviews/SKILL.md) has the one
 exception, for a prose fix made after the gate ran.
