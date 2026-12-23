@@ -224,13 +224,14 @@ resolves would do it — and run the full gate there instead.
 ### 6. Ask for a re-review
 
 A push starts no CI review. The `re-review` label starts one, so add it once
-per round, after the round's last push:
+per round, after the round's last push and last reply. A prose-only push needs
+it too, because the verdict has to be for the head commit. So does a round that
+only declined findings, because only a new run changes the verdict. A round that
+only answered questions does not.
 
-- **Always** on a Tier 2 PR ([`review-contract.md`](../../review-contract.md) →
-  Scale the gate to the change). Its `Review of head commit` check stays red
-  until the head commit is reviewed.
-- **When the round changed code**, on any other PR.
-- **Not** for a round that only answered questions or edited prose.
+On a Tier 2 PR ([`review-contract.md`](../../review-contract.md) → Scale the
+gate to the change), the `Review of head commit` check also stays red until the
+head commit is reviewed.
 
 Before you add it, reply in every thread you declined and give the reason. The
 re-review reads each thread and reply, and a declined finding with no reply
