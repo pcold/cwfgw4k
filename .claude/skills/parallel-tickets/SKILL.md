@@ -525,9 +525,9 @@ reviewer's confidence — check the claim, don't weigh the tone.
 
 - **Accept** → fix as new commits, re-verify, then have a fresh agent that did
   not write the fixes review the final diff per Phase 4, record it in the PR
-  body's `## Review` section, and push. Never amend. The push
-  re-triggers review, so expect another round and keep watching for it. A
-  finding on code the diff only carried — moved, rewrapped, re-indented — is
+  body's `## Review` section, and push. Never amend. Then ask for
+  a re-review, per step 6 of [`resolve-reviews`](../resolve-reviews/SKILL.md),
+  and keep watching for it. A finding on code the diff only carried — moved, rewrapped, re-indented — is
   accepted like any other. The brief has the agent report a break its change
   merely exposed; once the review files it, the fix is yours, on this branch.
 - **Decline** → only a finding that is wrong. Post the reasoning *and the
