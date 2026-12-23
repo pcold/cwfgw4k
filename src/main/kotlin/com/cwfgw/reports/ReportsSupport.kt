@@ -6,6 +6,7 @@ import com.cwfgw.golfers.GolferRepository
 import com.cwfgw.scoring.ScoringRepository
 import com.cwfgw.seasons.SeasonRepository
 import com.cwfgw.teams.TeamRepository
+import com.cwfgw.tournaments.Tournament
 import com.cwfgw.tournaments.TournamentRepository
 
 /** @see com.cwfgw.AppServices.from */
@@ -22,8 +23,9 @@ internal class ReportsSupport private constructor(
             scoringRepository: ScoringRepository,
             espn: EspnSupport,
             transactor: Transactor,
+            requestFinalize: (Tournament) -> Unit,
         ): ReportsSupport {
-            val liveOverlayService = LiveOverlayService(espn.espnService)
+            val liveOverlayService = LiveOverlayService(espn.espnService, requestFinalize)
             return ReportsSupport(
                 liveOverlayService = liveOverlayService,
                 weeklyReportService =

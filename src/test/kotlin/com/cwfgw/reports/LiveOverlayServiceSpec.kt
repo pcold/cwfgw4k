@@ -44,6 +44,7 @@ private fun preview(
 ): EspnLivePreview =
     EspnLivePreview(
         espnName = "The Masters",
+        completed = false,
         payoutMultiplier = multiplier,
         teams = teams,
         leaderboard = leaderboard,

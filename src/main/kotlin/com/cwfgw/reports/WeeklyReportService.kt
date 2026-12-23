@@ -28,6 +28,7 @@ import com.cwfgw.tournaments.TournamentRepository
 import com.cwfgw.tournaments.TournamentResult
 import com.cwfgw.tournaments.TournamentStatus
 import com.cwfgw.tournaments.findEarlierUnfinalized
+import com.cwfgw.tournaments.isAutoFinalized
 import com.cwfgw.tournaments.isLiveOverlayCandidate
 import com.cwfgw.tournaments.liveOverlayWindowEnd
 import java.math.BigDecimal
@@ -138,7 +139,9 @@ class WeeklyReportService(
                     baseReport =
                         assembleWeeklyReport(inputs).copy(
                             liveEligible = liveEligible,
-                            earlierFinalized = tournamentRepository.findEarlierUnfinalized(tournament).isEmpty(),
+                            awaitsAdminFinalize =
+                                !tournament.isAutoFinalized &&
+                                    tournamentRepository.findEarlierUnfinalized(tournament).isEmpty(),
                         ),
                     tournament = tournament,
                     rules = rules,

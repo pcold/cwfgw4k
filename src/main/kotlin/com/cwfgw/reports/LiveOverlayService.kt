@@ -17,6 +17,7 @@ import com.cwfgw.teams.TeamId
 import com.cwfgw.tournaments.Tournament
 import com.cwfgw.tournaments.TournamentId
 import com.cwfgw.tournaments.TournamentStatus
+import com.cwfgw.tournaments.isAutoFinalized
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.math.BigDecimal
 
@@ -26,8 +27,13 @@ private val log = KotlinLogging.logger {}
  * In [overlayReport], unless the selected tournament is completed, a prior unfinalized one's live payouts roll into
  * `previous` and the season columns and the selected one's replace its cells' earnings and finish. A pull that fails
  * is skipped, keeping whatever was already overlaid; an unavailable ESPN logs at WARN.
+ *
+ * [requestFinalize] runs inside the read, so it must neither throw nor wait.
  */
-class LiveOverlayService(private val espnService: EspnService) {
+class LiveOverlayService(
+    private val espnService: EspnService,
+    private val requestFinalize: (Tournament) -> Unit,
+) {
     /**
      * The overlays below take what this returns rather than reading it themselves, so no transaction spans their ESPN
      * calls.
@@ -121,7 +127,7 @@ class LiveOverlayService(private val espnService: EspnService) {
                     overlayPriorLivePreview(acc, matched, rules)
                 }
 
-        return when (val selected = espnService.previewForTournament(previewCtx, selectedTournament)) {
+        return when (val selected = fetchPreview(previewCtx, selectedTournament)) {
             is Result.Ok -> mergeLiveData(withPrior, listOf(selected.value), rules)
             is Result.Err -> {
                 logIfUnavailable(selected.error, "live overlay $tournamentId")
@@ -138,10 +144,25 @@ class LiveOverlayService(private val espnService: EspnService) {
         tournament: Tournament,
         context: String,
     ): EspnLivePreview? =
-        espnService.previewForTournament(previewCtx, tournament).getOrElse { error ->
+        fetchPreview(previewCtx, tournament).getOrElse { error ->
             logIfUnavailable(error, context)
             null
         }
+
+    /**
+     * Every preview comes through here, so a finished tournament is asked for whichever report shows it. Only the
+     * season's earliest is, since finalize refuses a later one until that has committed.
+     */
+    private suspend fun fetchPreview(
+        previewCtx: LivePreviewContext,
+        tournament: Tournament,
+    ): Result<EspnLivePreview, LivePreviewError> {
+        val preview = espnService.previewForTournament(previewCtx, tournament)
+        val isOver = preview is Result.Ok && preview.value.completed
+        val isNext = previewCtx.unfinalizedTournaments.none { it.startDate < tournament.startDate }
+        if (isOver && isNext && tournament.isAutoFinalized) requestFinalize(tournament)
+        return preview
+    }
 
     private fun logIfUnavailable(
         error: LivePreviewError,

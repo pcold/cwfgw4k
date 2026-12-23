@@ -96,7 +96,7 @@ private class EligibilityFixture(seasonOf: (LocalDate) -> List<Tournament> = ::s
                 teamRepository = teamRepo,
                 golferRepository = golferRepo,
                 scoringRepository = FakeScoringRepository(),
-                liveOverlayService = LiveOverlayService(espnService),
+                liveOverlayService = LiveOverlayService(espnService, requestFinalize = {}),
                 tx = FakeTransactor(),
             )
     }

@@ -132,6 +132,7 @@ data class AppServices private constructor(
                         scoring = scoring,
                         espn = espn,
                         transactor = transactor,
+                        requestCache = requestCache,
                     )
                 val admin =
                     AdminSupport.from(
@@ -151,6 +152,7 @@ data class AppServices private constructor(
                         scoringRepository = scoringRepository,
                         espn = espn,
                         transactor = reportsTransactor,
+                        requestFinalize = tournaments.autoFinalizer::request,
                     )
                 AppServices(
                     healthProbe = healthProbe,
