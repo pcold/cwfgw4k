@@ -259,6 +259,54 @@ fenced_unclosed_comment="$(replace_section "${filled}" "Verification" $'```\n<!-
 expect_out 0 "an unclosed comment inside a fence does not hide Review" "Pull request body sections OK." \
     run_check "${fenced_unclosed_comment}"
 
+bullet_list_fence="$(replace_section "${filled}" "Verification" $'- ```bash\n  ./gradlew check --rerun-tasks\n  ```')"
+expect_out 0 "a closed fence in a bulleted list item still finds Review" "Pull request body sections OK." \
+    run_check "${bullet_list_fence}"
+
+numbered_list_fence="$(replace_section "${filled}" "Verification" $'1. ```bash\n   ./gradlew check --rerun-tasks\n   ```')"
+expect_out 0 "a closed fence in a numbered list item still finds Review" "Pull request body sections OK." \
+    run_check "${numbered_list_fence}"
+
+unclosed_list_fence="$(replace_section "${filled}" "Verification" $'- ```bash\n  ./gradlew check --rerun-tasks')"
+expect_out 0 "an unclosed list-item fence still finds the following Review heading" "Pull request body sections OK." \
+    run_check "${unclosed_list_fence}"
+
+open_top_level_review=$'## Why\n\nReason.\n\n## What changed\n\nChanged.\n\n## Scope\n\nIn.\n\n## Blast Radius\n\nCI.\n\n## Verification\n\nRan.\n\n```\n## Review\n\nLooked.\n'
+expect_out 1 "Review inside an open top-level fence is still missing" "section 'Review' is missing." \
+    run_check "${open_top_level_review}"
+
+review_inside_list_fence=$'## Why\n\nReason.\n\n## What changed\n\nChanged.\n\n## Scope\n\nIn.\n\n## Blast Radius\n\nCI.\n\n## Verification\n\n- ```\n  ## Review\n\n  Looked.\n  ```\n'
+expect_out 1 "Review indented inside a list-item fence does not count" "section 'Review' is missing." \
+    run_check "${review_inside_list_fence}"
+
+star_list_fence="$(replace_section "${filled}" "Verification" $'* ```\n  cmd\n  ```')"
+expect_out 0 "a closed fence in a star list item still finds Review" "Pull request body sections OK." \
+    run_check "${star_list_fence}"
+
+paren_numbered_fence="$(replace_section "${filled}" "Verification" $'1) ```bash\n   cmd\n   ```')"
+expect_out 0 "a closed fence in a paren-numbered list item still finds Review" "Pull request body sections OK." \
+    run_check "${paren_numbered_fence}"
+
+indented_bullet_fence="$(replace_section "${filled}" "Verification" $'  - ```bash\n    cmd\n    ```')"
+expect_out 0 "a closed fence in an indented bulleted list item still finds Review" "Pull request body sections OK." \
+    run_check "${indented_bullet_fence}"
+
+nested_list_fence="$(replace_section "${filled}" "Verification" $'- outer\n  - ```bash\n    cmd\n    ```')"
+expect_out 0 "a closed fence in a nested list item still finds Review" "Pull request body sections OK." \
+    run_check "${nested_list_fence}"
+
+wide_numbered_fence="$(replace_section "${filled}" "Verification" $'10. ```bash\n    cmd\n    ```')"
+expect_out 0 "a closed fence in a two-digit numbered list item still finds Review" "Pull request body sections OK." \
+    run_check "${wide_numbered_fence}"
+
+tilde_list_fence="$(replace_section "${filled}" "Verification" $'- ~~~\n  cmd\n  ~~~')"
+expect_out 0 "a closed tilde fence in a list item still finds Review" "Pull request body sections OK." \
+    run_check "${tilde_list_fence}"
+
+unclosed_numbered_fence="$(replace_section "${filled}" "Verification" $'1. ```bash\n   ./gradlew check --rerun-tasks')"
+expect_out 0 "an unclosed numbered list-item fence still finds Review" "Pull request body sections OK." \
+    run_check "${unclosed_numbered_fence}"
+
 info_closer=$'## Why\n\nReason.\n\n## What changed\n\nChanged.\n\n## Scope\n\n```\n```not-a-close\n## Blast Radius\n\nLooks filled.\n\n## Verification\n\nRan.\n\n## Review\n\nLooked.\n```\n\n## Blast Radius\n\n## Verification\n\n## Review\n'
 expect_out 1 "an info-string fence closer does not fill later sections" "section 'Blast Radius' is empty." \
     run_check "${info_closer}"
