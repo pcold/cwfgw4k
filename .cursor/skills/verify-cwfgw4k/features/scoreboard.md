@@ -31,4 +31,4 @@ Preconditions:
 - The heading renders while leagues are still loading. `Loading leagues…` under it is not a finished scoreboard.
 - `No leagues configured.` means seed did not leave a league. Do not treat the heading alone as a full scoreboard.
 - Finalize Results is an admin action. A signed-out proof must not expect that button. An admin sees it only on a tournament that does not finalize itself: one with no ESPN link, or one reset with **Do not finalize automatically again**.
-- An admin sees the ESPN import warnings of the season's latest completed tournaments above the scoreboard, whichever tournament is selected. With no warning to show, the section is absent.
+- An admin sees the stored ESPN import warnings of the season's completed tournaments above the scoreboard, newest first, whichever tournament is selected. With no warning to show, the section is absent.

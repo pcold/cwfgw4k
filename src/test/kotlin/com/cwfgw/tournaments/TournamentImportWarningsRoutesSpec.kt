@@ -52,7 +52,7 @@ private fun warningsOf(tournament: Tournament): EspnImportWarnings =
 
 class TournamentImportWarningsRoutesSpec : FunSpec({
 
-    test("GET /api/v1/tournaments/import-warnings lists what is stored for the tournaments a reset would accept") {
+    test("GET /api/v1/tournaments/import-warnings lists every finalized tournament's, newest first") {
         val sony = finalized("Sony Open", "2026-01-15")
         val masters = finalized("The Masters", "2026-04-09")
         val importedNothing = finalized("Corales Puntacana", "2026-04-09")
@@ -65,7 +65,8 @@ class TournamentImportWarningsRoutesSpec : FunSpec({
             val response = client.get("$WARNINGS_PATH?season_id=${SEASON_ID.value}")
 
             response.status shouldBe HttpStatusCode.OK
-            response.body<List<EspnImportWarnings>>() shouldBe listOf(warningsOf(masters))
+            response.body<List<EspnImportWarnings>>() shouldBe
+                listOf(warningsOf(masters), warningsOf(sony))
         }
     }
 

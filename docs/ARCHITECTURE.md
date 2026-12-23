@@ -1,10 +1,9 @@
 # CWFGW4K Architecture
 
 A fantasy PGA Tour league tracker for one league, the Castlewood group. Each season the teams hold their draft
-outside the app. An admin then uploads the rosters and the tournament schedule. A tournament linked to its
-ESPN event finalizes itself on a live view once ESPN reports it finished. The app turns the results into payouts,
-the weekly zero-sum ledger, the late-row side bets and the season standings. It overlays ESPN's live leaderboard
-while a tournament is in play.
+outside the app. An admin then uploads the rosters and the tournament schedule. A tournament linked to ESPN
+finalizes itself once it is over. The app turns the results into payouts, the weekly zero-sum ledger, the late-row
+side bets and the season standings. It overlays ESPN's live leaderboard while a tournament is in play.
 
 This document is the architectural reference: the domain, the persistence rules, the tournament lifecycle,
 the payout rules and the HTTP surface. It does not cover the code-style contract (see
@@ -229,7 +228,7 @@ Pinned by `RequestCacheSpec`.
 
 Invalidation is coarse on purpose. Any non-GET/HEAD/OPTIONS request under `/api/v1` by an admin clears the
 whole cache, whether it succeeded or failed (`cache/ResponseCacheInvalidation.kt`). A failed clear logs WARN
-`cwfgw4k.cache event=uncleared`. Pinned by `ResponseCacheInvalidationSpec`.
+`cwfgw4k.cache event=uncleared`. An auto-finalize clears it too. Pinned by `ResponseCacheInvalidationSpec`.
 
 Report routes skip the cache only when the request asks for `live=true` and the season has a live candidate
 (see [Live overlay](#live-overlay)); otherwise the live and non-live forms are both cached. The season report, and
@@ -545,7 +544,7 @@ Request and response shapes are the `@Serializable` types in each package's `*Ro
 | GET | `/tournaments` | List tournaments, optional `season_id`; a started, unfinalized week reads `in_progress` | Public |
 | GET | `/tournaments/current` | The tournament a season's pages open on: earliest unfinalized, else latest; `season_id` required | Public |
 | GET | `/tournaments/resettable` | The completed tournaments reset accepts: none completed after them; `season_id` required | Admin |
-| GET | `/tournaments/import-warnings` | The stored import warnings of those same tournaments; `season_id` required | Admin |
+| GET | `/tournaments/import-warnings` | The stored import warnings of the season's completed tournaments, newest first; `season_id` required | Admin |
 | PUT | `/tournaments/{id}` | Edit a tournament (name, dates, multiplier, status, ...) | Admin |
 | POST | `/tournaments/{id}/finalize` | Import ESPN results and compute scores | Admin |
 | POST | `/tournaments/{id}/reset` | Delete results and scores, back to upcoming; `auto_finalize=false` leaves finalizing to an admin | Admin |

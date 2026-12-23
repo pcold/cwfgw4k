@@ -154,7 +154,11 @@ class LiveOverlayService(
         tournament: Tournament,
     ): Result<EspnLivePreview, LivePreviewError> {
         val preview = espnService.previewForTournament(previewCtx, tournament)
-        val isOver = preview is Result.Ok && preview.value.completed
+        val isOver =
+            when (preview) {
+                is Result.Ok -> preview.value.completed
+                is Result.Err -> (preview.error as? LivePreviewError.NotStarted)?.completed == true
+            }
         val isNext = previewCtx.unfinalizedTournaments.none { it.startDate < tournament.startDate }
         if (isOver && isNext && tournament.isAutoFinalized) requestFinalize(tournament)
         return preview

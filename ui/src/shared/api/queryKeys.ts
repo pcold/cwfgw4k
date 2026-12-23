@@ -24,7 +24,7 @@ export const queryKeys = {
 
   /**
    * `current` sits under `bySeason` because the answer moves when a tournament is finalized or
-   * reset, and every such write invalidates the season's listing.
+   * reset, and each such write from this client invalidates the season's listing.
    */
   tournaments: {
     root: ['tournaments'] as const,
@@ -34,7 +34,7 @@ export const queryKeys = {
 
   /**
    * Its own root, not a second leaf beside `current`: an entity's keys form one chain. Staled by
-   * `invalidateAfterScoreChange`, since only a write that finalizes or wipes scores moves it.
+   * `invalidateAfterScoreChange`; a server auto-finalize moves it too, unseen until the next refetch.
    */
   resettableTournaments: {
     root: ['resettableTournaments'] as const,

@@ -52,7 +52,6 @@ private fun unfinalized(
         createdAt = Instant.EPOCH,
     )
 
-// Someone has to have played: ESPN's empty or unstarted field previews nothing, finished or not.
 private val WINNER =
     EspnCompetitor(
         espnId = "9478",
@@ -71,18 +70,20 @@ private val WINNER =
 private fun eventOf(
     tournament: Tournament,
     completed: Boolean,
+    field: List<EspnCompetitor>,
 ): EspnTournament =
     EspnTournament(
         espnId = "espn-${tournament.name}",
         name = tournament.name,
         completed = completed,
-        competitors = listOf(WINNER),
+        competitors = field,
         isTeamEvent = false,
     )
 
 private class RequestFixture(
     tournaments: List<Tournament>,
     completed: Boolean = true,
+    field: List<EspnCompetitor> = listOf(WINNER),
 ) {
     val requested = mutableListOf<String>()
     val service: WeeklyReportService
@@ -97,7 +98,11 @@ private class RequestFixture(
         val tournamentRepo = FakeTournamentRepository(initial = tournaments)
         val teamRepo = FakeTeamRepository()
         val golferRepo = FakeGolferRepository()
-        val scoreboards = tournaments.associate { it.startDate to listOf(eventOf(it, completed = completed)) }
+        val scoreboards =
+            tournaments.associate {
+                it.startDate to
+                    listOf(eventOf(it, completed = completed, field = field))
+            }
         val espnService =
             testEspnService(
                 client = FakeEspnClient(scoreboards),
@@ -155,6 +160,23 @@ class LiveOverlayFinalizeRequestSpec : FunSpec({
         val fixture = RequestFixture(listOf(MASTERS), completed = false)
 
         fixture.service.getReport(SEASON_ID, MASTERS.id, live = true).orFail().live shouldBe true
+
+        fixture.requested.shouldBeEmpty()
+    }
+
+    test("a live report asks to finalize a completed event with no round scores, which previews as not started") {
+        val fixture = RequestFixture(listOf(MASTERS), field = listOf(WINNER.copy(roundScores = emptyList())))
+
+        fixture.service.getReport(SEASON_ID, MASTERS.id, live = true).orFail().awaitingTeeOff shouldBe true
+
+        fixture.requested shouldContainExactly listOf("The Masters")
+    }
+
+    test("a live report asks nothing before anyone tees off") {
+        val fixture =
+            RequestFixture(listOf(MASTERS), completed = false, field = listOf(WINNER.copy(roundScores = emptyList())))
+
+        fixture.service.getReport(SEASON_ID, MASTERS.id, live = true).orFail().awaitingTeeOff shouldBe true
 
         fixture.requested.shouldBeEmpty()
     }

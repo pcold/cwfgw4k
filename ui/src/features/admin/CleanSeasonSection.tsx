@@ -40,7 +40,7 @@ function CleanSeasonSection(): ReactNode {
     const message =
       `Are you sure you want to clean ALL results for "${name}"?\n\n` +
       'This will delete every score, result, and standing in this season ' +
-      'and reset all tournaments to upcoming.';
+      'and reset all tournaments to upcoming. Those linked to ESPN can finalize themselves again.';
     if (!window.confirm(message)) return;
     cleanMutation.mutate(seasonId);
   };

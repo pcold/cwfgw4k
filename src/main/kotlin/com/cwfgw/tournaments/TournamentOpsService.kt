@@ -139,22 +139,21 @@ class TournamentOpsService(
      * Reset refuses a tournament with any completed one after it, so it accepts exactly the completed ones on the
      * latest completed start date. That restates [findLaterCompleted]; the spec resetting each listed one holds them.
      */
-    suspend fun listResettable(seasonId: SeasonId): List<Tournament> = tx.read { findResettableIn(seasonId) }
-
-    /** Only while a reset is accepted can an admin act on a warning, so it goes once a later tournament finalizes. */
-    suspend fun listImportWarnings(seasonId: SeasonId): List<EspnImportWarnings> =
+    suspend fun listResettable(seasonId: SeasonId): List<Tournament> =
         tx.read {
-            val resettable = findResettableIn(seasonId).map { it.id }
-            val stored = tournamentRepository.getImportWarnings(resettable)
-            resettable.mapNotNull { stored[it] }
+            val completed = TournamentFilter(seasonId = seasonId, statuses = setOf(TournamentStatus.Completed))
+            val latestStart = tournamentRepository.findAll(completed).lastOrNull()?.startDate
+            latestStart?.let { tournamentRepository.findAll(completed.copy(startsOn = it)) }.orEmpty()
         }
 
-    context(ctx: TransactionContext)
-    private fun findResettableIn(seasonId: SeasonId): List<Tournament> {
-        val completed = TournamentFilter(seasonId = seasonId, statuses = setOf(TournamentStatus.Completed))
-        val latestStart = tournamentRepository.findAll(completed).lastOrNull()?.startDate
-        return latestStart?.let { tournamentRepository.findAll(completed.copy(startsOn = it)) }.orEmpty()
-    }
+    /** Newest first, and not only what a reset accepts: several weeks can finalize between two admin visits. */
+    suspend fun listImportWarnings(seasonId: SeasonId): List<EspnImportWarnings> =
+        tx.read {
+            val completed = TournamentFilter(seasonId = seasonId, statuses = setOf(TournamentStatus.Completed))
+            val newestFirst = tournamentRepository.findAll(completed).sortedByDescending { it.startDate }.map { it.id }
+            val stored = tournamentRepository.getImportWarnings(newestFirst)
+            newestFirst.mapNotNull { stored[it] }
+        }
 
     context(ctx: WriteTransactionContext)
     private fun persistEspnEventsIn(

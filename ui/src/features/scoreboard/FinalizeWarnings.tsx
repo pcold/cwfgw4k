@@ -126,7 +126,7 @@ export function ImportWarnings({
   const raised = importWarnings.filter(hasWarnings);
   if (raised.length === 0) return null;
   return (
-    <section aria-label="ESPN import warnings" className="space-y-3 text-xs">
+    <section aria-label="ESPN import warnings" className="space-y-3 text-xs max-h-96 overflow-y-auto">
       {raised.map((tournamentWarnings) => (
         <TournamentWarnings key={tournamentWarnings.tournamentId} warnings={tournamentWarnings} />
       ))}
