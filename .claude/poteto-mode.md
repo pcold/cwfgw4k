@@ -71,9 +71,9 @@ A pull request title starts with the ticket id, a colon, and a summary.
    push and again after each batch of CI review fixes.
 3. Put that independent review, what it found, and each declined finding
    with the reason in the Review section of the pull request body.
-4. After CI posts an Automated PR review, fix every DEFECT and NEEDS
-   JUSTIFICATION finding, reply on that thread, and resolve it. NITs are
-   optional.
+4. After CI posts an Automated PR review, fix each DEFECT and NEEDS
+   JUSTIFICATION finding or decline it with a reason, reply on that thread,
+   and resolve it. NITs are optional.
 
 ## Verification gate
 
