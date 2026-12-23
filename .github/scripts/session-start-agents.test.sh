@@ -102,6 +102,13 @@ else
     fail "AGENTS.md does not order blast-radius before the Opening a PR playbook"
 fi
 
+cases=$((cases + 1))
+if grep -Fq '(.claude/poteto-mode.md)' "${agents}"; then
+    ok "AGENTS.md points at .claude/poteto-mode.md"
+else
+    fail "AGENTS.md does not point at .claude/poteto-mode.md"
+fi
+
 present="${work}/present"
 mkdir -p "${present}/.claude/hooks"
 cp "${repo}/.claude/hooks/session-start-agents.sh" "${present}/.claude/hooks/"
