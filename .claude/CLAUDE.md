@@ -471,10 +471,10 @@ When an AI assistant generates code against this guide:
   applies the checklist, severities and verdict of the CI review prompt in
   `.github/workflows/claude-review.yml` and
   [`review-contract.md`](review-contract.md) to `git diff <base>...HEAD`, on
-  Opus when the diff is Tier 2. [AGENTS.md](../AGENTS.md) says when
-  to also run `/interrogate`. The result, declined findings and their reasons included,
-  goes in the PR body's `## Review` section so the CI review does not raise
-  them again.
+  Opus when the diff is Tier 2. [AGENTS.md](../AGENTS.md) says when to also
+  run `/interrogate`. The result, declined findings and their reasons
+  included, goes in the PR body's `## Review` section so the CI review does
+  not raise them again.
 - When the user asks to review a change locally first, AI **MUST** stage or
   commit it and stop before pushing. The push waits for their word.
 

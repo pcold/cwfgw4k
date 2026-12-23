@@ -265,10 +265,9 @@ severities and verdict of the CI review prompt in
 and pass `model: 'opus'` and the read-past-the-diff instruction of
 [`cwf-review`](../cwf-review/SKILL.md) → Phase 5b when the contract puts the
 diff in Tier 2. [AGENTS.md](../../../AGENTS.md) says when to also run
-`/interrogate`. Record each
-pass in the PR body's `## Review` section: reviewer, model, the head it
-reviewed, and what it found, declined findings with the reason, so the CI
-review does not raise them again.
+`/interrogate`. Record each pass in the PR body's `## Review` section:
+reviewer, model, the head it reviewed, and what it found, declined findings
+with the reason, so the CI review does not raise them again.
 
 ---
 
