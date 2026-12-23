@@ -49,4 +49,4 @@ step 6 describes.
 The local worker only starts that session. It reports when that session
 ends.
 
-Review comments that arrive after CLEAN start a new session.
+Review comments that arrive after the session ends start a new session.
