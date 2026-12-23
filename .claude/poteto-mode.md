@@ -41,7 +41,9 @@ when GitHub shows that the pull request conflicts with it.
 
 ## Review steps
 
-Nothing is pushed until these have run on the branch diff, in this order:
+Before the first push, run these on the branch diff, in this order. A fix round
+repeats only what step 5 of
+[`resolve-reviews`](skills/resolve-reviews/SKILL.md) names.
 
 1. Delete every comment that restates the code. The cover-the-comment test in
    the style guide decides which ones do.
@@ -67,5 +69,5 @@ The gate is `./gradlew check --rerun-tasks` and every
 `.github/scripts/*.test.sh`, plus the tests of any other script the change
 touches. The branch tip must pass all of it before each push.
 **Verification** in the style guide says how to read the result. Step 5 of
-[`resolve-reviews`](skills/resolve-reviews/SKILL.md) has the one exception, for
-a prose fix made after the gate ran.
+`resolve-reviews` has the one exception, for a prose fix made after the gate
+ran.

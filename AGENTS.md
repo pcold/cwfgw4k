@@ -89,7 +89,7 @@ Repeat these steps until the session is done:
    is a NEEDS JUSTIFICATION that you can justify in writing. NITs are optional.
 4. Follow step 5 of
    [`resolve-reviews`](.claude/skills/resolve-reviews/SKILL.md). It audits the
-   fixes with `cwf-review`, has the final diff reviewed again, runs the gate,
+   fixes with `cwf-review`, runs the gate, has the final diff reviewed again,
    and pushes new commits.
 5. Reply on the thread of each finding with the fix or the reason, then
    resolve the thread with the GraphQL mutation `resolveReviewThread`. Start
