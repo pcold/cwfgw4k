@@ -41,6 +41,7 @@ review have run.
 
 Fill in every section of `.github/pull_request_template.md`, in this order:
 
+```
 ## Why
 
 ## What changed
@@ -52,6 +53,7 @@ Fill in every section of `.github/pull_request_template.md`, in this order:
 ## Verification
 
 ## Review
+```
 
 Before opening a pull request, run blast-radius and then the Opening a PR
 playbook to fill in the template. The repo skill for that sequence is
