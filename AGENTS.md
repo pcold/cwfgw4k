@@ -1,10 +1,9 @@
-# Agent working rules
+# Session start
 
-These rules apply to every coding session in this repository. They load at
-session start. A session does not wait for a slash command.
+Session start prints this file. A session does not wait for a slash command.
 
 The working rules live in [`.claude/poteto-mode.md`](.claude/poteto-mode.md).
-Read that file. This page does not copy it.
+Read that file.
 
 The style guide lives in [`.claude/CLAUDE.md`](.claude/CLAUDE.md). Backend
 rules live in [`src/CLAUDE.md`](src/CLAUDE.md). Frontend rules live in

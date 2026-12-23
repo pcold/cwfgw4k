@@ -62,7 +62,7 @@ Why this change exists. Open with the ticket goal.
 
 ## What changed
 
-What landed in the diff. Name the files and the behaviour that changed.
+What landed in the diff. Name the files and the behavior that changed.
 
 ## Scope
 
