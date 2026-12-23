@@ -61,8 +61,9 @@ pull requests to issues one to one.
 
 ## Git
 
-Start each ticket in a new worktree with `bin/ticket-worktree`. It branches
-from the latest `origin/main`. Name the branch what Linear gives the issue.
+If the checkout is not already on the ticket's branch, create a worktree for
+it with `bin/ticket-worktree`. It branches from the latest `origin/main` and
+takes the branch name that Linear gives the issue.
 
 Never push to `main`. Never amend a commit. After the first push, only add
 commits: never rebase, and never force-push. Merge the base branch in only
