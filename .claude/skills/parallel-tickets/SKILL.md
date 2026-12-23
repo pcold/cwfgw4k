@@ -323,6 +323,8 @@ cd ui && npm ci                                # main may have moved package-loc
 ./gradlew check -g ~/.gradle-gate --max-workers=4 --rerun-tasks >| "<session scratchpad>/cwf-<num>-gate.log" 2>&1
 ```
 
+- **MUST** also run the script tests that **Verification gate** in
+  [`poteto-mode.md`](../../poteto-mode.md) names.
 - **MUST** pass `-g ~/.gradle-gate`, and **MUST NOT** substitute a
   `GRADLE_USER_HOME=` prefix — a prefixed command does not match a
   `Bash(./gradlew *)` permission rule, so it prompts on every gate.

@@ -377,7 +377,9 @@ rebase or merge from `main` — see **Change Scope** for why the gate lands
 there rather than on every commit. `./gradlew test` alone is **not**
 sufficient (it skips coverage and the UI tests). Stack-specific toolchain
 rules (Gradle / version catalog / ktlint / detekt for the backend; npm
-typecheck / vitest for the UI) live in the per-stack files.
+typecheck / vitest for the UI) live in the per-stack files. **Verification
+gate** in [`poteto-mode.md`](poteto-mode.md) names the script tests that run
+with it.
 
 Three things make that command a gate. Without any one of them, a run that
 executed nothing, or failed, still reads as success.

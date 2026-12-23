@@ -27,12 +27,13 @@ on feedback against a PR that already exists.
 - **Iterate with NEW commits.** Never `git commit --amend`, never
   `git push --force` / `--force-with-lease` on a PR branch. Reviewers diff
   between visits; squash-merge consolidates at the end.
-- **`./gradlew check --rerun-tasks` is the gate, and a round runs it once.**
-  Every *push* must pass it, not just `./gradlew test`. It gates the branch tip
+- **A round runs the gate once.** The gate is the **Verification gate** in
+  [`poteto-mode.md`](../../poteto-mode.md), script tests included. Every *push*
+  must pass it, not just `./gradlew test`. It gates the branch tip
   you are pushing, not each commit behind it — so a round that merges its base,
   fixes the feedback and re-audits itself gates the tree those three produced
-  together, once, rather than once per step. Read the verdict out of the log,
-  and confirm `test` and `detekt` appear **bare for every module** — `:test` and `:detekt`, plus the
+  together, once, rather than once per step. Read the Gradle verdict out of the
+  log, and confirm `test` and `detekt` appear **bare for every module** — `:test` and `:detekt`, plus the
   `:<module>:` pair of every project `settings.gradle.kts` includes, with
   nothing after any of those names, not `UP-TO-DATE`, `FROM-CACHE`, `SKIPPED`
   or `NO-SOURCE`. Why each of those is load-bearing is
@@ -167,6 +168,7 @@ Stacking awareness below.
 # ...edits...
 # ...re-audit and fix what it surfaces (below) — before the gate, not after...
 ./gradlew check --rerun-tasks    # the round's one gate, on the tip being pushed
+# ...and the script tests that Verification gate in poteto-mode.md names...
 git add <changed-files> && git commit   # CWF-<num>: address review — ...  + Co-Authored-By trailer
 # ...independent review of the final diff (below)...
 git push                         # to origin/<headRefName>; never --force
@@ -210,8 +212,9 @@ comments-and-prose fix re-runs
 ./gradlew ktlintCheck detekt --rerun-tasks
 ```
 
-instead, because that is the whole set of things a comment can break: detekt's
-`MaxLineLength` and ktlint's own line rules. Root
+and the script tests instead. The script tests read instruction files such as
+`AGENTS.md`. The Gradle tasks are the whole set of things a comment can break:
+detekt's `MaxLineLength` and ktlint's own line rules. Root
 [`.claude/CLAUDE.md`](../../CLAUDE.md) → Verification is explicit that
 `ktlintFormat` corrects nothing detekt owns, `MaxLineLength` included, so an
 over-long comment line survives the formatter and fails the gate. Nothing else
@@ -220,7 +223,7 @@ one did not change behaviour spends its whole runtime on a question the compiler
 has already answered.
 
 Reverse that narrow scope the first time a prose-only fix breaks something
-neither `ktlintCheck` nor `detekt` catches — a KDoc reference a build step
+none of those checks catch — a KDoc reference a build step
 resolves would do it — and run the full gate there instead.
 
 ### 6. Ask for a re-review

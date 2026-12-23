@@ -38,6 +38,8 @@ splits these steps between a coordinator and its agents.
 
 ### Starting a session
 
+This part is for whoever launches a ticket session, not for the session itself.
+
 Start the session in the background and wait for it to end. Do not poll it,
 narrate its progress, or add helpers that supervise it. Report only when it
 ends or is stuck.
