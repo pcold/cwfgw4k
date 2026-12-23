@@ -39,8 +39,10 @@ that writeup.
 
 ### 3. Run the Opening a PR playbook
 
-Run the Opening a PR playbook next. Apply the repo differences in
-[`.claude/CLAUDE.md`](../../CLAUDE.md) under **Differences from pstack**:
+Follow the Opening a PR playbook. Use step 4 for its body, and step 5 for
+its push and open. Do not open the pull request during this step. Apply the
+repo differences in [`.claude/CLAUDE.md`](../../CLAUDE.md) under
+**Differences from pstack**:
 
 - The title is `CWF-<n>: <summary>`.
 - The body fills every section of the pull request template, including
@@ -56,6 +58,7 @@ Write the body with these headings, in this order, matching the template
 exactly. Each section holds real text. The template placeholder does not
 count.
 
+```
 ## Why
 
 Why this change exists. Open with the ticket goal.
@@ -83,6 +86,7 @@ and the tests for any scripts the change adds or touches.
 The independent local review: reviewer, model, the head it reviewed, and
 whether it ran before the first push or after which batch of CI review
 fixes. Then what it found, with each declined finding and the reason.
+```
 
 ### 5. Open the pull request
 

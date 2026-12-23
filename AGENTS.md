@@ -35,8 +35,13 @@ A pull request title starts with the ticket id, a colon, and a summary.
 
 ## Local workers
 
-One long Claude Code session per ticket runs the code, the tests, the pull
-request, CI, and the review fixes until the Automated PR review is CLEAN.
+The local worker is the process that starts one Claude Code session per
+ticket. That session is the long coding session. It is not the worker.
+
+The long coding session runs the code, the tests, the pull request, CI,
+and the review fixes until the Automated PR review is CLEAN. After a push
+that follows review fixes, that session adds the `re-review` label,
+because a push starts no new review.
 
 The local worker only starts that session. It reports when that session
 ends.
