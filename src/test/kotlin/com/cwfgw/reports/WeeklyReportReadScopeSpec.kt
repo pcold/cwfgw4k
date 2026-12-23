@@ -132,7 +132,11 @@ private class ReadScopeFixture(
                 teamRepository = teamRepo,
                 golferRepository = golferRepo,
                 scoringRepository = scoring,
-                liveOverlayService = LiveOverlayService(testEspnService(client = FakeEspnClient())),
+                liveOverlayService =
+                    LiveOverlayService(
+                        testEspnService(client = FakeEspnClient()),
+                        requestFinalize = {},
+                    ),
                 tx = FakeTransactor(),
             )
     }

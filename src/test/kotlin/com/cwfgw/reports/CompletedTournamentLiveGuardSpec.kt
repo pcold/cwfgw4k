@@ -90,7 +90,7 @@ private class GuardFixture {
                 teamRepository = teamRepo,
                 golferRepository = golferRepo,
                 scoringRepository = FakeScoringRepository(),
-                liveOverlayService = LiveOverlayService(espnService),
+                liveOverlayService = LiveOverlayService(espnService, requestFinalize = {}),
                 tx = FakeTransactor(),
             )
     }

@@ -24,7 +24,7 @@ export const queryKeys = {
 
   /**
    * `current` sits under `bySeason` because the answer moves when a tournament is finalized or
-   * reset, and every such write invalidates the season's listing.
+   * reset, and each such write from this client invalidates the season's listing.
    */
   tournaments: {
     root: ['tournaments'] as const,
@@ -34,11 +34,17 @@ export const queryKeys = {
 
   /**
    * Its own root, not a second leaf beside `current`: an entity's keys form one chain. Staled by
-   * `invalidateAfterScoreChange`, since only a write that finalizes or wipes scores moves it.
+   * `invalidateAfterScoreChange`; a server auto-finalize moves it too, unseen until the next refetch.
    */
   resettableTournaments: {
     root: ['resettableTournaments'] as const,
     bySeason: (seasonId: string | null): QueryKey => [...queryKeys.resettableTournaments.root, seasonId],
+  },
+
+  /** @see queryKeys.resettableTournaments for why it has its own root and what stales it. */
+  importWarnings: {
+    root: ['importWarnings'] as const,
+    bySeason: (seasonId: string | null): QueryKey => [...queryKeys.importWarnings.root, seasonId],
   },
 
   /** @see queryKeys */
@@ -176,12 +182,16 @@ function invalidateEach(queryClient: QueryClient, stale: readonly SeasonScopedKe
 }
 
 /**
- * For a write that stores, deletes or finalizes scores. `golferHistory` and `resettableTournaments`
- * go stale after these alone: they read results and finalized tournaments, and no team, roster or
- * link row.
+ * For a client write that stores, deletes or finalizes scores. `golferHistory`, `resettableTournaments` and
+ * `importWarnings` go stale after these alone: they read results and finalized tournaments, and no
+ * team, roster or link row.
  */
 export function invalidateAfterScoreChange(queryClient: QueryClient, scope: ReportScope): void {
-  invalidateEach(queryClient, [...TEAM_REPORTS, queryKeys.golferHistory, queryKeys.resettableTournaments], scope);
+  invalidateEach(
+    queryClient,
+    [...TEAM_REPORTS, queryKeys.golferHistory, queryKeys.resettableTournaments, queryKeys.importWarnings],
+    scope,
+  );
 }
 
 /**

@@ -10,6 +10,7 @@ import com.cwfgw.serialization.toUUIDOrNull
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.JsonClassDiscriminator
 import java.math.BigDecimal
 import java.time.Instant
@@ -46,6 +47,8 @@ data class Tournament(
     val week: String?,
     val isTeamEvent: Boolean,
     @Serializable(with = InstantSerializer::class) val createdAt: Instant,
+    /** Off the wire, as no client writes it: a reset alone turns it off or back on. @see isAutoFinalized */
+    @Transient val autoFinalize: Boolean = true,
 )
 
 /**

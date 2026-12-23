@@ -248,10 +248,11 @@ data class WeeklyReport(
     /** Set only when the live overlay matched an ESPN event nobody has teed off, listed field or not. */
     val awaitingTeeOff: Boolean = false,
     /**
-     * No earlier tournament in the season is unfinalized, by finalize's own guard. False unless a builder asks, so a
-     * report that never does offers no finalize; off the wire, where [finalizable] carries it.
+     * No live read finalizes this tournament, and finalize's own guard finds no earlier one unfinalized. False
+     * unless a builder asks, so a report that never does offers no finalize; off the wire, where [finalizable]
+     * carries it.
      */
-    @Transient val earlierFinalized: Boolean = false,
+    @Transient val awaitsAdminFinalize: Boolean = false,
 ) {
     val cashTotals: WonLostTotals = WonLostTotals.over(teams.map(ReportTeamColumn::totalCash))
     val sideBetTotals: WonLostTotals = WonLostTotals.over(teams.map(ReportTeamColumn::sideBets))
@@ -270,7 +271,7 @@ data class WeeklyReport(
 
     /** False while [awaitingTeeOff], which only a live read sets; the finalize endpoint itself does not refuse then. */
     val finalizable: Boolean =
-        earlierFinalized && tournament.status != TournamentStatus.Completed && !awaitingTeeOff
+        awaitsAdminFinalize && tournament.status != TournamentStatus.Completed && !awaitingTeeOff
 }
 
 /**

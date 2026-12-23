@@ -236,7 +236,7 @@ private class Fixture(
                 teamRepository = teamRepo,
                 golferRepository = golferRepo,
                 scoringRepository = scoringRepo,
-                liveOverlayService = LiveOverlayService(espnService),
+                liveOverlayService = LiveOverlayService(espnService, requestFinalize = {}),
                 tx = transactor,
             )
     }
@@ -345,11 +345,15 @@ private fun liveMasters(leaderEspnId: String): EspnTournament =
     )
 
 /** A finalized Sony that paid BROWN's round-1 pick 18, then a Masters in play on ESPN that the same pick leads. */
-private fun mastersInPlayAfterFinalizedSony(): Fixture {
+private fun mastersInPlayAfterFinalizedSony(autoFinalize: Boolean = true): Fixture {
     val leader = golferFixture("201", "Scottie", "Scheffler").copy(pgaPlayerId = "espn-p1")
     val mastersInProgress =
         tournamentFixture(MASTERS_ID, "The Masters", "2026-04-09", week = "15")
-            .copy(status = TournamentStatus.InProgress, pgaTournamentId = "espn-masters")
+            .copy(
+                status = TournamentStatus.InProgress,
+                pgaTournamentId = "espn-masters",
+                autoFinalize = autoFinalize,
+            )
     return Fixture(
         initialTournaments =
             listOf(tournamentFixture(SONY_ID, "Sony Open", "2026-01-15", week = "2"), mastersInProgress),
@@ -476,10 +480,15 @@ private fun notTeedOffRow(
 private fun liveFieldFixture(
     field: List<EspnCompetitor>,
     picks: List<Pair<Team, Golfer>>,
+    autoFinalize: Boolean = true,
 ): Fixture {
     val inProgress =
         tournamentFixture(MASTERS_ID, "The Masters", "2026-04-09")
-            .copy(status = TournamentStatus.InProgress, pgaTournamentId = "espn-masters")
+            .copy(
+                status = TournamentStatus.InProgress,
+                pgaTournamentId = "espn-masters",
+                autoFinalize = autoFinalize,
+            )
     val event =
         EspnTournament(
             espnId = "espn-masters",
@@ -1381,11 +1390,24 @@ class WeeklyReportServiceSpec : FunSpec({
         fixture.mastersReport().finalizable shouldBe false
     }
 
-    test("getReport is finalizable for an unfinalized tournament once every earlier one is finalized") {
-        val fixture = mastersInPlayAfterFinalizedSony()
+    test("getReport is finalizable for a tournament reset without auto-finalize once every earlier one is finalized") {
+        val fixture = mastersInPlayAfterFinalizedSony(autoFinalize = false)
 
         fixture.mastersReport().finalizable shouldBe true
         fixture.service.getReport(SEASON_ID, MASTERS_ID, live = true).orFail().finalizable shouldBe true
+    }
+
+    test("getReport is finalizable for an unlinked tournament once every earlier one is finalized") {
+        val unlinked = tournamentFixture(MASTERS_ID, "The Masters", "2026-04-09", status = TournamentStatus.InProgress)
+
+        Fixture(initialTournaments = listOf(unlinked)).mastersReport().finalizable shouldBe true
+    }
+
+    test("getReport is not finalizable for a tournament a live read finalizes") {
+        val fixture = mastersInPlayAfterFinalizedSony()
+
+        fixture.mastersReport().finalizable shouldBe false
+        fixture.service.getReport(SEASON_ID, MASTERS_ID, live = true).orFail().finalizable shouldBe false
     }
 
     test("getReport of a finalized tournament is not finalizable") {
@@ -1400,6 +1422,7 @@ class WeeklyReportServiceSpec : FunSpec({
             liveFieldFixture(
                 field = listOf(notTeedOffRow("espn-p1", "Scottie Scheffler")),
                 picks = listOf(TEAM_A to scottie),
+                autoFinalize = false,
             )
 
         fixture.mastersReport().finalizable shouldBe true
@@ -1407,7 +1430,7 @@ class WeeklyReportServiceSpec : FunSpec({
     }
 
     test("getSeasonReport is not finalizable, whatever its tournaments' state") {
-        val fixture = mastersInPlayAfterFinalizedSony()
+        val fixture = mastersInPlayAfterFinalizedSony(autoFinalize = false)
 
         fixture.service.getSeasonReport(SEASON_ID).orFail().finalizable shouldBe false
     }

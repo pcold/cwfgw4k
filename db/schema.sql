@@ -274,6 +274,9 @@ CREATE TABLE cwfgw4k.tournaments (
     week text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     is_team_event boolean DEFAULT false NOT NULL,
+    auto_finalize boolean DEFAULT true NOT NULL,
+    import_warnings jsonb,
+    CONSTRAINT tournaments_import_warnings_object CHECK ((jsonb_typeof(import_warnings) = 'object'::text)),
     CONSTRAINT tournaments_status_known CHECK ((status = ANY (ARRAY['upcoming'::text, 'in_progress'::text, 'completed'::text])))
 );
 

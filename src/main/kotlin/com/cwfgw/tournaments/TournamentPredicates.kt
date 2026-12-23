@@ -44,3 +44,10 @@ fun Tournament.isLiveOverlayCandidate(today: LocalDate): Boolean =
  */
 fun Tournament.statusAsOf(today: LocalDate): TournamentStatus =
     if (status == TournamentStatus.Upcoming && !startDate.isAfter(today)) TournamentStatus.InProgress else status
+
+/**
+ * Whether a live read may finalize this; when not, the report offers an admin the button. Unlinked, no ESPN event
+ * can say the tournament is over.
+ */
+val Tournament.isAutoFinalized: Boolean
+    get() = pgaTournamentId != null && autoFinalize

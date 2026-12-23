@@ -6,7 +6,7 @@ The scoreboard is the home page. It shows the selected tournament's results for 
 
 - `scoreboard-open` shows the Scoreboard heading at `/` and at `/scoreboard`.
 - `scoreboard-tournament` lists a tournament once the season has a schedule.
-- `scoreboard-guest` hides Finalize Results until an admin is signed in.
+- `scoreboard-guest` hides Finalize Results and the ESPN import warnings from anyone but an admin.
 
 ## How to get to it (user POV)
 
@@ -30,4 +30,5 @@ Preconditions:
 - The phone tab says Scores. The desktop link and the `h2` say Scoreboard.
 - The heading renders while leagues are still loading. `Loading leagues…` under it is not a finished scoreboard.
 - `No leagues configured.` means seed did not leave a league. Do not treat the heading alone as a full scoreboard.
-- Finalize Results is an admin action. A signed-out proof must not expect that button.
+- Finalize Results is an admin action. A signed-out proof must not expect that button. An admin sees it only on a tournament that does not finalize itself: one with no ESPN link, or one reset with **Do not finalize automatically again**.
+- An admin sees the stored ESPN import warnings of the season's completed tournaments above the scoreboard, newest first, whichever tournament is selected. With no warning to show, the section is absent.

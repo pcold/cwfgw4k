@@ -226,11 +226,11 @@ describe('api client', () => {
     expect(requestInit(call).method).toBe('POST');
   });
 
-  it('resetTournament() posts to the tournament path without a body', async () => {
+  it.each([true, false])('resetTournament() posts auto_finalize=%s without a body', async (autoFinalize) => {
     fetchMock.mockResolvedValueOnce(mockJson({ message: 'Reset complete' }));
-    const result = await api.resetTournament('tn-7');
+    const result = await api.resetTournament('tn-7', { autoFinalize });
     const call = nth(fetchMock.mock.calls, 0);
-    expect(call[0]).toBe('/api/v1/tournaments/tn-7/reset');
+    expect(call[0]).toBe(`/api/v1/tournaments/tn-7/reset?auto_finalize=${autoFinalize}`);
     expect(requestInit(call).method).toBe('POST');
     expect(requestInit(call).body).toBeUndefined();
     expect(result).toEqual({ message: 'Reset complete' });
@@ -265,6 +265,12 @@ describe('api client', () => {
     fetchMock.mockResolvedValueOnce(mockJson([]));
     await api.resettableTournaments('sn/1 a');
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/tournaments/resettable?season_id=sn%2F1%20a');
+  });
+
+  it('importWarnings() url-encodes the season id', async () => {
+    fetchMock.mockResolvedValueOnce(mockJson([]));
+    await api.importWarnings('sn/1 a');
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/tournaments/import-warnings?season_id=sn%2F1%20a');
   });
 
   it('tournamentReport() appends live=true only when requested', async () => {

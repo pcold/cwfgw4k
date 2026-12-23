@@ -57,7 +57,7 @@ class TournamentOpsServiceResetSpec : FunSpec({
             }
         val opsService =
             TournamentOpsService(
-                tournamentRepository = ThrowingOnUpdateTournamentRepository(tournamentRepo),
+                tournamentRepository = ThrowingOnResetTournamentRepository(tournamentRepo),
                 scoringService =
                     ScoringService(
                         repository = scoringRepo,
@@ -88,12 +88,12 @@ private val SOLE_WINNER =
     )
 
 /** @see TournamentOpsServiceResetSpec */
-private class ThrowingOnUpdateTournamentRepository(
+private class ThrowingOnResetTournamentRepository(
     delegate: TournamentRepository,
 ) : TournamentRepository by delegate {
     context(ctx: WriteTransactionContext)
-    override fun update(
+    override fun reset(
         id: TournamentId,
-        request: UpdateTournamentRequest,
-    ): Tournament? = error("Forced rollback in test: update always throws")
+        autoFinalize: Boolean,
+    ): Tournament? = error("Forced rollback in test: reset always throws")
 }

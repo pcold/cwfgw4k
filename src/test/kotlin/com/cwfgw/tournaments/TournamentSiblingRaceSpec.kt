@@ -3,11 +3,11 @@ package com.cwfgw.tournaments
 import com.cwfgw.db.TransactionContext
 import com.cwfgw.db.Transactor
 import com.cwfgw.db.WriteTransactionContext
-import com.cwfgw.espn.EspnClient
 import com.cwfgw.espn.EspnCompetitor
 import com.cwfgw.espn.EspnStatus
 import com.cwfgw.espn.EspnTournament
 import com.cwfgw.espn.FakeEspnClient
+import com.cwfgw.espn.HookedEspnClient
 import com.cwfgw.golfers.Golfer
 import com.cwfgw.golfers.GolferRepository
 import com.cwfgw.result.Result
@@ -15,10 +15,12 @@ import com.cwfgw.scoring.ScoringRepository
 import com.cwfgw.scoring.ScoringService
 import com.cwfgw.seasons.SeasonRepository
 import com.cwfgw.teams.TeamRepository
+import com.cwfgw.testing.EVENT_ESPN_ID
 import com.cwfgw.testing.Pause
 import com.cwfgw.testing.orFail
 import com.cwfgw.testing.postgresHarness
 import com.cwfgw.testing.seedTournament
+import com.cwfgw.testing.seedWeekBefore
 import com.cwfgw.testing.testEspnService
 import com.cwfgw.tournamentLinks.TournamentLinkRepository
 import com.cwfgw.tournaments.TournamentOpsError.Action
@@ -31,9 +33,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import java.time.LocalDate
 
-private const val EVENT_ESPN_ID = "401580999"
 private const val FINISHER_ESPN_ID = "9478"
-private val EARLIER_WEEK: LocalDate = LocalDate.parse("2026-04-16")
 
 /** Each race pauses one transaction past its gate, then starts a contender that must wait for it, not slip by. */
 class TournamentSiblingRaceSpec : FunSpec({
@@ -145,7 +145,7 @@ private fun opsService(
         scoringRepository = ScoringRepository(),
         espnService =
             testEspnService(
-                client = FetchHookedEspnClient(scoreboard, duringFetch),
+                client = HookedEspnClient(scoreboard, duringFetch),
                 seasonRepository = SeasonRepository(),
                 golferRepository = golferRepository,
                 teamRepository = TeamRepository(),
@@ -157,16 +157,6 @@ private fun opsService(
     )
 }
 
-private class FetchHookedEspnClient(
-    private val delegate: EspnClient,
-    private val duringFetch: suspend () -> Unit,
-) : EspnClient by delegate {
-    override suspend fun fetchScoreboard(date: LocalDate): List<EspnTournament> {
-        duringFetch()
-        return delegate.fetchScoreboard(date)
-    }
-}
-
 context(ctx: WriteTransactionContext)
 private fun seedLinkedEvent(): Tournament =
     checkNotNull(TournamentRepository().findById(seedTournament(pgaTournamentId = EVENT_ESPN_ID)))
@@ -175,15 +165,7 @@ private fun seedLinkedEvent(): Tournament =
 context(ctx: WriteTransactionContext)
 private fun seedConsecutiveWeeks(): Pair<Tournament, Tournament> {
     val later = seedLinkedEvent()
-    val earlier =
-        TournamentRepository().create(
-            NewTournament(
-                name = "RBC Heritage",
-                seasonId = later.seasonId,
-                startDate = EARLIER_WEEK,
-                endDate = EARLIER_WEEK.plusDays(3),
-            ),
-        )
+    val earlier = seedWeekBefore(later)
     val completed = UpdateTournamentRequest(status = TournamentStatus.Completed)
     return checkNotNull(TournamentRepository().update(earlier.id, completed)) to later
 }

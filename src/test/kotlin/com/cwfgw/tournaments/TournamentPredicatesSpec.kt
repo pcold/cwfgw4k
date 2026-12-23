@@ -73,6 +73,15 @@ class TournamentPredicatesSpec : FunSpec({
         tournament(startDate = "2026-05-08", status = TournamentStatus.Completed).statusAsOf(TODAY) shouldBe
             TournamentStatus.Completed
     }
+
+    test("only a linked tournament whose flag is on is auto-finalized") {
+        val unlinked = tournament(startDate = "2026-05-08", status = TournamentStatus.InProgress)
+        val linked = unlinked.copy(pgaTournamentId = "401580999")
+
+        linked.isAutoFinalized shouldBe true
+        linked.copy(autoFinalize = false).isAutoFinalized shouldBe false
+        unlinked.isAutoFinalized shouldBe false
+    }
 })
 
 private fun tournament(

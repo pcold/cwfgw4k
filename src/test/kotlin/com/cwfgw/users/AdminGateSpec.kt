@@ -71,6 +71,13 @@ class AdminGateSpec : FunSpec({
         }
     }
 
+    test("TournamentOpsRoutes: POST /api/v1/tournaments/{id}/reset rejects a regular user with 403") {
+        regularUserApiTest { client ->
+            val response = client.post("/api/v1/tournaments/$anyTournamentId/reset?auto_finalize=false")
+            response.status shouldBe HttpStatusCode.Forbidden
+        }
+    }
+
     test("AdminRoutes: POST /api/v1/admin/roster/preview rejects a regular user with 403") {
         regularUserApiTest { client ->
             val response =

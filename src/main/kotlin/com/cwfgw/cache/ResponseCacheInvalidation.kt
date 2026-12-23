@@ -38,7 +38,7 @@ private fun ApplicationCall.isAdminWrite(): Boolean =
     request.httpMethod !in READ_METHODS && principal<UserPrincipal>()?.user?.role == UserRole.Admin
 
 // The write has committed, so a failed clear must not turn its answer into a 500 the client would retry.
-private suspend fun clearAfterCommit(cache: RequestCache) {
+internal suspend fun clearAfterCommit(cache: RequestCache) {
     try {
         cache.clear()
     } catch (e: DataAccessException) {

@@ -3,23 +3,19 @@ package com.cwfgw.tournaments
 import com.cwfgw.db.LOCK_TIMEOUT_MS
 import com.cwfgw.db.Transactor
 import com.cwfgw.db.WriteTransactionContext
-import com.cwfgw.espn.EspnClient
-import com.cwfgw.espn.EspnCompetitor
-import com.cwfgw.espn.EspnStatus
-import com.cwfgw.espn.EspnTournament
 import com.cwfgw.espn.FakeEspnClient
-import com.cwfgw.golfers.CreateGolferRequest
+import com.cwfgw.espn.HookedEspnClient
 import com.cwfgw.golfers.GolferRepository
 import com.cwfgw.result.Result
 import com.cwfgw.scoring.ScoringRepository
 import com.cwfgw.scoring.ScoringService
 import com.cwfgw.seasons.SeasonRepository
-import com.cwfgw.teams.NewRosterEntry
 import com.cwfgw.teams.TeamRepository
+import com.cwfgw.testing.UNSEEN_RUNNER_UP_ESPN_ID
 import com.cwfgw.testing.orFail
 import com.cwfgw.testing.postgresHarness
-import com.cwfgw.testing.seedTeams
-import com.cwfgw.testing.seedTournament
+import com.cwfgw.testing.rosteredEventScoreboard
+import com.cwfgw.testing.seedRosteredEvent
 import com.cwfgw.testing.testEspnService
 import com.cwfgw.tournamentLinks.TournamentLinkRepository
 import io.kotest.core.spec.style.FunSpec
@@ -32,13 +28,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
-import java.time.LocalDate
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-
-private const val EVENT_ESPN_ID = "401580999"
-private const val ROSTERED_WINNER_ESPN_ID = "9478"
-private const val UNSEEN_RUNNER_UP_ESPN_ID = "3470"
 
 /** A holder never released lets go before its waiter's lock_timeout would fire. */
 private const val HOLD_CEILING_MS: Long = LOCK_TIMEOUT_MS - 2_000
@@ -150,14 +141,14 @@ private class PausingTournamentRepository(
     }
 }
 
-/** [duringFetch] runs where finalize has read the tournament and holds no transaction. */
+/** @see HookedEspnClient */
 private fun opsService(
     tx: Transactor,
     event: Tournament,
     tournamentRepository: TournamentRepository = TournamentRepository(),
     duringFetch: suspend () -> Unit = {},
 ): TournamentOpsService {
-    val scoreboard = FakeEspnClient(mapOf(event.startDate to listOf(finalScoreboard())))
+    val scoreboard = FakeEspnClient(mapOf(event.startDate to listOf(rosteredEventScoreboard())))
     return TournamentOpsService(
         tournamentRepository = tournamentRepository,
         scoringService =
@@ -170,7 +161,7 @@ private fun opsService(
         scoringRepository = ScoringRepository(),
         espnService =
             testEspnService(
-                client = PausingEspnClient(scoreboard, duringFetch),
+                client = HookedEspnClient(scoreboard, duringFetch),
                 seasonRepository = SeasonRepository(),
                 golferRepository = GolferRepository(),
                 teamRepository = TeamRepository(),
@@ -181,57 +172,3 @@ private fun opsService(
         tx = tx,
     )
 }
-
-private class PausingEspnClient(
-    private val delegate: EspnClient,
-    private val duringFetch: suspend () -> Unit,
-) : EspnClient by delegate {
-    override suspend fun fetchScoreboard(date: LocalDate): List<EspnTournament> {
-        duringFetch()
-        return delegate.fetchScoreboard(date)
-    }
-}
-
-/** The runner-up has no golfer row, so the import creates one: a write a finalize that refuses must not make. */
-context(ctx: WriteTransactionContext)
-private fun seedRosteredEvent(): Tournament {
-    val event = checkNotNull(TournamentRepository().findById(seedTournament(pgaTournamentId = EVENT_ESPN_ID)))
-    val winner =
-        GolferRepository().create(
-            CreateGolferRequest(pgaPlayerId = ROSTERED_WINNER_ESPN_ID, firstName = "Scottie", lastName = "Scheffler"),
-        )
-    TeamRepository().addToRoster(seedTeams(event.seasonId).first(), NewRosterEntry(golferId = winner.id))
-    return event
-}
-
-private fun finalScoreboard(): EspnTournament =
-    EspnTournament(
-        espnId = EVENT_ESPN_ID,
-        name = "Zurich Classic",
-        completed = true,
-        competitors =
-            listOf(
-                finisher(ROSTERED_WINNER_ESPN_ID, "Scottie Scheffler", position = 1),
-                finisher(UNSEEN_RUNNER_UP_ESPN_ID, "Rory McIlroy", position = 2),
-            ),
-        isTeamEvent = false,
-    )
-
-private fun finisher(
-    espnId: String,
-    name: String,
-    position: Int,
-): EspnCompetitor =
-    EspnCompetitor(
-        espnId = espnId,
-        name = name,
-        order = position,
-        displayScore = "-12",
-        scoreToPar = -12,
-        totalStrokes = 276,
-        roundScores = listOf(69, 69, 69, 69),
-        position = position,
-        status = EspnStatus.Active,
-        isTeamPartner = false,
-        pairKey = null,
-    )

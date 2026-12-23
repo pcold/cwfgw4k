@@ -19,19 +19,20 @@ vi.mock('@/shared/api/client', () => ({
     leagues: () => leaguesMock(),
     seasons: (id: string) => seasonsMock(id),
     resettableTournaments: (id: string) => resettableTournamentsMock(id),
-    resetTournament: (id: string) => resetTournamentMock(id),
+    resetTournament: (id: string, options: { autoFinalize: boolean }) => resetTournamentMock(id, options),
   },
   ApiError: class ApiError extends Error {},
 }));
 
 // Each key is the one its page holds: ScoreboardPage, WeeklyReportPage (and LateRowBetsPage),
-// RankingsPage, PlayerRankingsPage, GolferHistoryModal.
+// RankingsPage, PlayerRankingsPage, GolferHistoryModal, ScoreboardPage.
 const OPEN_WHEN_A_RESET_LANDS: [string, QueryKey][] = [
   ['tournamentReport', queryKeys.tournamentReport.detail('sn-1', 'tn-1', false)],
   ['report', queryKeys.report.detail('sn-1', 'tn-1', false)],
   ['rankings', queryKeys.rankings.detail('sn-1', false, 'tn-1')],
   ['playerRankings', queryKeys.playerRankings.detail('sn-1', 'tn-1', false)],
   ['golferHistory', queryKeys.golferHistory.detail('sn-1', 'g-1')],
+  ['importWarnings', queryKeys.importWarnings.bySeason('sn-1')],
 ];
 
 describe('ResetTournamentSection', () => {
@@ -87,7 +88,7 @@ describe('ResetTournamentSection', () => {
     await user.click(screen.getByRole('button', { name: /Reset Results/i }));
 
     await waitFor(() => {
-      expect(resetTournamentMock).toHaveBeenCalledWith('tn-1');
+      expect(resetTournamentMock).toHaveBeenCalledWith('tn-1', { autoFinalize: true });
     });
     expect(await screen.findByText(/Reset "Sony Open" to upcoming\./)).toBeInTheDocument();
   });
@@ -203,6 +204,73 @@ describe('ResetTournamentSection', () => {
     expect(seasonsMock).toHaveBeenCalledWith('lg-2');
     expect(resettableTournamentsMock).toHaveBeenCalledWith('sn-beta');
     expect(screen.getByRole('button', { name: /Reset Results/i })).toBeDisabled();
+  });
+
+  it('sends the opt-out of auto-finalize when the box is ticked, and clears the box after the reset', async () => {
+    resetTournamentMock.mockResolvedValue(makeTournament({ name: 'Sony Open', status: 'upcoming' }));
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    const user = userEvent.setup();
+    renderWithProviders(<ResetTournamentSection />, { withLeagueSeasonProvider: false });
+
+    await screen.findByRole('option', { name: /Wk 1 — Sony Open/ });
+    const box = screen.getByRole('checkbox', { name: 'Do not finalize automatically again' });
+    expect(box).not.toBeChecked();
+    expect(box).toBeDisabled();
+
+    await user.selectOptions(screen.getByLabelText(/Completed tournament/i), 'tn-1');
+    await user.click(box);
+    expect(box).toBeChecked();
+    await user.click(screen.getByRole('button', { name: /Reset Results/i }));
+
+    expect(await screen.findByText(/Reset "Sony Open" to upcoming\./)).toBeInTheDocument();
+    expect(resetTournamentMock).toHaveBeenCalledWith('tn-1', { autoFinalize: false });
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('It will not finalize itself again.'));
+    expect(box).not.toBeChecked();
+  });
+
+  it('warns before an unticked reset that an ESPN-linked tournament finalizes itself again', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+    const user = userEvent.setup();
+    renderWithProviders(<ResetTournamentSection />, { withLeagueSeasonProvider: false });
+
+    await screen.findByRole('option', { name: /Wk 1 — Sony Open/ });
+    await user.selectOptions(screen.getByLabelText(/Completed tournament/i), 'tn-1');
+    await user.click(screen.getByRole('button', { name: /Reset Results/i }));
+
+    expect(confirm).toHaveBeenCalledWith(
+      expect.stringContaining('If it is linked to ESPN, it finalizes itself again on the next live view.'),
+    );
+  });
+
+  it.each([
+    ['another tournament is picked', /Completed tournament/i, 'tn-2'],
+    ['the season changes', /^Season$/, 'sn-2'],
+    ['the league changes', /^League$/, 'lg-2'],
+  ])('unticks the box when %s', async (_change, picker, value) => {
+    leaguesMock.mockResolvedValue([
+      { id: 'lg-1', name: 'Alpha', createdAt: '2026-01-01T00:00:00Z' },
+      { id: 'lg-2', name: 'Beta', createdAt: '2026-01-01T00:00:00Z' },
+    ]);
+    seasonsMock.mockResolvedValue([makeSeason(), makeSeason({ id: 'sn-2', name: 'Fall' })]);
+    resettableTournamentsMock.mockResolvedValue([
+      makeTournament({ id: 'tn-1', name: 'Sony Open', week: '1' }),
+      makeTournament({ id: 'tn-2', name: 'Farmers Open', week: '2' }),
+    ]);
+
+    const user = userEvent.setup();
+    renderWithProviders(<ResetTournamentSection />, { withLeagueSeasonProvider: false });
+
+    await screen.findByRole('option', { name: /Wk 1 — Sony Open/ });
+    await user.selectOptions(screen.getByLabelText(/Completed tournament/i), 'tn-1');
+    const box = screen.getByRole('checkbox', { name: 'Do not finalize automatically again' });
+    await user.click(box);
+    expect(box).toBeChecked();
+
+    await user.selectOptions(screen.getByLabelText(picker), value);
+
+    expect(box).not.toBeChecked();
   });
 
   it('names both pickers with visible labels', () => {

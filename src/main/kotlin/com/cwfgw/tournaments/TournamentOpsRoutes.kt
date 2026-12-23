@@ -3,6 +3,7 @@ package com.cwfgw.tournaments
 import com.cwfgw.http.DomainError
 import com.cwfgw.http.optionalQueryParam
 import com.cwfgw.result.Result
+import com.cwfgw.seasons.SeasonId
 import com.cwfgw.seasons.toSeasonId
 import com.cwfgw.users.SESSION_AUTH_NAME
 import com.cwfgw.users.requireAdmin
@@ -15,7 +16,7 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 
 /**
- * Per-tournament state-transition routes (finalize, reset), and the list reset accepts. Lives in
+ * Per-tournament state-transition routes (finalize, reset), and the lists beside them. Lives in
  * its own file rather than [tournamentRoutes] because the ops service
  * composes ESPN + scoring and shouldn't be mixed into the basic
  * tournament CRUD wiring. Season-scope ops live in
@@ -24,6 +25,7 @@ import io.ktor.server.routing.route
 fun Route.tournamentOpsRoutes(service: TournamentOpsService) {
     authenticate(SESSION_AUTH_NAME) {
         get("/tournaments/resettable") { listResettable(service) }
+        get("/tournaments/import-warnings") { listImportWarnings(service) }
         route("/tournaments/{id}") {
             post("/finalize") { finalizeTournament(service) }
             post("/reset") { resetTournament(service) }
@@ -34,12 +36,18 @@ fun Route.tournamentOpsRoutes(service: TournamentOpsService) {
 private fun RoutingContext.tournamentId(): TournamentId =
     call.parameters["id"]?.toTournamentId() ?: throw DomainError.Validation("invalid tournament id")
 
+private fun RoutingContext.seasonId(): SeasonId =
+    optionalQueryParam("season_id", String::toSeasonId)
+        ?: throw DomainError.Validation("missing query parameter season_id")
+
 private suspend fun RoutingContext.listResettable(service: TournamentOpsService) {
     requireAdmin()
-    val seasonId =
-        optionalQueryParam("season_id", String::toSeasonId)
-            ?: throw DomainError.Validation("missing query parameter season_id")
-    call.respond(service.listResettable(seasonId))
+    call.respond(service.listResettable(seasonId()))
+}
+
+private suspend fun RoutingContext.listImportWarnings(service: TournamentOpsService) {
+    requireAdmin()
+    call.respond(service.listImportWarnings(seasonId()))
 }
 
 private suspend fun RoutingContext.finalizeTournament(service: TournamentOpsService) {
@@ -49,10 +57,11 @@ private suspend fun RoutingContext.finalizeTournament(service: TournamentOpsServ
 
 private suspend fun RoutingContext.resetTournament(service: TournamentOpsService) {
     requireAdmin()
-    call.respond(service.resetTournament(tournamentId()).orThrow())
+    val autoFinalize = optionalQueryParam("auto_finalize", String::toBooleanStrictOrNull) ?: true
+    call.respond(service.resetTournament(tournamentId(), autoFinalize = autoFinalize).orThrow())
 }
 
-private fun TournamentOpsError.toDomainError(): DomainError =
+internal fun TournamentOpsError.toDomainError(): DomainError =
     when (this) {
         is TournamentOpsError.TournamentNotFound -> DomainError.NotFound("tournament ${id.value} not found")
         is TournamentOpsError.SeasonNotFound -> DomainError.NotFound("season ${id.value} not found")
@@ -68,6 +77,8 @@ private fun TournamentOpsError.toDomainError(): DomainError =
                 "tournament ${id.value} is already finalized; reset it to finalize again",
                 code = "tournament_finalized",
             )
+        is TournamentOpsError.NotAutoFinalizable ->
+            DomainError.Refused("tournament ${id.value} cannot auto-finalize", code = "tournament_not_auto_finalizable")
         is TournamentOpsError.UpstreamUnavailable -> DomainError.BadGateway(failure.summary)
     }
 

@@ -1,5 +1,6 @@
 package com.cwfgw.reports
 
+import com.cwfgw.cache.FakeCacheRepository
 import com.cwfgw.db.TransactionContext
 import com.cwfgw.db.Transactor
 import com.cwfgw.espn.CachingEspnClient
@@ -30,6 +31,7 @@ import com.cwfgw.testing.ApiFixture
 import com.cwfgw.testing.FakeTransactor
 import com.cwfgw.testing.apiTest
 import com.cwfgw.testing.noopTransactionContext
+import com.cwfgw.testing.seedCache
 import com.cwfgw.tournaments.ESPN_SCHEDULE_ZONE
 import com.cwfgw.tournaments.FakeTournamentRepository
 import com.cwfgw.tournaments.NewTournamentResult
@@ -38,9 +40,12 @@ import com.cwfgw.tournaments.TournamentId
 import com.cwfgw.tournaments.TournamentResult
 import com.cwfgw.tournaments.TournamentResultId
 import com.cwfgw.tournaments.TournamentStatus
+import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.collections.shouldNotContainAnyOf
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -70,6 +75,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.seconds
 
 private val LEAGUE_ID = LeagueId(UUID.fromString("00000000-0000-0000-0000-000000000111"))
 private val SEASON_ID = SeasonId(UUID.fromString("00000000-0000-0000-0000-000000000aaa"))
@@ -843,12 +849,13 @@ class ReportRoutesSpec : FunSpec({
     }
 
     test("GET /api/v1/seasons/{id}/report/{tid} sends whether the tournament is finalizable, not what decided it") {
-        apiTest(reportFixture(initialTournaments = listOf(MASTERS_IN_PLAY))) { client ->
+        val masters = MASTERS_IN_PLAY.copy(autoFinalize = false)
+        apiTest(reportFixture(initialTournaments = listOf(masters))) { client ->
             val body = client.get("/api/v1/seasons/${SEASON_ID.value}/report/${MASTERS_ID.value}").bodyAsText()
             val report = wireReport(body)
 
             report["finalizable"] shouldBe JsonPrimitive(value = true)
-            report.keys shouldNotContain "earlierFinalized"
+            report.keys shouldNotContain "awaitsAdminFinalize"
         }
     }
 
@@ -858,6 +865,30 @@ class ReportRoutesSpec : FunSpec({
             val body = client.get("/api/v1/seasons/${SEASON_ID.value}/report/${MASTERS_ID.value}").bodyAsText()
 
             wireReport(body)["finalizable"] shouldBe JsonPrimitive(value = false)
+        }
+    }
+
+    test("GET /api/v1/seasons/{id}/report/{tid}?live=true finalizes a finished tournament and empties the cache") {
+        val rows = FakeCacheRepository()
+        val finished = espnMasters(field = listOf(espnLeader(SCHEFFLER))).copy(completed = true)
+        val configure: ApiFixture.() -> Unit = {
+            reportFixture(
+                initialTournaments = listOf(MASTERS_IN_PLAY),
+                initialGolfers = listOf(SCHEFFLER),
+                espn = FakeEspnClient(tournamentsByDate = mapOf(MASTERS_IN_PLAY.startDate to listOf(finished))),
+            )()
+            seedCache(rows)
+        }
+        apiTest(configure) { client ->
+            val url = "/api/v1/seasons/${SEASON_ID.value}/report/${MASTERS_ID.value}"
+            client.get(url)
+            rows.storedKeys().shouldNotBeEmpty()
+
+            client.get("$url?live=true").status shouldBe HttpStatusCode.OK
+
+            eventually(5.seconds) { rows.storedKeys().shouldBeEmpty() }
+            val refetched: WeeklyReport = client.get(url).body()
+            refetched.tournament.status shouldBe TournamentStatus.Completed
         }
     }
 

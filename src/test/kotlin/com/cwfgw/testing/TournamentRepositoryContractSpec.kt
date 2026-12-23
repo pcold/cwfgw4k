@@ -187,6 +187,56 @@ private val tournamentRowContract: List<ContractCase<TournamentRepository>> =
             tx.update { repository.update(created.id, UpdateTournamentRequest()) } shouldBe renamed
             tx.update { repository.update(TournamentId(UUID.randomUUID()), rename) }.shouldBeNull()
         },
+        ContractCase("reset returns a tournament to upcoming, sets its auto-finalize flag and drops its warnings") {
+            val seasonId = seeds.season()
+            val created = tx.update { repository.create(masters(seasonId)) }
+            created.autoFinalize shouldBe true
+            tx.update {
+                repository.update(created.id, COMPLETED)
+                repository.storeImportWarnings(warningsNaming(created))
+            }
+
+            val withoutAuto = tx.update { repository.reset(created.id, autoFinalize = false) }
+
+            withoutAuto shouldBe created.copy(autoFinalize = false)
+            tx.get { repository.findById(created.id) } shouldBe withoutAuto
+            tx.get { repository.getImportWarnings(listOf(created.id)) } shouldBe emptyMap()
+            tx.update { repository.reset(created.id, autoFinalize = true) } shouldBe created
+            tx.update { repository.reset(TournamentId(UUID.randomUUID()), autoFinalize = true) }.shouldBeNull()
+        },
+        ContractCase("import warnings read back by tournament, the last import's replacing the one before") {
+            val seasonId = seeds.season()
+            val (warned, clean, unasked) =
+                tx.update {
+                    listOf("Masters", "Heritage", "Sony Open").map { name ->
+                        repository.create(masters(seasonId).copy(pgaTournamentId = null, name = name))
+                    }
+                }
+            tx.update {
+                repository.storeImportWarnings(warningsNaming(warned))
+                repository.storeImportWarnings(warningsNaming(warned, "Sam Burns"))
+                repository.storeImportWarnings(warningsNaming(unasked))
+            }
+
+            tx.get { repository.getImportWarnings(listOf(warned.id, clean.id)) } shouldBe
+                mapOf(warned.id to warningsNaming(warned, "Sam Burns"))
+            tx.get { repository.getImportWarnings(emptyList()) } shouldBe emptyMap()
+        },
+        ContractCase("resetSeasonTournaments drops the season's import warnings and keeps each auto-finalize flag") {
+            val seasonId = seeds.season()
+            val otherSeason = seeds.season()
+            val mine = tx.update { repository.create(masters(seasonId)) }
+            val other = tx.update { repository.create(masters(otherSeason).copy(pgaTournamentId = null)) }
+            tx.update {
+                repository.reset(mine.id, autoFinalize = false)
+                listOf(mine, other).forEach { repository.storeImportWarnings(warningsNaming(it)) }
+            }
+
+            tx.update { repository.resetSeasonTournaments(seasonId) }
+
+            tx.get { repository.findById(mine.id) }?.autoFinalize shouldBe false
+            tx.get { repository.getImportWarnings(listOf(mine.id, other.id)) }.keys shouldBe setOf(other.id)
+        },
         ContractCase("resetSeasonTournaments returns the season's tournaments to upcoming and counts them") {
             val seasonId = seeds.season()
             val otherSeason = seeds.season()

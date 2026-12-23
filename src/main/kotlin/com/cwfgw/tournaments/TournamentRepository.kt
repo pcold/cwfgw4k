@@ -4,7 +4,9 @@ import com.cwfgw.db.TransactionContext
 import com.cwfgw.db.WriteTransactionContext
 import com.cwfgw.db.decoded
 import com.cwfgw.db.required
+import com.cwfgw.espn.EspnImportWarnings
 import com.cwfgw.golfers.GolferId
+import com.cwfgw.http.appJson
 import com.cwfgw.jooq.keys.TOURNAMENTS_PGA_TOURNAMENT_ID_KEY
 import com.cwfgw.jooq.tables.records.TournamentResultsRecord
 import com.cwfgw.jooq.tables.records.TournamentsRecord
@@ -67,6 +69,20 @@ interface TournamentRepository {
         request: UpdateTournamentRequest,
     ): Tournament?
 
+    /** Back to `Upcoming`, without the import warnings, which describe results a reset deletes. */
+    context(ctx: WriteTransactionContext)
+    fun reset(
+        id: TournamentId,
+        autoFinalize: Boolean,
+    ): Tournament?
+
+    context(ctx: WriteTransactionContext)
+    fun storeImportWarnings(warnings: EspnImportWarnings)
+
+    /** Leaves out a tournament with none stored: never imported, reset since, or finalized before they were kept. */
+    context(ctx: TransactionContext)
+    fun getImportWarnings(ids: Collection<TournamentId>): Map<TournamentId, EspnImportWarnings>
+
     context(ctx: TransactionContext)
     fun getResults(tournamentId: TournamentId): List<TournamentResult>
 
@@ -109,7 +125,7 @@ interface TournamentRepository {
     context(ctx: WriteTransactionContext)
     fun deleteResultsBySeason(seasonId: SeasonId): Int
 
-    /** Reset every tournament in the season to status `Upcoming`. Returns the row count for logging. */
+    /** [reset] for a whole season, except that each tournament keeps its auto-finalize flag. Returns the row count. */
     context(ctx: WriteTransactionContext)
     fun resetSeasonTournaments(seasonId: SeasonId): Int
 }
@@ -231,6 +247,37 @@ private class JooqTournamentRepository : TournamentRepository {
         }
     }
 
+    context(ctx: WriteTransactionContext)
+    override fun reset(
+        id: TournamentId,
+        autoFinalize: Boolean,
+    ): Tournament? =
+        ctx.dsl.update(TOURNAMENTS)
+            .set(TOURNAMENTS.STATUS, TournamentStatus.Upcoming.value)
+            .set(TOURNAMENTS.AUTO_FINALIZE, autoFinalize)
+            .setNull(TOURNAMENTS.IMPORT_WARNINGS)
+            .where(TOURNAMENTS.ID.eq(id.value))
+            .returning()
+            .fetchOne()
+            ?.let(::toTournament)
+
+    context(ctx: WriteTransactionContext)
+    override fun storeImportWarnings(warnings: EspnImportWarnings) {
+        ctx.dsl.update(TOURNAMENTS)
+            .set(TOURNAMENTS.IMPORT_WARNINGS, JSONB.valueOf(appJson.encodeToString(warnings)))
+            .where(TOURNAMENTS.ID.eq(warnings.tournamentId.value))
+            .execute()
+    }
+
+    context(ctx: TransactionContext)
+    override fun getImportWarnings(ids: Collection<TournamentId>): Map<TournamentId, EspnImportWarnings> =
+        ctx.dsl.select(TOURNAMENTS.IMPORT_WARNINGS)
+            .from(TOURNAMENTS)
+            .where(TOURNAMENTS.ID.`in`(ids.map { it.value }))
+            .fetch(TOURNAMENTS.IMPORT_WARNINGS)
+            .mapNotNull { stored -> stored?.let { appJson.decodeFromString<EspnImportWarnings>(it.data()) } }
+            .associateBy { it.tournamentId }
+
     context(ctx: TransactionContext)
     override fun getResults(tournamentId: TournamentId): List<TournamentResult> =
         ctx.dsl.select(RESULT_FIELDS)
@@ -326,6 +373,7 @@ private class JooqTournamentRepository : TournamentRepository {
     override fun resetSeasonTournaments(seasonId: SeasonId): Int =
         ctx.dsl.update(TOURNAMENTS)
             .set(TOURNAMENTS.STATUS, TournamentStatus.Upcoming.value)
+            .setNull(TOURNAMENTS.IMPORT_WARNINGS)
             .where(TOURNAMENTS.SEASON_ID.eq(seasonId.value))
             .execute()
 
@@ -425,6 +473,7 @@ private class JooqTournamentRepository : TournamentRepository {
             week = record.week,
             isTeamEvent = record.required(TOURNAMENTS.IS_TEAM_EVENT),
             createdAt = record.required(TOURNAMENTS.CREATED_AT).toInstant(),
+            autoFinalize = record.required(TOURNAMENTS.AUTO_FINALIZE),
         )
 
     private fun toResult(record: TournamentResultsRecord): TournamentResult =

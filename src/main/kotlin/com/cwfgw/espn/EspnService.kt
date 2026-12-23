@@ -710,6 +710,8 @@ internal sealed interface LivePreviewError {
          * playing, and Unknown is ESPN not saying. Carries no money, so it may include who has yet to tee off.
          */
         val fieldGolferIds: Set<GolferId>,
+        /** @see EspnLivePreview.completed */
+        val completed: Boolean,
     ) : LivePreviewError
 
     /** @see LivePreviewError */
@@ -771,6 +773,7 @@ internal fun buildLivePreviewForEvent(
             LivePreviewError.NotStarted(
                 field = buildLivePreviewLeaderboard(emptyList(), unstarted, ctx.teams, ctx.rosters),
                 fieldGolferIds = fieldGolferIds,
+                completed = event.completed,
             ),
         )
     }
@@ -790,6 +793,7 @@ internal fun buildLivePreviewForEvent(
             isTeamEvent = isTeamEvent,
             leaderboard = buildLivePreviewLeaderboard(matchedCompetitors, unstarted, ctx.teams, ctx.rosters),
             fieldGolferIds = fieldGolferIds,
+            completed = event.completed,
         ),
     )
 }

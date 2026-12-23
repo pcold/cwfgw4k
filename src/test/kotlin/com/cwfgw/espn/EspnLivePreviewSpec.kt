@@ -488,7 +488,13 @@ class EspnLivePreviewSpec : FunSpec({
                 PreviewLeaderboardEntry("Undrafted", position = null, scoreToPar = null, emptyList()),
             )
         fixture.previewFor(tournament()) shouldBe
-            Result.Err(LivePreviewError.NotStarted(unplacedField, fieldGolferIds = setOf(SCOTTIE_ID, RORY_ID)))
+            Result.Err(
+                LivePreviewError.NotStarted(
+                    unplacedField,
+                    fieldGolferIds = setOf(SCOTTIE_ID, RORY_ID),
+                    completed = false,
+                ),
+            )
     }
 
     test("previewForTournament puts who has teed off and who has yet to in the field of a part-started event") {
