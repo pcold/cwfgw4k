@@ -18,7 +18,9 @@ import com.cwfgw.testing.captureLogs
 import com.cwfgw.testing.noopTransactionContext
 import com.cwfgw.testing.testEspnService
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CoroutineDispatcher
 import java.math.BigDecimal
@@ -67,6 +69,9 @@ private class HeldDispatcher : CoroutineDispatcher() {
 private class FinalizerFixture {
     val dispatcher = HeldDispatcher()
     private val tournaments = FakeTournamentRepository(initial = listOf(MASTERS, CORALES))
+    private val cached = FakeCacheRepository()
+    private val cache: RequestCache
+    val cachedKeys: Set<String> get() = cached.storedKeys()
     val finalizer: AutoFinalizer
 
     init {
@@ -104,8 +109,12 @@ private class FinalizerFixture {
                     ),
                 tx = tx,
             )
-        val cache = RequestCache(FakeCacheRepository(), tx, "auto-finalizer", defaultTtl = Duration.ofMinutes(5))
+        cache = RequestCache(cached, tx, "auto-finalizer", defaultTtl = Duration.ofMinutes(5))
         finalizer = AutoFinalizer(ops, cache, dispatcher)
+    }
+
+    suspend fun cacheReport() {
+        cache.cachedJsonGet(key = "/api/v1/report", routeTemplate = "/api/v1/report") { "{}" }
     }
 
     fun statusOf(tournament: Tournament): TournamentStatus? =
@@ -150,5 +159,20 @@ class AutoFinalizerSpec : FunSpec({
             logs.finalizeLines() shouldContainExactly
                 listOf(Level.INFO to "cwfgw4k.finalize event=auto-finalized tournament_id=${MASTERS.id.value}")
         }
+    }
+
+    test("a finalize clears the cached reports, and a refused one leaves them") {
+        val fixture = FinalizerFixture()
+        fixture.cacheReport()
+        fixture.cachedKeys shouldHaveSize 1
+
+        fixture.finalizer.request(MASTERS)
+        fixture.dispatcher.runHeld()
+        fixture.cachedKeys.shouldBeEmpty()
+
+        fixture.cacheReport()
+        fixture.finalizer.request(MASTERS)
+        fixture.dispatcher.runHeld()
+        fixture.cachedKeys shouldHaveSize 1
     }
 })

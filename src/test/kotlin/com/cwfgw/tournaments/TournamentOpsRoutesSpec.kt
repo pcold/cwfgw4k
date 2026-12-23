@@ -8,6 +8,7 @@ import com.cwfgw.espn.FakeEspnClient
 import com.cwfgw.golfers.FakeGolferRepository
 import com.cwfgw.golfers.Golfer
 import com.cwfgw.golfers.GolferId
+import com.cwfgw.http.DomainError
 import com.cwfgw.http.appJson
 import com.cwfgw.leagues.LeagueId
 import com.cwfgw.seasons.CreateSeasonRequest
@@ -25,6 +26,7 @@ import com.cwfgw.testing.shouldBeRefused
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.client.call.body
 import io.ktor.client.request.post
 import io.ktor.client.statement.HttpResponse
@@ -431,6 +433,13 @@ class TournamentOpsRoutesSpec : FunSpec({
             response.shouldBeRefused("tournament_out_of_order")
             response.bodyAsText().shouldContain("The Masters")
         }
+    }
+
+    // Mapped directly, since only the background finalize returns it and no request can.
+    test("a tournament that cannot auto-finalize maps to a refusal with its own code") {
+        val error = TournamentOpsError.NotAutoFinalizable(MASTERS_ID).toDomainError()
+
+        error.shouldBeInstanceOf<DomainError.Refused>().code shouldBe "tournament_not_auto_finalizable"
     }
 })
 

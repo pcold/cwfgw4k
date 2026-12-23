@@ -228,7 +228,8 @@ Pinned by `RequestCacheSpec`.
 
 Invalidation is coarse on purpose. Any non-GET/HEAD/OPTIONS request under `/api/v1` by an admin clears the
 whole cache, whether it succeeded or failed (`cache/ResponseCacheInvalidation.kt`). A failed clear logs WARN
-`cwfgw4k.cache event=uncleared`. An auto-finalize clears it too. Pinned by `ResponseCacheInvalidationSpec`.
+`cwfgw4k.cache event=uncleared`. Pinned by `ResponseCacheInvalidationSpec`. An auto-finalize clears it too,
+pinned by `AutoFinalizerSpec`.
 
 Report routes skip the cache only when the request asks for `live=true` and the season has a live candidate
 (see [Live overlay](#live-overlay)); otherwise the live and non-live forms are both cached. The season report, and

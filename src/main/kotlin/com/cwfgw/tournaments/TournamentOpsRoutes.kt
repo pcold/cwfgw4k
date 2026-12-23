@@ -61,7 +61,7 @@ private suspend fun RoutingContext.resetTournament(service: TournamentOpsService
     call.respond(service.resetTournament(tournamentId(), autoFinalize = autoFinalize).orThrow())
 }
 
-private fun TournamentOpsError.toDomainError(): DomainError =
+internal fun TournamentOpsError.toDomainError(): DomainError =
     when (this) {
         is TournamentOpsError.TournamentNotFound -> DomainError.NotFound("tournament ${id.value} not found")
         is TournamentOpsError.SeasonNotFound -> DomainError.NotFound("season ${id.value} not found")
