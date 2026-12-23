@@ -1,7 +1,8 @@
 name: Session start agents
 
-# AGENTS.md is the working-rules file a SessionStart hook prints. A
-# prose-only edit of that file skips gradle check, so this job always runs.
+# AGENTS.md is the file a SessionStart hook prints. Working rules live in
+# .claude/poteto-mode.md, and AGENTS.md points at that file. A prose-only
+# edit of AGENTS.md skips gradle check, so this job always runs.
 
 on:
   pull_request:
