@@ -19,7 +19,7 @@ import { mutationError } from '@/shared/util/mutationError';
 import { defaultScoreboardSelection, pickInSeason, tournamentLabel } from '@/shared/util/tournament';
 import type { Tournament, WeeklyReport } from '@/shared/api/types';
 import Button from '@/shared/components/Button';
-import FinalizeWarnings from './FinalizeWarnings';
+import FinalizeWarnings, { ImportWarnings } from './FinalizeWarnings';
 import PlayerLinksPanel from './PlayerLinksPanel';
 import ScoreboardView from './ScoreboardView';
 import { scoreboardSubtitle } from './scoreboardModel';
@@ -41,6 +41,10 @@ function ScoreboardPage(): ReactNode {
   const currentQuery = useQuery({
     queryKey: queryKeys.tournaments.current(seasonId),
     queryFn: seasonId === null ? skipToken : () => api.currentTournament(seasonId),
+  });
+  const importWarningsQuery = useQuery({
+    queryKey: queryKeys.importWarnings.bySeason(seasonId),
+    queryFn: seasonId === null || !isAdmin ? skipToken : () => api.importWarnings(seasonId),
   });
 
   const tournaments = tournamentsQuery.data ?? [];
@@ -71,7 +75,7 @@ function ScoreboardPage(): ReactNode {
     },
   });
   const finalizeErr = mutationError(finalizeMutation.error);
-  // Shown only beside the tournament the admin finalized, so switching tournaments leaves its warnings behind.
+  // Shown only beside the tournament the admin finalized; on any other, the season's stored warnings take its place.
   const finalized = finalizeMutation.variables === tournamentId ? finalizeMutation.data : undefined;
 
   function renderTournamentField(loaded: readonly Tournament[], selectedId: string, idSuffix: string): ReactNode {
@@ -120,6 +124,17 @@ function ScoreboardPage(): ReactNode {
     );
   }
 
+  function renderImportWarnings(): ReactNode {
+    if (finalized) return <FinalizeWarnings finalized={finalized} />;
+    // Not left to the skipped query: after a logout it still holds what the admin read.
+    if (!isAdmin) return null;
+    return (
+      <QueryState query={importWarningsQuery} label="ESPN import warnings">
+        {(importWarnings) => <ImportWarnings importWarnings={importWarnings} />}
+      </QueryState>
+    );
+  }
+
   function renderBody(): ReactNode {
     if (leaguesGate) return leaguesGate;
 
@@ -140,7 +155,7 @@ function ScoreboardPage(): ReactNode {
             <div className="space-y-4">
               <div className={DESKTOP_PICKER_CLASS}>{renderTournamentField(loadedTournaments, tournamentId, '')}</div>
 
-              {finalized ? <FinalizeWarnings finalized={finalized} /> : null}
+              {renderImportWarnings()}
               <QueryState query={reportQuery} label="scoreboard">
                 {(report) => (
                   <ScoreboardView

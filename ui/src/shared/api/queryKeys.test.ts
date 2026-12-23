@@ -15,6 +15,7 @@ const KEY_CHAINS: Record<keyof typeof queryKeys, readonly QueryKey[]> = {
     queryKeys.tournaments.current('sn-1'),
   ],
   resettableTournaments: [queryKeys.resettableTournaments.root, queryKeys.resettableTournaments.bySeason('sn-1')],
+  importWarnings: [queryKeys.importWarnings.root, queryKeys.importWarnings.bySeason('sn-1')],
   tournamentCompetitors: [queryKeys.tournamentCompetitors.root, queryKeys.tournamentCompetitors.byTournament('tn-1')],
   rosters: [queryKeys.rosters.root, queryKeys.rosters.bySeason('sn-1')],
   seasonRules: [queryKeys.seasonRules.root, queryKeys.seasonRules.bySeason('sn-1')],
@@ -53,6 +54,7 @@ it('pins the value of every key, root first', () => {
     seasons: [['seasons'], ['seasons', 'lg-1']],
     tournaments: [['tournaments'], ['tournaments', 'sn-1'], ['tournaments', 'sn-1', 'current']],
     resettableTournaments: [['resettableTournaments'], ['resettableTournaments', 'sn-1']],
+    importWarnings: [['importWarnings'], ['importWarnings', 'sn-1']],
     tournamentCompetitors: [['tournamentCompetitors'], ['tournamentCompetitors', 'tn-1']],
     rosters: [['rosters'], ['rosters', 'sn-1']],
     seasonRules: [['seasonRules'], ['seasonRules', 'sn-1']],
@@ -110,7 +112,15 @@ const STALE_AFTER: [
   [
     'a score change',
     invalidateAfterScoreChange,
-    ['tournamentReport', 'report', 'rankings', 'playerRankings', 'golferHistory', 'resettableTournaments'],
+    [
+      'tournamentReport',
+      'report',
+      'rankings',
+      'playerRankings',
+      'golferHistory',
+      'resettableTournaments',
+      'importWarnings',
+    ],
   ],
   [
     'a score-owner change',

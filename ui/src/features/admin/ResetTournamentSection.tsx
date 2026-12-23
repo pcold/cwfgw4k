@@ -5,6 +5,7 @@ import { invalidateAfterScoreChange, queryKeys } from '@/shared/api/queryKeys';
 import type { Season, Tournament } from '@/shared/api/types';
 import Button from '@/shared/components/Button';
 import SelectField from '@/shared/components/SelectField';
+import { TAP_TARGET_CLASS } from '@/shared/components/formControls';
 import { mutationError } from '@/shared/util/mutationError';
 import AdminLeagueField from './AdminLeagueField';
 import { useAdminLeague } from './useAdminLeague';
@@ -28,10 +29,17 @@ function ResetTournamentSection(): ReactNode {
     queryFn: seasonId === '' ? skipToken : () => api.resettableTournaments(seasonId),
   });
 
-  const [tournamentId, setTournamentId] = useState<string>('');
+  const [tournamentId, setPickedTournamentId] = useState<string>('');
+  const [staysUnfinalized, setStaysUnfinalized] = useState(false);
+
+  const setTournamentId = (id: string) => {
+    setPickedTournamentId(id);
+    setStaysUnfinalized(false);
+  };
 
   const resetMutation = useMutation({
-    mutationFn: (id: string) => api.resetTournament(id),
+    mutationFn: ({ id, autoFinalize }: { id: string; autoFinalize: boolean }) =>
+      api.resetTournament(id, { autoFinalize }),
     onSuccess: () => {
       setTournamentId('');
       void queryClient.invalidateQueries({ queryKey: queryKeys.tournaments.root });
@@ -48,9 +56,12 @@ function ResetTournamentSection(): ReactNode {
     const message =
       `Are you sure you want to reset "${name}"?\n\n` +
       'This will delete all scores and results for this tournament ' +
-      'and set it back to upcoming.';
+      'and set it back to upcoming.\n\n' +
+      (staysUnfinalized
+        ? 'It will not finalize itself again.'
+        : 'If it is linked to ESPN, it finalizes itself again on the next live view.');
     if (!window.confirm(message)) return;
-    resetMutation.mutate(tournamentId);
+    resetMutation.mutate({ id: tournamentId, autoFinalize: !staysUnfinalized });
   };
 
   const errorMessage = mutationError(resetMutation.error);
@@ -58,7 +69,12 @@ function ResetTournamentSection(): ReactNode {
   return (
     <AdminSection
       title="Reset Tournament Results"
-      description={<>Delete all scores and results for a finalized tournament, resetting it back to upcoming status.</>}
+      description={
+        <>
+          Delete all scores and results for a finalized tournament, resetting it back to upcoming status. A tournament
+          linked to ESPN finalizes itself again on the next live view unless the box is ticked.
+        </>
+      }
     >
       <div className="flex flex-wrap items-end gap-4">
         <AdminLeagueField
@@ -94,6 +110,17 @@ function ResetTournamentSection(): ReactNode {
           width="w-full sm:w-80"
           onChange={setTournamentId}
         />
+        <label className={`flex items-center gap-2 ${TAP_TARGET_CLASS} cursor-pointer text-xs text-ink-muted`}>
+          {/* Disabled until a tournament is picked, since picking one clears it. */}
+          <input
+            type="checkbox"
+            checked={staysUnfinalized}
+            disabled={!tournamentId}
+            onChange={(event) => setStaysUnfinalized(event.target.checked)}
+            className="accent-primary-control w-4 h-4"
+          />
+          <span>Do not finalize automatically again</span>
+        </label>
         <Button tone="danger" size="regular" onClick={onReset} disabled={resetMutation.isPending || !tournamentId}>
           {resetMutation.isPending ? 'Resetting...' : 'Reset Results'}
         </Button>

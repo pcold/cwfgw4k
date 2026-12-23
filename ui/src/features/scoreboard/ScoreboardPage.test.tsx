@@ -19,6 +19,7 @@ import type {
   Tournament,
   WeeklyReport,
 } from '@/shared/api/types';
+import { useAuth } from '@/features/auth/AuthContext';
 import { TAP_TARGET_CLASS } from '@/shared/components/formControls';
 import ScoreboardPage from './ScoreboardPage';
 
@@ -30,6 +31,7 @@ const currentTournamentMock = vi.fn<typeof api.currentTournament>();
 const tournamentReportMock = vi.fn<typeof api.tournamentReport>();
 const authMeMock = vi.fn<typeof api.authMe>();
 const finalizeMock = vi.fn<typeof api.finalizeTournament>();
+const importWarningsMock = vi.fn<typeof api.importWarnings>();
 const competitorsMock = vi.fn<typeof api.tournamentCompetitors>();
 const golfersMock = vi.fn<typeof api.golfers>();
 const playerRankingsMock = vi.fn<typeof api.playerRankings>();
@@ -51,7 +53,9 @@ vi.mock('@/shared/api/client', () => ({
     tournamentReport: (seasonId: string, tournamentId: string, live: boolean) =>
       tournamentReportMock(seasonId, tournamentId, live),
     authMe: () => authMeMock(),
+    logout: () => Promise.resolve(),
     finalizeTournament: (id: string) => finalizeMock(id),
+    importWarnings: (id: string) => importWarningsMock(id),
     tournamentCompetitors: (id: string) => competitorsMock(id),
     golfers: () => golfersMock(),
     playerRankings: (seasonId: string, live: boolean, throughTournamentId?: string) =>
@@ -206,6 +210,11 @@ function OpenGolferHistory() {
   return null;
 }
 
+function LogOutButton() {
+  const { logout } = useAuth();
+  return <button onClick={() => void logout()}>Log out</button>;
+}
+
 describe('ScoreboardPage', () => {
   beforeEach(() => {
     leaguesMock.mockReset();
@@ -216,6 +225,8 @@ describe('ScoreboardPage', () => {
     tournamentReportMock.mockReset();
     authMeMock.mockReset();
     finalizeMock.mockReset();
+    importWarningsMock.mockReset();
+    importWarningsMock.mockResolvedValue([]);
     competitorsMock.mockReset();
     golfersMock.mockReset();
     playerRankingsMock.mockReset();
@@ -599,6 +610,109 @@ describe('ScoreboardPage', () => {
 
     await user.selectOptions(screen.getByLabelText('Tournament'), 'tn-next');
     expect(screen.queryByText(/Possible duplicate of a rostered golfer/)).not.toBeInTheDocument();
+  });
+
+  describe('the stored import warnings', () => {
+    const storedWarnings: EspnImportWarnings = {
+      ...twinWarnings,
+      tournamentId: 'tn-completed',
+      tournamentName: 'Sample Open',
+    };
+
+    function mockSignedIn(role: 'admin' | 'user'): void {
+      authMeMock.mockResolvedValue({ id: 'u-1', username: 'someone', role, createdAt: '2026-01-01T00:00:00Z' });
+      leaguesMock.mockResolvedValue([league]);
+      seasonsMock.mockResolvedValue([season]);
+      tournamentsMock.mockResolvedValue([completedTournament, activeTournament]);
+      currentTournamentMock.mockResolvedValue({ type: 'unfinalized', tournamentId: 'tn-active' });
+      tournamentReportMock.mockResolvedValue({ ...buildReport('Current Open'), finalizable: true });
+    }
+
+    it('shows an admin the raised ones of a finalized tournament while the next one is selected', async () => {
+      mockSignedIn('admin');
+      importWarningsMock.mockResolvedValue([storedWarnings, { ...cleanWarnings, tournamentName: 'Clean Open' }]);
+
+      renderWithProviders(<ScoreboardPage />, { withAuthProvider: true, withMyTeamProvider: true });
+
+      const region = await screen.findByRole('region', { name: 'ESPN import warnings' });
+      expect(within(region).getByRole('heading')).toHaveTextContent('ESPN import warnings: Sample Open');
+      expect(screen.getByLabelText('Tournament')).toHaveValue('tn-active');
+      expect(importWarningsMock).toHaveBeenCalledWith('sn-1');
+    });
+
+    it('shows an admin nothing when every stored import was clean', async () => {
+      mockSignedIn('admin');
+      importWarningsMock.mockResolvedValue([cleanWarnings]);
+
+      renderWithProviders(<ScoreboardPage />, { withAuthProvider: true, withMyTeamProvider: true });
+
+      await screen.findByText('Current Open · Week 9');
+      await waitFor(() => {
+        expect(importWarningsMock).toHaveBeenCalledTimes(1);
+      });
+      await waitFor(() => {
+        expect(screen.queryByText(/ESPN import warnings/)).not.toBeInTheDocument();
+      });
+      expect(screen.queryByRole('region', { name: 'ESPN import warnings' })).not.toBeInTheDocument();
+    });
+
+    it('never asks for them for a signed-in user who is not an admin', async () => {
+      mockSignedIn('user');
+
+      renderWithProviders(<ScoreboardPage />, { withAuthProvider: true, withMyTeamProvider: true });
+
+      await screen.findByText('Current Open · Week 9');
+      expect(importWarningsMock).not.toHaveBeenCalled();
+      expect(screen.queryByText(/ESPN import warnings/)).not.toBeInTheDocument();
+    });
+
+    it("hides them once the admin's session ends", async () => {
+      mockSignedIn('admin');
+      importWarningsMock.mockResolvedValue([storedWarnings]);
+
+      renderWithProviders(
+        <>
+          <ScoreboardPage />
+          <LogOutButton />
+        </>,
+        { withAuthProvider: true, withMyTeamProvider: true },
+      );
+      await screen.findByRole('region', { name: 'ESPN import warnings' });
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Log out' }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole('region', { name: 'ESPN import warnings' })).not.toBeInTheDocument();
+      });
+    });
+
+    it('gives way to the warnings of a manual finalize, and returns on another tournament', async () => {
+      mockSignedIn('admin');
+      importWarningsMock.mockResolvedValue([storedWarnings]);
+      finalizeMock.mockResolvedValue(finalizedWith([twinWarnings]));
+
+      const user = userEvent.setup();
+      renderWithProviders(<ScoreboardPage />, { withAuthProvider: true, withMyTeamProvider: true });
+
+      await screen.findByRole('heading', { name: 'ESPN import warnings: Sample Open' });
+      await user.click(screen.getByRole('button', { name: /Finalize Results/i }));
+
+      expect(await screen.findByRole('heading', { name: 'ESPN import warnings: Current Open' })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'ESPN import warnings: Sample Open' })).not.toBeInTheDocument();
+
+      await user.selectOptions(screen.getByLabelText('Tournament'), 'tn-completed');
+      expect(await screen.findByRole('heading', { name: 'ESPN import warnings: Sample Open' })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'ESPN import warnings: Current Open' })).not.toBeInTheDocument();
+    });
+
+    it('leaves the scoreboard up, with the error above it, when they fail to load', async () => {
+      mockSignedIn('admin');
+      importWarningsMock.mockRejectedValue(new Error('boom'));
+
+      renderWithProviders(<ScoreboardPage />, { withAuthProvider: true, withMyTeamProvider: true });
+
+      expect(await screen.findByText('Failed to load ESPN import warnings: Error: boom')).toBeInTheDocument();
+      expect(await screen.findByRole('list', { name: 'Weekly results' })).toBeInTheDocument();
+    });
   });
 
   it('asks the server for the current tournament again after an admin finalizes one', async () => {

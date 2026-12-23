@@ -41,6 +41,12 @@ export const queryKeys = {
     bySeason: (seasonId: string | null): QueryKey => [...queryKeys.resettableTournaments.root, seasonId],
   },
 
+  /** @see queryKeys.resettableTournaments for why it has its own root and what stales it. */
+  importWarnings: {
+    root: ['importWarnings'] as const,
+    bySeason: (seasonId: string | null): QueryKey => [...queryKeys.importWarnings.root, seasonId],
+  },
+
   /** @see queryKeys */
   tournamentCompetitors: {
     root: ['tournamentCompetitors'] as const,
@@ -176,12 +182,16 @@ function invalidateEach(queryClient: QueryClient, stale: readonly SeasonScopedKe
 }
 
 /**
- * For a write that stores, deletes or finalizes scores. `golferHistory` and `resettableTournaments`
- * go stale after these alone: they read results and finalized tournaments, and no team, roster or
- * link row.
+ * For a write that stores, deletes or finalizes scores. `golferHistory`, `resettableTournaments` and
+ * `importWarnings` go stale after these alone: they read results and finalized tournaments, and no
+ * team, roster or link row.
  */
 export function invalidateAfterScoreChange(queryClient: QueryClient, scope: ReportScope): void {
-  invalidateEach(queryClient, [...TEAM_REPORTS, queryKeys.golferHistory, queryKeys.resettableTournaments], scope);
+  invalidateEach(
+    queryClient,
+    [...TEAM_REPORTS, queryKeys.golferHistory, queryKeys.resettableTournaments, queryKeys.importWarnings],
+    scope,
+  );
 }
 
 /**

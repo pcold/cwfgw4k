@@ -108,14 +108,23 @@ function FinalizeWarnings({ finalized }: FinalizeWarningsProps): ReactNode {
       </p>
     );
   }
-  const raised = importWarnings.filter(hasWarnings);
-  if (raised.length === 0) {
+  if (!importWarnings.some(hasWarnings)) {
     return (
       <p role="status" className="text-xs text-ink-muted">
         No ESPN import warnings from finalizing {tournament.name}.
       </p>
     );
   }
+  return <ImportWarnings importWarnings={importWarnings} />;
+}
+
+export function ImportWarnings({
+  importWarnings,
+}: {
+  readonly importWarnings: readonly EspnImportWarnings[];
+}): ReactNode {
+  const raised = importWarnings.filter(hasWarnings);
+  if (raised.length === 0) return null;
   return (
     <section aria-label="ESPN import warnings" className="space-y-3 text-xs">
       {raised.map((tournamentWarnings) => (

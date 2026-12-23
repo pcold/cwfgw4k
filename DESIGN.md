@@ -345,7 +345,7 @@ These three inks are light, so they are for a `{colors.chrome}` fill alone; on t
 - **Primary Hover** (`{colors.primary-hover}`, red-700): that fill, hovered.
 - **On Primary** (`{colors.on-primary}`, white): text on a primary fill, the CASTLEWOOD FG mark and the LIVE chip's label among it.
 - **Primary Ink** (`{colors.primary-ink}`, red-700): a player name hovered in player rankings.
-- **Primary Control** (`{colors.primary-control}`, the brand red): the checked colour of a native checkbox (`accent-primary-control`), today only the live-overlay toggle.
+- **Primary Control** (`{colors.primary-control}`, the brand red): the checked colour of a native checkbox (`accent-primary-control`), on the live-overlay toggle and the admin reset form.
 
 ### Neutral fills
 - **On Fill** (`{colors.on-fill}`, white): text on the secondary, danger, position, header-band and money fills.
