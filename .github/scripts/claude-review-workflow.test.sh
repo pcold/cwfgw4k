@@ -443,6 +443,46 @@ expect 0 "the head is marked after the review runs" \
 expect 0 "the head-review check may read the review job's steps" \
     test "$(query get jobs.head-review.permissions.actions)" = read
 
+review_uses=$(jq -r '.[] | select(.id == "claude") | .uses' <<<"${steps}")
+mention_uses=$(query get jobs.claude-mention.steps | jq -r '.[] | select(.id == "claude") | .uses')
+review_args=$(jq -r '.[] | select(.id == "claude") | .with.claude_args' <<<"${steps}")
+mention_args=$(query get jobs.claude-mention.steps | jq -r '.[] | select(.id == "claude") | .with.claude_args')
+review_log=$(step_value pr-review "Log the serving model" run)
+mention_log=$(query get jobs.claude-mention.steps | jq -r '.[] | select(.name == "Log the serving model") | .run')
+
+expect 0 "both reviews pin the same action commit" test "${review_uses}" = "${mention_uses}"
+expect 0 "the action pin is the commit that installs Claude Code 2.1.357" \
+    test "${review_uses}" = "anthropics/claude-code-action@d5bb3f4e60fb9de377ffdd760488cd5aaa44232a"
+expect 1 "no review still asks for Sonnet 5.5" grep -q 'claude-sonnet-5-5' "${workflow}"
+expect 0 "the pull request review asks for Sonnet 5.6" has_text "${review_args}" "--model claude-sonnet-5-6"
+expect 0 "the on-demand review asks for Sonnet 5.6" has_text "${mention_args}" "--model claude-sonnet-5-6"
+expect 0 "the pull request review sets effort high" has_text "${review_args}" "--effort high"
+expect 0 "the on-demand review sets effort high" has_text "${mention_args}" "--effort high"
+expect 0 "the pull request review logs the serving model" \
+    test "${review_log}" = ".github/scripts/log-review-model.sh"
+expect 0 "the on-demand review logs the serving model" \
+    test "${mention_log}" = ".github/scripts/log-review-model.sh"
+expect 0 "the serving model is logged after the review runs" \
+    is_true "$(jq '(map(.id == "claude") | index(true))
+        < (map(.name == "Log the serving model") | index(true))' <<<"${steps}")"
+expect 0 "the mention job names the action step so its outputs exist" \
+    test "$(query get jobs.claude-mention.steps | jq -r '.[] | select(.uses != null and (.uses | test("claude-code-action"))) | .id')" = claude
+expect 0 "the mention job logs the serving model after the action" \
+    is_true "$(query get jobs.claude-mention.steps | jq '(map(.id == "claude") | index(true))
+        < (map(.name == "Log the serving model") | index(true))')"
+# shellcheck disable=SC2016 # a workflow expression, not a shell one
+expect 0 "a skipped review still logs that no model served" \
+    test "$(step_value pr-review "Log the serving model" if)" = '${{ always() }}'
+# shellcheck disable=SC2016
+expect 0 "the mention job still logs that no model served" \
+    test "$(query get jobs.claude-mention.steps | jq -r '.[] | select(.name == "Log the serving model") | .if')" = '${{ always() }}'
+# shellcheck disable=SC2016
+expect 0 "the review log step reads the action execution file" \
+    test "$(step_value pr-review "Log the serving model" env | jq -r .EXECUTION_FILE)" = '${{ steps.claude.outputs.execution_file }}'
+# shellcheck disable=SC2016
+expect 0 "the mention log step reads the action execution file" \
+    test "$(query get jobs.claude-mention.steps | jq -r '.[] | select(.name == "Log the serving model") | .env.EXECUTION_FILE')" = '${{ steps.claude.outputs.execution_file }}'
+
 # The action refuses a bot it does not allow, so "an app token" sends a worker
 # down a path that fails.
 skill="${repo}/.claude/skills/resolve-reviews/SKILL.md"
