@@ -6,14 +6,11 @@ import com.cwfgw.cache.RequestCache
 import com.cwfgw.db.Transactor
 import com.cwfgw.db.WriteTransactionContext
 import com.cwfgw.espn.EspnClient
-import com.cwfgw.espn.EspnCompetitor
 import com.cwfgw.espn.EspnImportWarnings
 import com.cwfgw.espn.EspnService
-import com.cwfgw.espn.EspnStatus
 import com.cwfgw.espn.EspnTournament
 import com.cwfgw.espn.EspnUpstreamException
 import com.cwfgw.espn.FakeEspnClient
-import com.cwfgw.golfers.CreateGolferRequest
 import com.cwfgw.golfers.GolferId
 import com.cwfgw.golfers.GolferRepository
 import com.cwfgw.reports.LiveOverlayService
@@ -26,15 +23,17 @@ import com.cwfgw.scoring.ScoringRepository
 import com.cwfgw.scoring.ScoringService
 import com.cwfgw.scoring.UpsertScore
 import com.cwfgw.seasons.SeasonRepository
-import com.cwfgw.teams.NewRosterEntry
 import com.cwfgw.teams.TeamRepository
 import com.cwfgw.testing.CapturedLogs
+import com.cwfgw.testing.EVENT_ESPN_ID
 import com.cwfgw.testing.Pause
+import com.cwfgw.testing.UNSEEN_RUNNER_UP_ESPN_ID
 import com.cwfgw.testing.captureLogs
 import com.cwfgw.testing.orFail
 import com.cwfgw.testing.postgresHarness
-import com.cwfgw.testing.seedTeams
-import com.cwfgw.testing.seedTournament
+import com.cwfgw.testing.rosteredEventScoreboard
+import com.cwfgw.testing.seedRosteredEvent
+import com.cwfgw.testing.seedWeekBefore
 import com.cwfgw.testing.testEspnService
 import com.cwfgw.tournamentLinks.TournamentLinkRepository
 import io.kotest.assertions.nondeterministic.eventually
@@ -56,9 +55,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
 
-private const val EVENT_ESPN_ID = "401580999"
-private const val ROSTERED_WINNER_ESPN_ID = "9478"
-private const val UNSEEN_RUNNER_UP_ESPN_ID = "3470"
 private val JOB_DEADLINE = 10.seconds
 
 class AutoFinalizeLiveReadSpec : FunSpec({
@@ -374,65 +370,11 @@ private fun CapturedLogs.finalizeWarnings(): List<String> =
         .map { it.formattedMessage }
         .filter { it.startsWith("cwfgw4k.finalize") }
 
-context(ctx: WriteTransactionContext)
-private fun seedRosteredEvent(espnId: String? = EVENT_ESPN_ID): Tournament {
-    val event = checkNotNull(TournamentRepository().findById(seedTournament(pgaTournamentId = espnId)))
-    val winner =
-        GolferRepository().create(
-            CreateGolferRequest(pgaPlayerId = ROSTERED_WINNER_ESPN_ID, firstName = "Scottie", lastName = "Scheffler"),
-        )
-    TeamRepository().addToRoster(seedTeams(event.seasonId).first(), NewRosterEntry(golferId = winner.id))
-    return event
-}
-
-context(ctx: WriteTransactionContext)
-private fun seedWeekBefore(event: Tournament): Tournament =
-    TournamentRepository().create(
-        NewTournament(
-            name = "RBC Heritage",
-            seasonId = event.seasonId,
-            startDate = event.startDate.minusWeeks(1),
-            endDate = event.endDate.minusWeeks(1),
-        ),
-    )
-
 /** Listed on the day after too, where one failure moves the tournament. */
 private fun scoreboardOf(
     event: Tournament,
     completed: Boolean = true,
 ): EspnClient {
-    val scoreboard =
-        listOf(
-            EspnTournament(
-                espnId = EVENT_ESPN_ID,
-                name = event.name,
-                completed = completed,
-                competitors =
-                    listOf(
-                        finisher(ROSTERED_WINNER_ESPN_ID, "Scottie Scheffler", position = 1),
-                        finisher(UNSEEN_RUNNER_UP_ESPN_ID, "Rory McIlroy", position = 2),
-                    ),
-                isTeamEvent = false,
-            ),
-        )
+    val scoreboard = listOf(rosteredEventScoreboard(completed))
     return FakeEspnClient(mapOf(event.startDate to scoreboard, event.startDate.plusDays(1) to scoreboard))
 }
-
-private fun finisher(
-    espnId: String,
-    name: String,
-    position: Int,
-): EspnCompetitor =
-    EspnCompetitor(
-        espnId = espnId,
-        name = name,
-        order = position,
-        displayScore = "-12",
-        scoreToPar = -12,
-        totalStrokes = 276,
-        roundScores = listOf(69, 69, 69, 69),
-        position = position,
-        status = EspnStatus.Active,
-        isTeamPartner = false,
-        pairKey = null,
-    )

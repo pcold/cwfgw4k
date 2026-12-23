@@ -7,20 +7,21 @@ import com.cwfgw.espn.EspnCompetitor
 import com.cwfgw.espn.EspnStatus
 import com.cwfgw.espn.EspnTournament
 import com.cwfgw.espn.FakeEspnClient
-import com.cwfgw.golfers.CreateGolferRequest
 import com.cwfgw.golfers.GolferRepository
 import com.cwfgw.result.Result
 import com.cwfgw.scoring.ScoringRepository
 import com.cwfgw.scoring.ScoringService
 import com.cwfgw.seasons.SeasonOpsService
 import com.cwfgw.seasons.SeasonRepository
-import com.cwfgw.teams.NewRosterEntry
 import com.cwfgw.teams.TeamRepository
+import com.cwfgw.testing.EVENT_ESPN_ID
 import com.cwfgw.testing.Pause
+import com.cwfgw.testing.ROSTERED_WINNER_ESPN_ID
 import com.cwfgw.testing.orFail
 import com.cwfgw.testing.postgresHarness
-import com.cwfgw.testing.seedTeams
+import com.cwfgw.testing.seedRosteredEvent
 import com.cwfgw.testing.seedTournament
+import com.cwfgw.testing.seedWeekBefore
 import com.cwfgw.testing.testEspnService
 import com.cwfgw.tournamentLinks.TournamentLinkRepository
 import com.cwfgw.tournaments.TournamentOpsError.Action
@@ -32,8 +33,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import java.time.LocalDate
 
-private const val EVENT_ESPN_ID = "401580999"
-private const val FINISHER_ESPN_ID = "9478"
 private val EVENT_WEEK: LocalDate = LocalDate.parse("2026-04-23")
 private val EARLIER_WEEK: LocalDate = LocalDate.parse("2026-04-16")
 private val LATER_WEEK: LocalDate = LocalDate.parse("2026-04-30")
@@ -181,37 +180,14 @@ context(ctx: WriteTransactionContext)
 private fun seedLinkedEvent(): Tournament =
     checkNotNull(TournamentRepository().findById(seedTournament(pgaTournamentId = EVENT_ESPN_ID)))
 
-/** The finisher is rostered, so the finalize writes a fantasy score as well as a result. */
-context(ctx: WriteTransactionContext)
-private fun seedRosteredEvent(): Tournament {
-    val event = seedLinkedEvent()
-    val finisher =
-        GolferRepository().create(
-            CreateGolferRequest(pgaPlayerId = FINISHER_ESPN_ID, firstName = "Scottie", lastName = "Scheffler"),
-        )
-    TeamRepository().addToRoster(seedTeams(event.seasonId).first(), NewRosterEntry(golferId = finisher.id))
-    return event
-}
-
 /** The earlier week is completed and the later one, linked to the scoreboard's event, is not. */
 context(ctx: WriteTransactionContext)
 private fun seedConsecutiveWeeks(): Pair<Tournament, Tournament> {
     val later = seedLinkedEvent()
-    val earlier = seedEarlierWeek(later)
+    val earlier = seedWeekBefore(later)
     val completed = UpdateTournamentRequest(status = TournamentStatus.Completed)
     return checkNotNull(TournamentRepository().update(earlier.id, completed)) to later
 }
-
-context(ctx: WriteTransactionContext)
-private fun seedEarlierWeek(later: Tournament): Tournament =
-    TournamentRepository().create(
-        NewTournament(
-            name = "RBC Heritage",
-            seasonId = later.seasonId,
-            startDate = EARLIER_WEEK,
-            endDate = EARLIER_WEEK.plusDays(3),
-        ),
-    )
 
 /** The scoreboard's event, and an upcoming week after it in its season. */
 context(ctx: WriteTransactionContext)
@@ -237,7 +213,7 @@ private fun seedUnlinkedWithForeignMatch(): Pair<Tournament, ForeignSeason> {
     val unlinked = checkNotNull(TournamentRepository().findById(seedTournament()))
     val match = seedLinkedEvent()
     val completed = UpdateTournamentRequest(status = TournamentStatus.Completed)
-    val earlier = checkNotNull(TournamentRepository().update(seedEarlierWeek(match).id, completed))
+    val earlier = checkNotNull(TournamentRepository().update(seedWeekBefore(match).id, completed))
     return unlinked to ForeignSeason(earlier = earlier, match = match)
 }
 
@@ -249,7 +225,7 @@ private fun finalScoreboard(): EspnTournament =
         competitors =
             listOf(
                 EspnCompetitor(
-                    espnId = FINISHER_ESPN_ID,
+                    espnId = ROSTERED_WINNER_ESPN_ID,
                     name = "Scottie Scheffler",
                     order = 1,
                     displayScore = "-12",
