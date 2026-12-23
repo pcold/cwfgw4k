@@ -1,9 +1,10 @@
 # CWFGW4K Architecture
 
 A fantasy PGA Tour league tracker for one league, the Castlewood group. Each season the teams hold their draft
-outside the app. An admin then uploads the rosters and the tournament schedule, and finalizes each tournament
-once ESPN reports it finished. The app turns the results into payouts, the weekly zero-sum ledger, the late-row
-side bets and the season standings. It overlays ESPN's live leaderboard while a tournament is in play.
+outside the app. An admin then uploads the rosters and the tournament schedule. A tournament linked to its
+ESPN event finalizes itself on a live view once ESPN reports it finished. The app turns the results into payouts,
+the weekly zero-sum ledger, the late-row side bets and the season standings. It overlays ESPN's live leaderboard
+while a tournament is in play.
 
 This document is the architectural reference: the domain, the persistence rules, the tournament lifecycle,
 the payout rules and the HTTP surface. It does not cover the code-style contract (see
@@ -306,6 +307,16 @@ unchanged.
    whose surname matches a rostered one, under the matcher's own `surnameKey`, is reported apart from other created
    golfers unless every such namesake has its own result in that event, since its results may belong to the pick.
 
+**Auto-finalize** (`tournaments/AutoFinalizer.kt`) runs the same steps when a live read sees ESPN report a linked
+tournament completed and none earlier in the season is unfinalized. Under the lock it also refuses a tournament
+that ESPN has not completed, or that is left to an admin: an unlinked one, or one reset with `auto_finalize=false`.
+It runs beside the response, so it never delays or fails the page: a failure logs a WARN
+`cwfgw4k.finalize event=auto-failed` or `event=auto-refused`, and the next live view asks again. Cloud Run
+throttles the CPU between requests, so a finalize may only complete during a later one. Pinned by
+`AutoFinalizeLiveReadSpec`, `AutoFinalizerSpec` and `LiveOverlayFinalizeRequestSpec`.
+
+Every finalize stores its `importWarnings` on the tournaments they name, until a reset or clean-results.
+
 **Reset** refuses when a later tournament in the season is completed, so results are always unwound newest
 first. **Season clean-results** resets the whole season at once. Both take the same season lock first, as does an
 admin `PUT` that changes a tournament's status or start date, so none of them lands between a finalize's order
@@ -474,8 +485,9 @@ today in `America/New_York`, so an unfinalized tournament that started earlier s
 the Monday before a Thursday start.
 
 When a report is requested with `live=true`, `reports/LiveOverlayService.kt` fetches each candidate's
-leaderboard, scores it with the same payout rules, and overlays the result on the persisted report without
-writing anything. A candidate previews only the ESPN event whose id is its `pga_tournament_id`, the rule finalize
+leaderboard, scores it with the same payout rules, and overlays the result on the persisted report. The read writes
+nothing, but asks for an [auto-finalize](#tournament-status) of a finished event. A candidate previews only the
+ESPN event whose id is its `pga_tournament_id`, the rule finalize
 imports by (`findLinkedEvent` in `espn/EspnService.kt`), so an unlinked or stale-id tournament previews nothing
 until it is linked. The preview pays a team event by ESPN's flag, which finalize's import writes over the row.
 It matches the event's competitors beside its same-day siblings (see [Golfer matching](#golfer-matching)), so a
@@ -533,9 +545,10 @@ Request and response shapes are the `@Serializable` types in each package's `*Ro
 | GET | `/tournaments` | List tournaments, optional `season_id`; a started, unfinalized week reads `in_progress` | Public |
 | GET | `/tournaments/current` | The tournament a season's pages open on: earliest unfinalized, else latest; `season_id` required | Public |
 | GET | `/tournaments/resettable` | The completed tournaments reset accepts: none completed after them; `season_id` required | Admin |
+| GET | `/tournaments/import-warnings` | The stored import warnings of those same tournaments; `season_id` required | Admin |
 | PUT | `/tournaments/{id}` | Edit a tournament (name, dates, multiplier, status, ...) | Admin |
 | POST | `/tournaments/{id}/finalize` | Import ESPN results and compute scores | Admin |
-| POST | `/tournaments/{id}/reset` | Delete results and scores, back to upcoming | Admin |
+| POST | `/tournaments/{id}/reset` | Delete results and scores, back to upcoming; `auto_finalize=false` leaves finalizing to an admin | Admin |
 | POST | `/admin/seasons/{id}/upload/preview` | Match a schedule against ESPN's calendar; writes nothing | Admin |
 | POST | `/admin/seasons/{id}/upload/confirm` | Create the previewed tournaments | Admin |
 | POST | `/admin/roster/preview` | Parse a plain-text roster and match golfers; writes nothing | Admin |
@@ -552,7 +565,7 @@ Request and response shapes are the `@Serializable` types in each package's `*Ro
 | GET | `/seasons/{id}/golfer/{golferId}/history` | One golfer's finishes and earnings in the season | Public |
 | GET | `/debug/threads` | JVM thread dump; mounted only when `DEBUG_ENDPOINTS_ENABLED` | Public |
 
-The table is generated from the `get`/`post`/`put`/`delete` calls in `src/main/**/*Routes.kt` (33 under
+The table is generated from the `get`/`post`/`put`/`delete` calls in `src/main/**/*Routes.kt` (34 under
 `/api/v1`, plus `/debug/threads`). A route change updates this table in the same PR.
 
 ## 10. Package Layout
