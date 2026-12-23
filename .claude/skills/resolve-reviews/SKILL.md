@@ -91,7 +91,9 @@ gh pr view <N> --json reviews --jq '.reviews[] | "[\(.author.login)/\(.state)]: 
 Triage each item into **must-fix** (defects, MUST-rule violations — a false or
 stale comment claim among them — and requested changes), **should-address** (needs-justification — fix it or write the
 justification), and **nit** (judgment call; fix if cheap, else note why
-skipped). Surface the triage to the user before editing so they can veto.
+skipped). When a user invoked this skill, surface the triage before editing so
+they can veto. A session that owns the ticket under
+[AGENTS.md](../../../AGENTS.md) goes straight to the fixes.
 
 ### 3. Get onto the PR branch
 
