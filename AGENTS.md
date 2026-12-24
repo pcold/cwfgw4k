@@ -105,6 +105,7 @@ Repeat these steps until the session is done:
    reason. Start the reply with `⛳ <user>:`, where `<user>` is the part of the
    branch name before the first slash. Resolve the thread of each finding with
    the GraphQL mutation `resolveReviewThread`.
-6. If the round pushed a commit or declined a finding, add the `re-review`
-   label. A push alone starts no review. Step 6 of `resolve-reviews` has the
-   command.
+6. Unless the review verdict is already CLEAN at the current head, add the
+   `re-review` label. A push alone starts no review, so a head that this round
+   or an earlier session pushed has none yet. Step 6 of `resolve-reviews` has
+   the command.

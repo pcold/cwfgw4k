@@ -232,7 +232,7 @@ A push starts no CI review. The `re-review` label starts one, so add it once
 per round, after the round's last push and last reply. A prose-only push needs
 it too, because the verdict has to be for the head commit. So does a round that
 only declined findings, because only a new run changes the verdict. A round that
-only answered questions does not.
+only answered questions does not, unless the head commit has no review yet.
 
 On a Tier 2 PR ([`review-contract.md`](../../review-contract.md) → Scale the
 gate to the change), the `Review of head commit` check also stays red until the
