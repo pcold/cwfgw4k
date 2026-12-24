@@ -5,6 +5,7 @@ package com.cwfgw.reports
 import com.cwfgw.golfers.GolferId
 import com.cwfgw.serialization.BigDecimalSerializer
 import com.cwfgw.teams.TeamId
+import com.cwfgw.tournaments.RoundProgress
 import com.cwfgw.tournaments.RoundScorecard
 import com.cwfgw.tournaments.TournamentStatus
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -112,6 +113,8 @@ data class LiveLeaderboardEntry(
     val totalStrokes: Int? = null,
     /** Empty for a round ESPN sent without its holes, and on a stored row imported before scorecards were saved. */
     val scorecards: List<RoundScorecard> = emptyList(),
+    /** Null on every row but a live one, and there as [RoundProgress] says. */
+    val currentRound: RoundProgress? = null,
 ) {
     val rostered: Boolean = players.any { it.teamNames.isNotEmpty() }
 }

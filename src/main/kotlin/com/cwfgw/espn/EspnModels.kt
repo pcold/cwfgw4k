@@ -2,6 +2,7 @@ package com.cwfgw.espn
 
 import com.cwfgw.golfers.GolferId
 import com.cwfgw.teams.TeamId
+import com.cwfgw.tournaments.RoundProgress
 import com.cwfgw.tournaments.RoundScorecard
 import java.math.BigDecimal
 
@@ -36,6 +37,8 @@ data class EspnCompetitor(
     val roundScores: List<Int>,
     /** @see RoundScorecard */
     val scorecards: List<RoundScorecard> = emptyList(),
+    /** @see RoundProgress */
+    val currentRound: RoundProgress? = null,
     val position: Int,
     val status: EspnStatus,
     val isTeamPartner: Boolean,
@@ -138,6 +141,8 @@ data class PreviewLeaderboardEntry(
     val totalStrokes: Int? = null,
     /** @see RoundScorecard */
     val scorecards: List<RoundScorecard> = emptyList(),
+    /** @see RoundProgress */
+    val currentRound: RoundProgress? = null,
     /** Null for a competitor that matched no golfer. */
     val golferId: GolferId? = null,
 ) {

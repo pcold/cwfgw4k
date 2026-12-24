@@ -1,8 +1,10 @@
 import type {
+  EventZone,
   LiveLeaderboardEntry,
   ReportCell,
   ReportTeamColumn,
   ReportTournamentInfo,
+  RoundProgress,
   WeeklyReport,
 } from '@/shared/api/types';
 
@@ -115,6 +117,53 @@ export function formatScoreToPar(score: number | null): string {
   if (score === null) return '—';
   if (score === 0) return 'E';
   return score > 0 ? `+${score}` : `${score}`;
+}
+
+// Written out because Intl's own short names run to "GMT+9" and "Mazatlán Time" outside the US.
+const ZONE_LABELS: Record<EventZone, string> = {
+  'America/New_York': 'ET',
+  'America/Chicago': 'CT',
+  'America/Denver': 'MT',
+  'America/Phoenix': 'MST',
+  'America/Los_Angeles': 'PT',
+  'Pacific/Honolulu': 'HST',
+  'America/Puerto_Rico': 'AST',
+  'Atlantic/Bermuda': 'AT',
+  'America/Mazatlan': 'MST',
+  'America/Bahia_Banderas': 'CST',
+  // Not GMT: the tour is only in Britain in July.
+  'Europe/London': 'BST',
+  'Asia/Tokyo': 'JST',
+};
+
+function formatTeeTime(teeTime: string, zone: EventZone): string {
+  const clock = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zone });
+  return `${clock.format(new Date(teeTime))} ${ZONE_LABELS[zone]}`;
+}
+
+/** For a cell under a Thru heading, so a count stands alone. */
+export function formatThru(progress: RoundProgress | null): string {
+  if (progress === null) return '—';
+  switch (progress.type) {
+    case 'not_started':
+      return formatTeeTime(progress.teeTime, progress.zone);
+    case 'playing':
+      return `${progress.holesPlayed}`;
+    case 'finished':
+      return 'F';
+    default:
+      return progress satisfies never;
+  }
+}
+
+/** For a phone row, which has no heading to say what a bare count is. */
+export function thruLine(progress: RoundProgress | null): string | null {
+  if (progress === null) return null;
+  return progress.type === 'playing' ? `Thru ${formatThru(progress)}` : formatThru(progress);
+}
+
+export function hasRoundProgress(leaderboard: readonly LiveLeaderboardEntry[]): boolean {
+  return leaderboard.some((entry) => entry.currentRound !== null);
 }
 
 const ROUND_SEPARATOR = ' · ';

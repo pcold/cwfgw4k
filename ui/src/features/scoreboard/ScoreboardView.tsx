@@ -18,7 +18,9 @@ import { isMyTeam } from '@/features/myTeam/myTeamModel';
 import LeaderboardScorecard from './LeaderboardScorecard';
 import {
   formatScoreToPar,
+  formatThru,
   hasPlayerOn,
+  hasRoundProgress,
   hasUndraftedPlayer,
   leaderboardRoundLine,
   leaderboardTeamChips,
@@ -27,6 +29,7 @@ import {
   playingLabel,
   scoreboardPhase,
   scoreboardTeams,
+  thruLine,
   type ScoreboardPhase,
   type ScoreboardTeam,
 } from './scoreboardModel';
@@ -56,7 +59,7 @@ const GOLFER_BUTTON_CLASS = `text-ink-secondary hover:underline cursor-pointer b
 const CARD_CELL_CLASS = 'px-3 py-2';
 
 // `grid-cols-1`, not the implicit track, which grows to a table's min-width and scrolls a phone's page sideways.
-const TWO_COLUMN_CLASS = 'grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,4fr)] xl:items-start';
+const TWO_COLUMN_CLASS = 'grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(min-content,4fr)] xl:items-start';
 
 interface GolferLineProps {
   team: ScoreboardTeam;
@@ -370,6 +373,7 @@ function LeaderboardRows({ entries, listKey, myTeamName, ...toggling }: Leaderbo
     <ol key={listKey} aria-label="Leaderboard" className="text-sm divide-y divide-hairline-soft">
       {entries.map((entry, index) => {
         const roundLine = leaderboardRoundLine(entry);
+        const thru = thruLine(entry.currentRound);
         const row = scorecardRow(entry, toggling, `${idPrefix}-${index}`);
         return (
           <m.li key={row.player} {...glideAt(index)}>
@@ -389,9 +393,12 @@ function LeaderboardRows({ entries, listKey, myTeamName, ...toggling }: Leaderbo
                   {roundLine ? <span className="text-xs text-ink-muted tabular-nums">{roundLine}</span> : null}
                 </div>
               </div>
-              <span className="shrink-0 font-semibold tabular-nums">
-                <ScoreToPar entry={entry} listKey={listKey} />
-              </span>
+              <div className="shrink-0 text-right tabular-nums">
+                <div className="font-semibold">
+                  <ScoreToPar entry={entry} listKey={listKey} />
+                </div>
+                {thru ? <div className="mt-1 text-xs text-ink-muted">{thru}</div> : null}
+              </div>
             </div>
             {row.open ? <LeaderboardScorecard scorecards={entry.scorecards} id={row.scorecardId} /> : null}
           </m.li>
@@ -402,6 +409,8 @@ function LeaderboardRows({ entries, listKey, myTeamName, ...toggling }: Leaderbo
 }
 
 interface LeaderboardTableProps extends LeaderboardListProps {
+  /** False on a finalized board, where no row has a round under way to report. */
+  showThru: boolean;
   teamFilter: string;
   onTeamFilterChange: (value: string) => void;
   teamOptions: readonly ColumnHeaderFilterOption[];
@@ -411,12 +420,14 @@ function LeaderboardTable({
   entries,
   listKey,
   myTeamName,
+  showThru,
   teamFilter,
   onTeamFilterChange,
   teamOptions,
   ...toggling
 }: LeaderboardTableProps): ReactNode {
   const idPrefix = useId();
+  const columnCount = showThru ? 10 : 9;
   return (
     <div className="hidden sm:block overflow-x-auto">
       <table aria-label="Leaderboard" className="w-full min-w-[480px] text-sm">
@@ -433,6 +444,7 @@ function LeaderboardTable({
               />
             </th>
             <th className="px-2 py-2 text-right">Score</th>
+            {showThru ? <th className="px-2 py-2 text-right">Thru</th> : null}
             <th className="px-2 py-2 text-right">R1</th>
             <th className="px-2 py-2 text-right">R2</th>
             <th className="px-2 py-2 text-right">R3</th>
@@ -443,7 +455,7 @@ function LeaderboardTable({
         <tbody key={listKey} className="divide-y divide-hairline-soft">
           {entries.length === 0 ? (
             <tr>
-              <td colSpan={9} className="px-3 py-6 text-center text-ink-soft italic">
+              <td colSpan={columnCount} className="px-3 py-6 text-center text-ink-soft italic">
                 {FILTERED_EMPTY}
               </td>
             </tr>
@@ -469,6 +481,11 @@ function LeaderboardTable({
                     <td className="px-2 py-2 text-right tabular-nums font-semibold">
                       <ScoreToPar entry={entry} listKey={listKey} />
                     </td>
+                    {showThru ? (
+                      <td className="px-2 py-2 text-right tabular-nums whitespace-nowrap text-ink-muted">
+                        {formatThru(entry.currentRound)}
+                      </td>
+                    ) : null}
                     {[0, 1, 2, 3].map((idx) => (
                       <td key={idx} className="px-2 py-2 text-right tabular-nums text-ink-muted">
                         {entry.roundScores[idx] ?? '—'}
@@ -480,7 +497,7 @@ function LeaderboardTable({
                   </m.tr>
                   {row.open ? (
                     <tr>
-                      <td colSpan={9} className="p-0">
+                      <td colSpan={columnCount} className="p-0">
                         <LeaderboardScorecard scorecards={entry.scorecards} id={row.scorecardId} />
                       </td>
                     </tr>
@@ -555,6 +572,7 @@ function LeaderboardCard({ leaderboard, tournamentName, myTeamName, selectionKey
         entries={filteredLeaderboard}
         listKey={listKey}
         myTeamName={myTeamName}
+        showThru={hasRoundProgress(leaderboard)}
         teamFilter={teamFilter}
         onTeamFilterChange={setTeamFilter}
         teamOptions={[{ value: ALL, label: 'Team' }, ...teamChoices]}

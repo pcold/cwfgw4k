@@ -107,8 +107,31 @@ export interface LiveLeaderboardEntry {
   totalStrokes: number | null;
   /** Empty for a round ESPN sent without its holes, and on a stored row imported before scorecards were saved. */
   scorecards: RoundScorecard[];
+  /** Null on every row but a live one, and there where ESPN sent the golfer no current round to read. */
+  currentRound: RoundProgress | null;
   rostered: boolean;
 }
+
+// Mirrors the backend's sealed RoundProgress (com.cwfgw.tournaments), discriminated by `type`.
+export type RoundProgress =
+  | { type: 'not_started'; teeTime: string; zone: EventZone }
+  | { type: 'playing'; holesPlayed: number }
+  | { type: 'finished' };
+
+/** IANA zone ids. An event whose own zone the server doesn't know arrives as New York. */
+export type EventZone =
+  | 'America/New_York'
+  | 'America/Chicago'
+  | 'America/Denver'
+  | 'America/Phoenix'
+  | 'America/Los_Angeles'
+  | 'Pacific/Honolulu'
+  | 'America/Puerto_Rico'
+  | 'Atlantic/Bermuda'
+  | 'America/Mazatlan'
+  | 'America/Bahia_Banderas'
+  | 'Europe/London'
+  | 'Asia/Tokyo';
 
 /** `par` is null for a hole nobody in the field has shown a par for yet; `toPar` is null until both are known. */
 export interface HoleScore {

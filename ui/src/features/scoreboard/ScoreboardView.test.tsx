@@ -65,6 +65,29 @@ const mcIlroyAndLowry = makeLeaderboardEntry({
   ],
 });
 
+const roundUnderWay = [
+  makeLeaderboardEntry({
+    position: 1,
+    players: [{ name: 'Finished', teamNames: [] }],
+    currentRound: { type: 'finished' },
+  }),
+  makeLeaderboardEntry({
+    position: 2,
+    players: [{ name: 'Playing', teamNames: [] }],
+    currentRound: { type: 'playing', holesPlayed: 7 },
+  }),
+  makeLeaderboardEntry({
+    position: null,
+    players: [{ name: 'Late Wave', teamNames: [] }],
+    currentRound: { type: 'not_started', teeTime: '2026-02-12T16:42:00Z', zone: 'America/Los_Angeles' },
+  }),
+  makeLeaderboardEntry({
+    position: null,
+    players: [{ name: 'No Tee Time', teamNames: [] }],
+    currentRound: null,
+  }),
+];
+
 const NO_PROVIDERS = { withLeagueSeasonProvider: false };
 
 function report(overrides: Partial<WeeklyReport> = {}): WeeklyReport {
@@ -163,17 +186,20 @@ interface PhoneLeaderboardRow {
   chips: Element[];
   roundLine: Element | undefined;
   score: Element | undefined;
+  thru: Element | undefined;
 }
 
 function phoneLeaderboardRow(item: HTMLElement): PhoneLeaderboardRow {
-  const [position, middle, score] = Array.from(item.firstElementChild?.children ?? []);
+  const [position, middle, right] = Array.from(item.firstElementChild?.children ?? []);
   const [chips, roundLine] = Array.from(middle?.children[1]?.children ?? []);
+  const [score, thru] = Array.from(right?.children ?? []);
   return {
     position,
     name: middle?.firstElementChild,
     chips: chips ? Array.from(chips.children) : [],
     roundLine,
     score,
+    thru,
   };
 }
 
@@ -754,6 +780,36 @@ describe('ScoreboardView', () => {
     for (const round of cells.slice(4, 8)) expect(round).toHaveClass('text-ink-muted');
   });
 
+  it('sets a Thru column after Score: F, the holes played, the tee time, or a dash', () => {
+    renderWithProviders(
+      <ScoreboardView
+        selectionKey={SELECTION_KEY}
+        myTeamName={null}
+        report={report({ liveLeaderboard: roundUnderWay })}
+      />,
+      NO_PROVIDERS,
+    );
+
+    const headings = within(leaderboardTable()).getAllByRole('columnheader');
+    const rows = within(leaderboardTable()).getAllByRole('row').slice(1);
+    expect(nth(headings, 4)).toHaveTextContent('Thru');
+    expect(rows.map((line) => nth(within(line).getAllByRole('cell'), 4).textContent)).toEqual([
+      'F',
+      '7',
+      expect.stringMatching(/^8:42\sAM PT$/),
+      '—',
+    ]);
+  });
+
+  it('leaves the Thru column out when no golfer has a round under way', () => {
+    renderWithProviders(
+      <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={report({ liveLeaderboard: [tiger] })} />,
+      NO_PROVIDERS,
+    );
+
+    expect(within(leaderboardTable()).queryByRole('columnheader', { name: 'Thru' })).not.toBeInTheDocument();
+  });
+
   it('opens the leaderboard card with a header band naming the tournament', () => {
     renderWithProviders(
       <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={report({ liveLeaderboard: [tiger] })} />,
@@ -789,7 +845,7 @@ describe('ScoreboardView', () => {
 
     const card = screen.getByRole('heading', { name: 'Leaderboard' }).closest('.bg-surface-card');
     const columns = card?.parentElement;
-    expect(columns).toHaveClass('grid', 'grid-cols-1', 'xl:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]');
+    expect(columns).toHaveClass('grid', 'grid-cols-1', 'xl:grid-cols-[minmax(0,5fr)_minmax(min-content,4fr)]');
     expect(columns?.firstElementChild).toContainElement(nth(screen.getAllByRole('table'), 0));
     expect(columns?.lastElementChild).toBe(card);
   });
@@ -1106,8 +1162,23 @@ describe('ScoreboardView', () => {
       expect(position).toHaveClass('w-8', 'shrink-0', 'text-ink-muted', 'tabular-nums');
       expect(name).toHaveClass('truncate', 'text-ink');
       expect(name?.parentElement).toHaveClass('min-w-0', 'flex-1');
-      expect(score).toHaveClass('font-semibold', 'tabular-nums');
+      expect(score).toHaveClass('font-semibold');
+      expect(score?.parentElement).toHaveClass('shrink-0', 'tabular-nums');
       expect(phoneLeaderboard()).toHaveClass('divide-y', 'divide-hairline-soft');
+    });
+
+    it("sets each golfer's tee time, holes played or F under the score, and nothing where there is none", () => {
+      renderWithProviders(
+        <ScoreboardView
+          selectionKey={SELECTION_KEY}
+          myTeamName={null}
+          report={report({ liveLeaderboard: roundUnderWay })}
+        />,
+        NO_PROVIDERS,
+      );
+
+      const thrus = phoneLeaderboardRows().map((item) => phoneLeaderboardRow(item).thru?.textContent);
+      expect(thrus).toEqual(['F', 'Thru 7', expect.stringMatching(/^8:42\sAM PT$/), undefined]);
     });
 
     it('gives a pair a chip per partner, the undrafted one outlined, and a split golfer a chip per team', () => {

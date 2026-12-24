@@ -54,8 +54,11 @@ private val NON_WIRE_TYPES =
         "com.cwfgw.espn.EspnLeagueJson",
         "com.cwfgw.espn.EspnLinescoreJson",
         "com.cwfgw.espn.EspnNamedJson",
+        "com.cwfgw.espn.EspnRoundStatisticsJson",
         "com.cwfgw.espn.EspnScoreTypeJson",
         "com.cwfgw.espn.EspnScoreboardResponse",
+        "com.cwfgw.espn.EspnStatCategoryJson",
+        "com.cwfgw.espn.EspnStatJson",
         "com.cwfgw.espn.EspnStatusJson",
         "com.cwfgw.espn.EspnStatusType",
         // A log line on stdout, for Cloud Logging.

@@ -332,7 +332,11 @@ internal data class EspnEventJson(
 )
 
 @Serializable
-internal data class EspnStatusJson(val type: EspnStatusType? = null)
+internal data class EspnStatusJson(
+    val type: EspnStatusType? = null,
+    /** The round, sent on a competition's status and not on its event's. */
+    val period: Int? = null,
+)
 
 @Serializable
 internal data class EspnStatusType(
@@ -341,7 +345,10 @@ internal data class EspnStatusType(
 )
 
 @Serializable
-internal data class EspnCompetitionJson(val competitors: List<EspnCompetitorJson> = emptyList())
+internal data class EspnCompetitionJson(
+    val competitors: List<EspnCompetitorJson> = emptyList(),
+    val status: EspnStatusJson? = null,
+)
 
 @Serializable
 internal data class EspnCompetitorJson(
@@ -366,7 +373,17 @@ internal data class EspnLinescoreJson(
     val value: Double? = null,
     val period: Int? = null,
     val linescores: List<EspnHoleJson> = emptyList(),
+    val statistics: EspnRoundStatisticsJson? = null,
 )
+
+@Serializable
+internal data class EspnRoundStatisticsJson(val categories: List<EspnStatCategoryJson> = emptyList())
+
+@Serializable
+internal data class EspnStatCategoryJson(val stats: List<EspnStatJson> = emptyList())
+
+@Serializable
+internal data class EspnStatJson(val displayValue: String? = null)
 
 /** [period] is the hole number and [value] its strokes. */
 @Serializable
@@ -382,13 +399,22 @@ internal data class EspnScoreTypeJson(val displayValue: String? = null)
 
 private fun parseEvent(event: EspnEventJson): EspnTournament {
     // A SerializationException, not error(): the client refuses this body as malformed rather than failing.
-    val competitorRows =
-        event.competitions.firstOrNull()?.competitors
+    val competition =
+        event.competitions.firstOrNull()
             ?: throw SerializationException("ESPN event ${event.id} has no competitions")
-    val fieldPars = FieldPars.of(competitorRows)
-    val parsed = competitorRows.flatMapIndexed { index, json -> parseCompetitor(index, json, fieldPars) }
-    val isTeamEvent = parsed.any { it.isTeamPartner }
+    val fieldPars = FieldPars.of(competition.competitors)
     val completed = event.status?.type?.completed ?: false
+    val currentRound =
+        competition.status?.period?.let { period ->
+            CurrentRound(
+                period = period,
+                zone = eventZone(espnId = event.id, name = event.name),
+                eventCompleted = completed,
+            )
+        }
+    val parsed =
+        competition.competitors.flatMapIndexed { index, json -> parseCompetitor(index, json, fieldPars, currentRound) }
+    val isTeamEvent = parsed.any { it.isTeamPartner }
     return EspnTournament(
         espnId = event.id,
         name = event.name,
@@ -408,6 +434,7 @@ private fun parseCompetitor(
     index: Int,
     json: EspnCompetitorJson,
     fieldPars: FieldPars,
+    currentRound: CurrentRound?,
 ): List<EspnCompetitor> {
     val entryId = json.id ?: return emptyList()
     val displayName = json.team?.displayName ?: json.athlete?.displayName ?: return emptyList()
@@ -417,6 +444,7 @@ private fun parseCompetitor(
     val roundScores = json.linescores.mapNotNull { it.value?.toInt() }
     val totalStrokes = if (roundScores.isEmpty()) null else roundScores.sum()
     val status = json.status?.type?.id?.let(EspnStatus::fromCode) ?: EspnStatus.Active
+    val scorecards = json.scorecards(fieldPars)
     val entry =
         EspnCompetitor(
             espnId = entryId,
@@ -426,7 +454,8 @@ private fun parseCompetitor(
             scoreToPar = scoreToPar,
             totalStrokes = totalStrokes,
             roundScores = roundScores,
-            scorecards = json.scorecards(fieldPars),
+            scorecards = scorecards,
+            currentRound = currentRound?.let { json.progressIn(it, scorecards) },
             position = order,
             status = status,
             isTeamPartner = false,

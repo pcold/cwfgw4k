@@ -213,6 +213,7 @@ com.cwfgw.reports.LiveLeaderboardEntry [CLASS]
   roundScores: List<kotlin.Int> [LIST] optional
   totalStrokes: kotlin.Int? [INT] optional
   scorecards: List<com.cwfgw.tournaments.RoundScorecard> [LIST] optional
+  currentRound: com.cwfgw.tournaments.RoundProgress? [SEALED] optional
   rostered: kotlin.Boolean [BOOLEAN] optional
 
 com.cwfgw.reports.PlayerRankings [CLASS]
@@ -450,6 +451,20 @@ com.cwfgw.tournaments.CurrentTournament [SEALED]
   unfinalized [CLASS]
     tournamentId: com.cwfgw.tournaments.TournamentId [INLINE]
 
+com.cwfgw.tournaments.EventZone [ENUM]
+  America/New_York
+  America/Chicago
+  America/Denver
+  America/Phoenix
+  America/Los_Angeles
+  Pacific/Honolulu
+  America/Puerto_Rico
+  Atlantic/Bermuda
+  America/Mazatlan
+  America/Bahia_Banderas
+  Europe/London
+  Asia/Tokyo
+
 com.cwfgw.tournaments.FinalizedTournament [CLASS]
   tournament: com.cwfgw.tournaments.Tournament [CLASS]
   importWarnings: List<com.cwfgw.espn.EspnImportWarnings> [LIST]
@@ -459,6 +474,15 @@ com.cwfgw.tournaments.HoleScore [CLASS]
   par: kotlin.Int? [INT]
   strokes: kotlin.Int? [INT]
   toPar: kotlin.Int? [INT] optional
+
+com.cwfgw.tournaments.RoundProgress [SEALED]
+  discriminator: type
+  finished [OBJECT]
+  not_started [CLASS]
+    teeTime: java.time.Instant [STRING]
+    zone: com.cwfgw.tournaments.EventZone [ENUM]
+  playing [CLASS]
+    holesPlayed: kotlin.Int [INT]
 
 com.cwfgw.tournaments.RoundScorecard [CLASS]
   round: kotlin.Int [INT]

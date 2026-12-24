@@ -26,9 +26,11 @@ import com.cwfgw.testing.noopTransactionContext
 import com.cwfgw.testing.orFail
 import com.cwfgw.testing.testEspnService
 import com.cwfgw.tournamentLinks.FakeTournamentLinkRepository
+import com.cwfgw.tournaments.EventZone
 import com.cwfgw.tournaments.FakeTournamentRepository
 import com.cwfgw.tournaments.HoleScore
 import com.cwfgw.tournaments.NewTournamentResult
+import com.cwfgw.tournaments.RoundProgress
 import com.cwfgw.tournaments.RoundScorecard
 import com.cwfgw.tournaments.Tournament
 import com.cwfgw.tournaments.TournamentId
@@ -1665,6 +1667,26 @@ class WeeklyReportServiceSpec : FunSpec({
         val report = fixture.service.getReport(SEASON_ID, MASTERS_ID, live = true).orFail()
 
         report.liveLeaderboard.single().scorecards shouldBe roundOne
+    }
+
+    test("getReport with live=true sends each leaderboard row its golfer's progress, teed off or not") {
+        val playing = RoundProgress.Playing(holesPlayed = 7)
+        val notStarted =
+            RoundProgress.NotStarted(teeTime = Instant.parse("2026-04-09T17:10:00Z"), zone = EventZone.Eastern)
+        val fixture =
+            liveFieldFixture(
+                field =
+                    listOf(
+                        espnRow(espnId = "p1", name = "Leader", position = 1).copy(currentRound = playing),
+                        notTeedOffRow(espnId = "p2", name = "Late Wave").copy(currentRound = notStarted),
+                    ),
+                picks = emptyList(),
+            )
+
+        val report = fixture.service.getReport(SEASON_ID, MASTERS_ID, live = true).orFail()
+
+        report.liveLeaderboard.map { it.position to it.currentRound } shouldContainExactly
+            listOf(1 to playing, null to notStarted)
     }
 
     test("getRankings with live=true through the tournament in play appends a starred projected column") {
