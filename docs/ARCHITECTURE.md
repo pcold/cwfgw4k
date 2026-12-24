@@ -459,7 +459,8 @@ each team's roster and each partner's athlete record, about 220 requests for the
   teams only. A finalize that used surname rows says so in `surnameMatchedPartners`.
 - **Manual links.** A partner's link is stored under its slot, `team:<id>:<n>`, in the order of the team's name,
   whether or not ESPN identified the partner. The roster is put in that order by surname. Two partners who share a
-  surname keep the roster's order, and trade places when a link names the golfer in the other slot.
+  surname keep the roster's order, and trade places when a link names the golfer the other slot matches by id or
+  full name.
 - **Mixed fields.** When only some teams were identified, a bare surname can't match a golfer the event already names
   elsewhere by id, full name or link.
 

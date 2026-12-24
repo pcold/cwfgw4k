@@ -160,6 +160,23 @@ class EspnPartnerMatchingSpec : FunSpec({
         }
     }
 
+    test("a link to a golfer ESPN names differently stays on the partner it was made for") {
+        val tournament = seededZurich()
+        val matthew = golfer("Matthew", "Fitzpatrick")
+        tx.update { links.upsert(tournament.id, "$FITZPATRICKS:0", matthew.id) }
+        val zurich = RecordedZurich()
+
+        val listing = serviceOver(zurich).listCompetitorsForLinking(tournament.id).orFail()
+        import(zurich, tournament)
+
+        val linked = listing.competitors.single { it.espnCompetitorId == "$FITZPATRICKS:0" }
+        linked.name shouldBe "Matt Fitzpatrick"
+        linked.linkedGolfer?.id shouldBe matthew.id
+        val fitzpatricks = creditedGolfers(tournament).filter { it.first == FITZPATRICKS }.map { it.second }
+        fitzpatricks.map { it.firstName to it.pgaPlayerId } shouldContainExactlyInAnyOrder
+            listOf("Matthew" to null, "Alex" to ALEX_FITZPATRICK)
+    }
+
     test("a team that fell back to surnames never takes a golfer ESPN identified on another team") {
         val zurich = RecordedZurich()
         zurich.fault = { path ->

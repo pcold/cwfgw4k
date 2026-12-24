@@ -523,7 +523,8 @@ private fun MatchingContext.locateField(competitors: List<EspnCompetitor>): Loca
 
 /**
  * A link made while both rows read "Fitzpatrick" may sit on the slot the brother now fills. Partners share a score,
- * so the two trade places rather than both being credited to the linked golfer.
+ * so the two trade places rather than both being credited to the linked golfer. A surname guess doesn't show whose
+ * link it is, so there the link stays where the admin put it.
  */
 private fun MatchingContext.swappingLinkedPartners(competitors: List<EspnCompetitor>): List<EspnCompetitor> {
     val identifiedByTeam = competitors.filter { it.partnerSlotId != null }.groupBy { it.pairKey }
@@ -539,7 +540,9 @@ private fun MatchingContext.isLinkedTo(
     teammate: EspnCompetitor,
 ): Boolean {
     val linkedId = overrides[partner.overrideKey] ?: return false
-    return teammate.overrideKey !in overrides && locateExistingGolfer(teammate).creditedGolfer?.id == linkedId
+    if (teammate.overrideKey in overrides) return false
+    val match = locateExistingGolfer(teammate)
+    return match !is CompetitorMatch.SurnameGuess && match.creditedGolfer?.id == linkedId
 }
 
 private fun MatchingContext.locateExistingGolfer(competitor: EspnCompetitor): CompetitorMatch {
