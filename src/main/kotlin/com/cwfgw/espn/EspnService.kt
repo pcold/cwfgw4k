@@ -546,8 +546,8 @@ private fun MatchingContext.isLinkedTo(
 }
 
 private fun MatchingContext.locateExistingGolfer(competitor: EspnCompetitor): CompetitorMatch {
-    // Manual override wins. Lets an admin disambiguate ESPN partner rows
-    // (last-name only) when multiple rostered golfers share the surname.
+    // Manual override wins. Lets an admin disambiguate a partner ESPN did
+    // not identify when multiple rostered golfers share the surname.
     val overridden = overrides[competitor.overrideKey]?.let(golferById::get)
     if (overridden != null) return CompetitorMatch.Credited(overridden)
     val byEspnId = if (competitor.hasSyntheticId) null else golferByEspnId[competitor.espnId]

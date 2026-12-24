@@ -1,7 +1,6 @@
 package com.cwfgw.espn
 
 import com.cwfgw.db.Transactor
-import com.cwfgw.golfers.CreateGolferRequest
 import com.cwfgw.golfers.Golfer
 import com.cwfgw.golfers.GolferId
 import com.cwfgw.golfers.GolferRepository
@@ -12,6 +11,7 @@ import com.cwfgw.testing.ZURICH_TEAM_COUNT
 import com.cwfgw.testing.orFail
 import com.cwfgw.testing.postgresHarness
 import com.cwfgw.testing.rosterPath
+import com.cwfgw.testing.seedGolfer
 import com.cwfgw.testing.seedTournament
 import com.cwfgw.testing.testEspnService
 import com.cwfgw.tournamentLinks.TournamentLinkRepository
@@ -19,6 +19,7 @@ import com.cwfgw.tournaments.Tournament
 import com.cwfgw.tournaments.TournamentRepository
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
@@ -56,10 +57,7 @@ class EspnPartnerMatchingSpec : FunSpec({
         firstName: String,
         lastName: String,
         espnId: String? = null,
-    ): Golfer =
-        tx.update {
-            golfers.create(CreateGolferRequest(pgaPlayerId = espnId, firstName = firstName, lastName = lastName))
-        }
+    ): Golfer = tx.update { seedGolfer(firstName, lastName, pgaPlayerId = espnId) }
 
     suspend fun import(
         zurich: RecordedZurich,
@@ -142,7 +140,7 @@ class EspnPartnerMatchingSpec : FunSpec({
             row.hasOverride shouldBe true
             row.linkedGolfer?.id shouldBe linked.id
             creditedGolfers(tournament).filter { (pairKey, _) -> pairKey == "team:132528" }
-                .map { (_, golfer) -> golfer.id }.contains(linked.id) shouldBe true
+                .map { (_, golfer) -> golfer.id } shouldContain linked.id
         }
     }
 
