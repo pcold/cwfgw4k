@@ -307,6 +307,115 @@ unclosed_numbered_fence="$(replace_section "${filled}" "Verification" $'1. ```ba
 expect_out 0 "an unclosed numbered list-item fence still finds Review" "Pull request body sections OK." \
     run_check "${unclosed_numbered_fence}"
 
+tab_in_list_fence="$(replace_section "${filled}" "Verification" $'- ```bash\n\t./gradlew check --rerun-tasks\n  ```')"
+expect_out 0 "a tab-indented line stays inside a list-item fence" "Pull request body sections OK." \
+    run_check "${tab_in_list_fence}"
+
+later_line_fence="$(replace_section "${filled}" "Verification" $'- Ran:\n\n  ```bash\n  ./gradlew check --rerun-tasks')"
+expect_out 0 "a fence opened on a later line of a list item ends with the item" "Pull request body sections OK." \
+    run_check "${later_line_fence}"
+
+nested_later_line_fence="$(replace_section "${filled}" "Verification" $'- outer\n  - inner\n\n    ```bash\n    cmd\n  ```\n  cmd')"
+expect_out 0 "a fence in a nested list item ends with that item" "Pull request body sections OK." \
+    run_check "${nested_later_line_fence}"
+
+for thematic_break in '* * *' '- - -'; do
+    expect_out 1 "a thematic break does not fill Why: ${thematic_break}" "section 'Why' is empty." \
+        run_check "$(replace_section "${filled}" "Why" "${thematic_break}")"
+done
+
+second_marker_in_paragraph="$(replace_section "${filled}" "Verification" $'Ran the tests in step\n2. ```\n   cmd\n   ```')"
+expect_out 1 "an ordered marker other than 1. does not interrupt a paragraph" "section 'Review' is missing." \
+    run_check "${second_marker_in_paragraph}"
+
+first_marker_in_paragraph="$(replace_section "${filled}" "Verification" $'Ran the tests:\n1. ```\n   cmd\n   ```')"
+expect_out 0 "an ordered marker of 1. interrupts a paragraph" "Pull request body sections OK." \
+    run_check "${first_marker_in_paragraph}"
+
+second_list_item_fence="$(replace_section "${filled}" "Verification" $'10. Ran the tests\n2. ```\n   cmd\n   ```')"
+expect_out 0 "an ordered marker of 2. follows an item that holds a paragraph" "Pull request body sections OK." \
+    run_check "${second_list_item_fence}"
+
+setext_paragraph="$(replace_section "${filled}" "Verification" $'Ran tests.\n\nThe next line only looks like the\nReview\n---\n\nLooked.' | awk '/^## Review$/ { exit } { print }')"
+expect_out 1 "the last line of a longer setext heading is not its name" "section 'Review' is missing." \
+    run_check "${setext_paragraph}"
+
+setext_after_empty=$'Why\n---\n\nWhat changed\n------------\n\nChanged.\n\n## Scope\n\nIn.\n\n## Blast Radius\n\nCI.\n\n## Verification\n\nRan.\n\n## Review\n\nLooked.\n'
+expect_out 1 "a setext heading does not fill the section before it" "section 'Why' is empty." \
+    run_check "${setext_after_empty}"
+
+list_item_div="$(replace_section "${filled}" "Verification" $'- Ran:\n  <div>\n  cmd')"
+expect_out 0 "an HTML block in a list item ends with the item" "Pull request body sections OK." \
+    run_check "${list_item_div}"
+
+list_item_comment="$(replace_section "${filled}" "Verification" $'- Ran.\n  <!-- unclosed')"
+expect_out 0 "a comment in a list item ends with the item" "Pull request body sections OK." \
+    run_check "${list_item_comment}"
+
+list_item_pre="$(replace_section "${filled}" "Review" $'- <pre>\n  ## Review\n\n  Looked.\n  </pre>' | awk '!/^## Review$/')"
+expect_out 1 "a heading in a pre block on a list marker line does not count" "section 'Review' is missing." \
+    run_check "${list_item_pre}"
+
+list_item_heading="$(drop_section "${filled}" "Review")"$'\n\n- Ran.\n\n  ## Review\n\n  Looked.'
+expect_out 1 "a heading inside a list item is not a section" "section 'Review' is missing." \
+    run_check "${list_item_heading}"
+
+tab_stop_after_marker="$(replace_section "${filled}" "Why" $'-\t ***')"
+expect_out 1 "a tab after a list marker advances to the next multiple of 4" "section 'Why' is empty." \
+    run_check "${tab_stop_after_marker}"
+
+lazy_line_then_dashes="$(replace_section "${filled}" "Review" $'- item\nReview\n---\n\nLooked.' | awk '!/^## Review$/')"
+expect_out 1 "dashes after a list item's unindented paragraph line do not make a heading" "section 'Review' is missing." \
+    run_check "${lazy_line_then_dashes}"
+
+quote_then_dashes="$(replace_section "${filled}" "Why" $'> The old checker lost headings.\n---')"
+expect_out 0 "dashes after a quote do not turn it into a heading" "Pull request body sections OK." \
+    run_check "${quote_then_dashes}"
+
+empty_item_then_heading="$(drop_section "${filled}" "Review")"$'\n\n-\n\n  ## Review\n\nLooked.'
+expect_out 0 "a blank line ends a list item that has no content" "Pull request body sections OK." \
+    run_check "${empty_item_then_heading}"
+
+short_comment="$(replace_section "${filled}" "Verification" $'Ran tests.\n\n<!-->')"
+expect_out 0 "a <!--> comment closes on its own line" "Pull request body sections OK." \
+    run_check "${short_comment}"
+
+reopened_comment="$(replace_section "${filled}" "Why" $'<!-- a --> <!--\nReason.\n-->')"
+expect_out 1 "a comment reopened on its closing line does not fill Why" "section 'Why' is empty." \
+    run_check "${reopened_comment}"
+
+reopened_comment_heading="$(replace_section "${filled}" "Verification" $'Ran tests.\n\n<!--\n--> <!--')"
+expect_out 1 "a comment reopened on its closing line hides Review" "section 'Review' is missing." \
+    run_check "${reopened_comment_heading}"
+
+table_then_dashes="$(replace_section "${filled}" "Verification" $'| Check | Result |\n|---|---|\n| gradle check | passed |\n---')"
+expect_out 0 "dashes after a table do not turn it into a heading" "Pull request body sections OK." \
+    run_check "${table_then_dashes}"
+
+table_then_item_fence="$(replace_section "${filled}" "Verification" $'| Check |\n|---|\n| gradle |\n2. ```\n   cmd\n   ```')"
+expect_out 0 "a 2. marker after a table starts a list" "Pull request body sections OK." \
+    run_check "${table_then_item_fence}"
+
+mismatched_table="$(replace_section "${filled}" "Verification" $'Ran a \\\\| b\n--|--\n---')"
+expect_out 1 "dashes under rows with unequal cell counts make a heading" "section 'Verification' is empty." \
+    run_check "${mismatched_table}"
+
+lone_tag_then_dashes="$(replace_section "${filled}" "Verification" $'<img src="run.png" alt=\'The run\'>\n---\n')"
+expect_out 0 "dashes after a lone HTML tag do not turn it into a heading" "Pull request body sections OK." \
+    run_check "${lone_tag_then_dashes}"
+
+lone_tag_then_heading="$(replace_section "${filled}" "Review" $'</b>\n## Review\n\nLooked.' | awk '!/^## Review$/ || seen++')"
+expect_out 1 "a heading directly under a lone HTML tag does not count" "section 'Review' is missing." \
+    run_check "${lone_tag_then_heading}"
+
+lone_tag_in_paragraph="$(replace_section "${filled}" "Verification" $'Ran tests.\n<br>\n---')"
+expect_out 1 "a lone HTML tag does not interrupt a paragraph" "section 'Verification' is empty." \
+    run_check "${lone_tag_in_paragraph}"
+
+lone_tag_then_comment="$(replace_section "${filled}" "Why" $'<br>\n<!--\nReason.\n\nMore.\n-->\n')"
+expect_out 1 "a comment under a lone HTML tag does not fill Why" "section 'Why' is empty." \
+    run_check "${lone_tag_then_comment}"
+
 info_closer=$'## Why\n\nReason.\n\n## What changed\n\nChanged.\n\n## Scope\n\n```\n```not-a-close\n## Blast Radius\n\nLooks filled.\n\n## Verification\n\nRan.\n\n## Review\n\nLooked.\n```\n\n## Blast Radius\n\n## Verification\n\n## Review\n'
 expect_out 1 "an info-string fence closer does not fill later sections" "section 'Blast Radius' is empty." \
     run_check "${info_closer}"

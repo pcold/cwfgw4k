@@ -2,7 +2,7 @@
 #
 # The body is untrusted text. It is read from the environment and never
 # expanded into a command. A required heading followed only by whitespace,
-# HTML comments, or the template placeholder is empty.
+# HTML comments, thematic breaks, or the template placeholder is empty.
 
 set -euo pipefail
 export LC_ALL=C
@@ -11,165 +11,171 @@ script_dir="$(cd "$(dirname "$0")" && pwd)"
 template_path="${script_dir}/../pull_request_template.md"
 required_headings=("Why" "What changed" "Scope" "Blast Radius" "Verification" "Review")
 
-# Headings inside comments, fences, or type-1 HTML blocks are sample text.
-markdown_awk='
-function indent_rest(text,    n) {
-    n = 0
-    while (n < 3 && substr(text, n + 1, 1) == " ") n++
-    return substr(text, n + 1)
+# On each output line, a leading 1 or 2 marks a heading of that level outside
+# every list item, and a leading space marks content. The blocks inside a
+# blockquote are not parsed.
+outline_awk='
+function expand_tabs(text,    at) {
+    while ((at = index(text, "\t")) > 0)
+        text = substr(text, 1, at - 1) substr("    ", 1, 4 - (at - 1) % 4) substr(text, at + 1)
+    return text
 }
-function leading_spaces(text,    n) {
-    n = 0
-    while (substr(text, n + 1, 1) == " ") n++
-    return n
+function leading_spaces(text) {
+    match(text, /^ */)
+    return RLENGTH
 }
-function list_content_start(text,    i, digits, ch) {
-    i = 0
-    while (substr(text, i + 1, 1) == " ") i++
-    ch = substr(text, i + 1, 1)
-    if (ch == "-" || ch == "*" || ch == "+") {
-        i++
-    } else {
-        digits = 0
-        while (substr(text, i + 1, 1) ~ /^[0-9]$/) { i++; digits++ }
-        if (digits < 1 || digits > 9) return 0
-        ch = substr(text, i + 1, 1)
-        if (ch != "." && ch != ")") return 0
-        i++
-    }
-    if (substr(text, i + 1, 1) != " ") return 0
-    while (substr(text, i + 1, 1) == " ") i++
-    return i
+function emit(text) { print " " text }
+function flush_paragraph(    i) {
+    for (i = 1; i <= paragraph_lines; i++) emit(paragraph[i])
+    paragraph_lines = 0
 }
-function fence_run(text,    rest, ch, n) {
-    rest = indent_rest(text); ch = substr(rest, 1, 1)
-    if (ch != "`" && ch != "~") return 0
-    n = 0
-    while (substr(rest, n + 1, 1) == ch) n++
-    if (n < 3) return 0
-    fence_char = ch; fence_info = substr(rest, n + 1)
-    if (ch == "`" && index(fence_info, "`") > 0) return 0
-    return n
+function start_block(leaf) {
+    flush_paragraph()
+    depth = matched
+    open_leaf = leaf
 }
-function fence_closes(text,    n, rest) {
-    n = fence_run(text)
-    if (n < open_len || fence_char != open_char) return 0
-    rest = fence_info
-    sub(/^[[:space:]]+/, "", rest); sub(/[[:space:]]+$/, "", rest)
-    return rest == ""
+function heading(level, title, line) {
+    if (depth == 0 && level <= 2) print level title
+    else emit(line)
 }
-function open_fence(text,    n) {
-    n = fence_run(text)
-    if (n < 3) return 0
-    in_fence = 1; open_char = fence_char; open_len = n
+function atx_level(text) {
+    if (text !~ /^#+( |$)/) return 0
+    match(text, /^#+/)
+    return RLENGTH <= 6 ? RLENGTH : 0
+}
+function atx_title(text) {
+    sub(/^#+/, "", text); sub(/ +#+$/, "", text); sub(/^ +/, "", text)
+    return text
+}
+function paragraph_title(    i, title) {
+    for (i = 1; i <= paragraph_lines; i++) title = title " " substr(paragraph[i], leading_spaces(paragraph[i]) + 1)
+    return substr(title, 2)
+}
+function opens_fence(text) {
+    if (!match(text, /^(```+|~~~+)/)) return 0
+    if (text ~ /^`/ && index(substr(text, RLENGTH + 1), "`") > 0) return 0
+    fence = substr(text, 1, RLENGTH)
     return 1
 }
-function html_tag(text,    rest, tag) {
-    rest = tolower(indent_rest(text))
-    if (substr(rest, 1, 1) != "<") return ""
-    rest = substr(rest, substr(rest, 2, 1) == "/" ? 3 : 2)
-    tag = rest; sub(/[^a-z0-9].*$/, "", tag)
-    return tag
+function is_lone_tag(text) {
+    return text ~ /^<([a-z][a-z0-9-]*( +[a-z_:][a-z0-9_.:-]*( *= *([^ "\047=<>`]+|\047[^\047]*\047|"[^"]*"))?)* *\/?|\/[a-z][a-z0-9-]* *)>$/
 }
-function html_mode_for(text,    tag) {
-    tag = html_tag(text)
-    if (tag == "") return ""
-    if (tag == "pre" || tag == "script" || tag == "style" || tag == "textarea") return "close"
-    if (tag ~ /^(address|article|aside|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|nav|ol|optgroup|option|p|param|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)$/) return "blank"
-    return ""
+function html_leaf(text, in_paragraph) {
+    text = tolower(text)
+    if (text ~ /^<!--/) return "comment"
+    if (text ~ /^<(pre|script|style|textarea)([ >]|$)/) return "raw"
+    if (text ~ /^<\/?(address|article|aside|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|nav|ol|optgroup|option|p|param|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)([ >]|\/>|$)/) return "tag"
+    return !in_paragraph && is_lone_tag(text) ? "tag" : ""
 }
-function atx_title(text,    rest, level) {
-    rest = indent_rest(text)
-    if (rest !~ /^#+/) return ""
-    level = 0
-    while (substr(rest, level + 1, 1) == "#") level++
-    if (level < 1 || level > 6) return ""
-    rest = substr(rest, level + 1)
-    if (rest != "" && rest !~ /^[ \t]/) return ""
-    sub(/^[ \t]+/, "", rest)
-    sub(/[ \t]+#+[ \t]*$/, "", rest)
-    atx_level = level
-    return rest
-}
-function setext_level(text,    rest) {
-    rest = indent_rest(text)
-    if (rest ~ /^=+[ \t]*$/) return 1
-    if (rest ~ /^-+[ \t]*$/) return 2
-    return 0
-}
-function skip_block(line) {
-    if (html_mode == "close") {
-        if (index(tolower(line), "</" html_tag_name) > 0) html_mode = ""
-        return 1
+function outside_comments(text, in_comment,    out, at) {
+    while (1) {
+        at = index(text, in_comment ? "-->" : "<!--")
+        if (!in_comment) out = out (at > 0 ? substr(text, 1, at - 1) : text)
+        if (at == 0) { ends_in_comment = in_comment; return out }
+        # Keeps the dashes of an opener, because <!--> is a whole comment.
+        text = substr(text, at + (in_comment ? 3 : 2))
+        in_comment = !in_comment
     }
-    if (html_mode == "blank") {
-        if (line ~ /^[[:space:]]*$/) { html_mode = ""; return 0 }
-        return 1
+}
+function leaf_closes(text) {
+    if (open_leaf == "fence") return leading_spaces(text) < 4 && text ~ /^ *(`+|~+)$/ && index(text, fence) == leading_spaces(text) + 1
+    if (open_leaf == "raw") return tolower(text) ~ /<\/(pre|script|style|textarea)>/
+    # A line can close one comment and open another, and GitHub hides both.
+    if (open_leaf == "comment") return !ends_in_comment
+    # GitHub hides a comment in a tag block even past a blank line.
+    return text == "" && !ends_in_comment
+}
+function is_thematic_break(text) {
+    gsub(/ /, "", text)
+    return text ~ /^(\*\*\*+|---+|___+)$/
+}
+function cell_count(text) {
+    gsub(/\\\|/, "", text); sub(/^ *\|/, "", text); sub(/\| *$/, "", text)
+    return gsub(/\|/, "", text) + 1
+}
+function is_table_delimiter(text) {
+    return text ~ /^\|? *:?-+:? *(\| *:?-+:? *)*\|?$/ && cell_count(text) == cell_count(last_text)
+}
+function content_offset(text, in_paragraph,    marker, spaces) {
+    if (!match(text, /^([-+*]|[0-9]+[.)])/) || RLENGTH > 10) return 0
+    marker = RLENGTH
+    if (in_paragraph && text ~ /^[0-9]/ && text !~ /^0*1[.)]/) return 0
+    text = substr(text, marker + 1)
+    if (text !~ /^( |$)/) return 0
+    if (in_paragraph && text == "") return 0
+    spaces = leading_spaces(text)
+    return marker + (spaces < 1 || spaces > 4 ? 1 : spaces)
+}
+function stays_in_item(line, item) {
+    # A blank line ends an item that has no content yet, and no other item.
+    if (line == "") return !(empty_item && item == depth)
+    return leading_spaces(line) >= content_start[item]
+}
+function read_line(line,    in_paragraph, start, rest, level, leaf, offset, title) {
+    matched = 0
+    while (matched < depth && stays_in_item(line, matched + 1)) matched++
+    empty_item = 0
+    # Only a paragraph can continue on a line that is outside its item.
+    if (matched < depth && open_leaf != "paragraph") start_block("")
+    start = matched > 0 ? content_start[matched] : 0
+    rest = substr(line, start + 1)
+
+    if (open_leaf ~ /^(fence|raw|tag|comment)$/) {
+        emit(open_leaf ~ /^(tag|comment)$/ ? outside_comments(rest, ends_in_comment) : line)
+        if (leaf_closes(rest)) open_leaf = ""
+        return
     }
-    if (in_fence) {
-        # A list-item fence ends when a non-blank line leaves the item, even
-        # with no closer, so a later heading is still a heading.
-        if (list_content_indent > 0 && line !~ /^[[:space:]]*$/ && leading_spaces(line) < list_content_indent) {
-            in_fence = 0
-            list_content_indent = 0
-        } else {
-            if (list_content_indent > 0) {
-                if (leading_spaces(line) >= list_content_indent && fence_closes(substr(line, list_content_indent + 1))) {
-                    in_fence = 0
-                    list_content_indent = 0
-                }
-            } else if (fence_closes(line)) {
-                in_fence = 0
-            }
-            return 1
+    if (line == "") { start_block(""); emit(""); return }
+
+    in_paragraph = open_leaf == "paragraph" && matched == depth
+    while (leading_spaces(rest) < 4) {
+        start += leading_spaces(rest)
+        rest = substr(line, start + 1)
+        if ((level = atx_level(rest)) > 0) { start_block(""); heading(level, atx_title(rest), line); return }
+        if (rest ~ /^>/) { start_block(""); emit(line); return }
+        if (opens_fence(rest)) { start_block("fence"); emit(line); return }
+        if ((leaf = html_leaf(rest, in_paragraph)) != "") {
+            start_block(leaf)
+            emit(leaf == "raw" ? line : substr(line, 1, start) outside_comments(rest, 0))
+            if (leaf_closes(rest)) open_leaf = ""
+            return
         }
+        if (in_paragraph && rest ~ /^(=+|-+)$/) {
+            title = paragraph_title()
+            if (depth == 0) paragraph_lines = 0
+            start_block("")
+            heading(rest ~ /^=/ ? 1 : 2, title, line)
+            return
+        }
+        if (is_thematic_break(rest)) { start_block(""); emit(""); return }
+        if ((offset = content_offset(rest, in_paragraph)) == 0) break
+        start_block("")
+        start += offset
+        content_start[++depth] = start
+        matched = depth
+        in_paragraph = 0
+        rest = substr(line, start + 1)
+        if (rest == "") { empty_item = 1; emit(line); return }
     }
-    list_marker = list_content_start(line)
-    if (list_marker > 0 && open_fence(substr(line, list_marker + 1))) {
-        list_content_indent = list_marker
-        return 1
+    if (in_paragraph && leading_spaces(rest) < 4 && is_table_delimiter(rest)) start_block("table")
+    if (open_leaf == "table" && leading_spaces(rest) < 4) { emit(line); return }
+    if (open_leaf != "paragraph") {
+        start_block(leading_spaces(rest) < 4 ? "paragraph" : "")
+        if (open_leaf == "") { emit(line); return }
     }
-    if (open_fence(line)) {
-        list_content_indent = 0
-        return 1
-    }
-    html_mode = html_mode_for(line)
-    if (html_mode != "") {
-        html_tag_name = html_tag(line)
-        if (html_mode == "close" && index(tolower(line), "</" html_tag_name) > 0) html_mode = ""
-        return 1
-    }
-    return 0
+    paragraph[++paragraph_lines] = line
+    last_text = rest
 }
+{
+    line = expand_tabs($0); sub(/[[:space:]]+$/, "", line)
+    read_line(line)
+}
+END { flush_paragraph() }
 '
 
 one_line() { printf '%s' "$1" | tr -d '\n\r'; }
 
-strip_html_comments() {
-    awk "${markdown_awk}"'
-        BEGIN { in_comment = 0; in_fence = 0; html_mode = ""; list_content_indent = 0 }
-        {
-            trimmed = $0; sub(/[[:space:]]+$/, "", trimmed)
-            if (skip_block(trimmed)) { print; next }
-            # GitHub leaves an inline <!-- as text.
-            if (!in_comment && indent_rest(trimmed) !~ /^<!--/) { print; next }
-            rest = $0; out = ""
-            while (length(rest) > 0) {
-                if (in_comment) {
-                    end = index(rest, "-->")
-                    if (end == 0) rest = ""
-                    else { rest = substr(rest, end + 3); in_comment = 0 }
-                } else {
-                    start = index(rest, "<!--")
-                    if (start == 0) { out = out rest; rest = "" }
-                    else { out = out substr(rest, 1, start - 1); rest = substr(rest, start + 4); in_comment = 1 }
-                }
-            }
-            if (in_comment && length(out) == 0) next
-            print out
-        }
-    '
-}
+outline() { printf '%s\n' "$1" | tr -d '\r' | awk "${outline_awk}"; }
 
 # GitHub renders these as a blank paragraph. LC_ALL=C leaves them outside
 # [[:space:]], so a section that holds only one of them would otherwise pass.
@@ -198,7 +204,7 @@ strip_blank_marks() {
 }
 
 canonicalize() {
-    printf '%s\n' "$1" | tr -d '\r' | strip_html_comments \
+    printf '%s\n' "$1" \
         | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' \
         | strip_blank_marks \
         | awk '/^[[:space:]]*$/ { blanks++; next }
@@ -216,49 +222,16 @@ canonicalize() {
             }'
 }
 
-normalize_markdown() { printf '%s\n' "$1" | tr -d '\r' | strip_html_comments; }
-
 extract_section() {
-    normalize_markdown "$1" | awk -v heading="$2" "${markdown_awk}"'
-        BEGIN { grab = 0; done = 0; in_fence = 0; html_mode = ""; list_content_indent = 0; prev = ""; prev_para = 0 }
-        {
-            if (done) next
-            line = $0; sub(/[[:space:]]+$/, "", line)
-            if (skip_block(line)) { if (grab && prev != "") print prev; prev = ""; prev_para = 0; if (grab) print; next }
-            title = atx_title(line)
-            if (title != "" && atx_level <= 2) {
-                if (grab) { if (prev != "") print prev; done = 1; next }
-                if (atx_level == 2 && title == heading) grab = 1
-                prev = ""; prev_para = 0
-                next
-            }
-            if (setext_level(line) > 0 && prev_para) {
-                if (grab) { if (prev != "") print prev; done = 1; next }
-                if (setext_level(line) == 2 && indent_rest(prev) == heading) grab = 1
-                prev = ""; prev_para = 0
-                next
-            }
-            if (grab && prev != "") print prev
-            prev = line
-            prev_para = (line !~ /^[[:space:]]*$/ && title == "")
-        }
-        END { if (grab && !done && prev != "") print prev }
+    printf '%s\n' "$1" | awk -v heading="$2" '
+        /^[12]/ { grab = !found && $0 == "2" heading; found = found || grab; next }
+        grab { print substr($0, 2) }
     '
 }
 
 heading_index() {
-    normalize_markdown "$1" | awk -v heading="$2" "${markdown_awk}"'
-        BEGIN { found = 0; in_fence = 0; html_mode = ""; list_content_indent = 0; prev = ""; prev_para = 0 }
-        {
-            if (found) next
-            line = $0; sub(/[[:space:]]+$/, "", line)
-            if (skip_block(line)) { prev = ""; prev_para = 0; next }
-            title = atx_title(line)
-            if (title != "" && atx_level == 2 && title == heading) { print NR; found = 1; next }
-            if (setext_level(line) == 2 && prev_para && indent_rest(prev) == heading) { print NR - 1; found = 1; next }
-            prev = line
-            prev_para = (line !~ /^[[:space:]]*$/ && title == "")
-        }
+    printf '%s\n' "$1" | awk -v heading="$2" '
+        !found && $0 == "2" heading { print NR; found = 1 }
     '
 }
 
@@ -288,15 +261,16 @@ fi
 
 body="${PR_BODY-}"
 body="${body#$'\xef\xbb\xbf'}"
-template="$(cat "${template_path}")"
+body_outline="$(outline "${body}")"
+template_outline="$(outline "$(cat "${template_path}")")"
 previous_index=0
 for heading in "${required_headings[@]}"; do
-    index="$(heading_index "${body}" "${heading}")"
+    index="$(heading_index "${body_outline}" "${heading}")"
     if [ -z "${index}" ]; then fail_section "${heading}" "missing"; fi
     if [ "${index}" -le "${previous_index}" ]; then fail_section "${heading}" "out of order"; fi
     previous_index="${index}"
-    section="$(canonicalize "$(extract_section "${body}" "${heading}")")"
-    placeholder="$(canonicalize "$(extract_section "${template}" "${heading}")")"
+    section="$(canonicalize "$(extract_section "${body_outline}" "${heading}")")"
+    placeholder="$(canonicalize "$(extract_section "${template_outline}" "${heading}")")"
     if [ -z "${section}" ] || [ "${section}" = "${placeholder}" ]; then
         fail_section "${heading}" "empty"
     fi
