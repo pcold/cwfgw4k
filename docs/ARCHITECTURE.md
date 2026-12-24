@@ -423,7 +423,7 @@ snapshot. The weekly grid shows eight draft rounds per team, and every golfer wh
 ### Client and cache
 
 `espn/EspnClient.kt` calls ESPN's public scoreboard and calendar at
-`site.web.api.espn.com/apis/site/v2/sports/golf/pga/scoreboard`; the other ESPN host answers this app with 403.
+`site.web.api.espn.com/apis/site/v2/sports/golf/pga/scoreboard`; `site.api.espn.com` answers this app with 403.
 `CachingEspnClient` wraps it in a per-JVM Caffeine cache: entries live `ESPN_SCOREBOARD_CACHE_TTL_SECONDS` (60),
 up to `ESPN_SCOREBOARD_CACHE_MAX_SIZE` (256). Concurrent misses share one request, and a failed request is
 evicted rather than cached (`CachingEspnClientSpec`). Each load logs

@@ -3,6 +3,7 @@ package com.cwfgw.espn
 import com.cwfgw.db.Transactor
 import com.cwfgw.golfers.CreateGolferRequest
 import com.cwfgw.golfers.Golfer
+import com.cwfgw.golfers.GolferId
 import com.cwfgw.golfers.GolferRepository
 import com.cwfgw.testing.RecordedZurich
 import com.cwfgw.testing.ZURICH_DATE
@@ -74,6 +75,16 @@ class EspnPartnerMatchingSpec : FunSpec({
             val byId = golfers.findAll(search = null).associateBy { it.id }
             tournaments.getResults(tournament.id).map { it.pairKey to byId.getValue(it.golferId) }
         }
+
+    suspend fun previewedGolfers(
+        zurich: RecordedZurich,
+        tournament: Tournament,
+    ): List<Pair<String?, GolferId>> {
+        val service = serviceOver(zurich)
+        val context = tx.read { service.loadLivePreviewContextIn(tournament.seasonId, listOf(tournament)) }
+        return service.previewForTournament(context, tournament).orFail()
+            .leaderboard.mapNotNull { row -> row.golferId?.let { row.pairKey to it } }
+    }
 
     test("an import credits every partner of the recorded field to the golfer holding its athlete's id") {
         val zurich = RecordedZurich()
@@ -149,11 +160,13 @@ class EspnPartnerMatchingSpec : FunSpec({
                 val zurich = RecordedZurich()
 
                 val listing = serviceOver(zurich).listCompetitorsForLinking(tournament.id).orFail()
+                val previewed = previewedGolfers(zurich, tournament)
                 import(zurich, tournament)
 
                 val rows = listing.competitors.filter { it.espnCompetitorId.startsWith(FITZPATRICKS) }
                 rows.single { it.espnCompetitorId == slot }.linkedGolfer?.id shouldBe linked.id
                 rows.mapNotNull { it.linkedGolfer?.id } shouldContainExactlyInAnyOrder brothers.map { it.id }
+                previewed shouldContainExactlyInAnyOrder brothers.map { FITZPATRICKS to it.id }
                 creditedGolfers(tournament).filter { (pairKey, _) -> pairKey == FITZPATRICKS }
                     .map { (_, golfer) -> golfer.id } shouldContainExactlyInAnyOrder brothers.map { it.id }
             }
@@ -185,8 +198,10 @@ class EspnPartnerMatchingSpec : FunSpec({
         val tournament = seededZurich()
         val tomKim = golfer("Tom", "Kim", espnId = TOM_KIM)
 
+        val previewed = previewedGolfers(zurich, tournament)
         val warnings = import(zurich, tournament)
 
+        previewed shouldBe listOf("team:132528" to tomKim.id)
         creditedGolfers(tournament).filter { (_, golfer) -> golfer.id == tomKim.id }
             .map { (pairKey, _) -> pairKey } shouldBe listOf("team:132528")
         warnings.surnameMatchedPartners shouldBe listOf("Palmer", "Kim")

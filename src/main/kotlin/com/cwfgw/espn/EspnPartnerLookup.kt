@@ -26,7 +26,7 @@ private val log = KotlinLogging.logger {}
 /** The only ESPN API that says which athletes make up a team: the scoreboard sends "Last/Last" alone. */
 const val ESPN_DEFAULT_CORE_BASE_URL: String = "https://sports.core.api.espn.com/v2/sports/golf"
 
-/** Kept under the client's request timeout, so a hanging core API delays a finalize instead of failing it. */
+/** Well inside Cloud Run's 90-second request limit, so a hanging core API delays a finalize instead of failing it. */
 private val DEFAULT_LOOKUP_BUDGET: Duration = 20.seconds
 
 /** Picks up a partner replaced before play, since ESPN can keep the old team name; long enough to span a round. */
