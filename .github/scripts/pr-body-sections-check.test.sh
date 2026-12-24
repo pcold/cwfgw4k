@@ -332,7 +332,7 @@ first_marker_in_paragraph="$(replace_section "${filled}" "Verification" $'Ran th
 expect_out 0 "an ordered marker of 1. interrupts a paragraph" "Pull request body sections OK." \
     run_check "${first_marker_in_paragraph}"
 
-second_list_item_fence="$(replace_section "${filled}" "Verification" $'1. Ran the tests\n2. ```\n   cmd\n   ```')"
+second_list_item_fence="$(replace_section "${filled}" "Verification" $'10. Ran the tests\n2. ```\n   cmd\n   ```')"
 expect_out 0 "an ordered marker of 2. follows an item that holds a paragraph" "Pull request body sections OK." \
     run_check "${second_list_item_fence}"
 
@@ -359,6 +359,26 @@ expect_out 1 "a heading in a pre block on a list marker line does not count" "se
 list_item_heading="$(drop_section "${filled}" "Review")"$'\n\n- Ran.\n\n  ## Review\n\n  Looked.'
 expect_out 1 "a heading inside a list item is not a section" "section 'Review' is missing." \
     run_check "${list_item_heading}"
+
+tab_stop_after_marker="$(replace_section "${filled}" "Why" $'-\t ***')"
+expect_out 1 "a tab after a list marker advances to the next multiple of 4" "section 'Why' is empty." \
+    run_check "${tab_stop_after_marker}"
+
+lazy_line_then_dashes="$(replace_section "${filled}" "Review" $'- item\nReview\n---\n\nLooked.' | awk '!/^## Review$/')"
+expect_out 1 "dashes after a list item's unindented paragraph line do not make a heading" "section 'Review' is missing." \
+    run_check "${lazy_line_then_dashes}"
+
+quote_then_dashes="$(replace_section "${filled}" "Why" $'> The old checker lost headings.\n---')"
+expect_out 0 "dashes after a quote do not turn it into a heading" "Pull request body sections OK." \
+    run_check "${quote_then_dashes}"
+
+empty_item_then_heading="$(drop_section "${filled}" "Review")"$'\n\n-\n\n  ## Review\n\nLooked.'
+expect_out 0 "a blank line ends a list item that has no content" "Pull request body sections OK." \
+    run_check "${empty_item_then_heading}"
+
+short_comment="$(replace_section "${filled}" "Verification" $'Ran tests.\n\n<!-->')"
+expect_out 0 "a <!--> comment closes on its own line" "Pull request body sections OK." \
+    run_check "${short_comment}"
 
 info_closer=$'## Why\n\nReason.\n\n## What changed\n\nChanged.\n\n## Scope\n\n```\n```not-a-close\n## Blast Radius\n\nLooks filled.\n\n## Verification\n\nRan.\n\n## Review\n\nLooked.\n```\n\n## Blast Radius\n\n## Verification\n\n## Review\n'
 expect_out 1 "an info-string fence closer does not fill later sections" "section 'Blast Radius' is empty." \
