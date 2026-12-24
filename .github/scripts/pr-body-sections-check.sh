@@ -68,7 +68,7 @@ function outside_comments(text, in_comment,    out, at) {
     while (1) {
         at = index(text, in_comment ? "-->" : "<!--")
         if (!in_comment) out = out (at > 0 ? substr(text, 1, at - 1) : text)
-        if (at == 0) return out
+        if (at == 0) { ends_in_comment = in_comment; return out }
         # Keeps the dashes of an opener, because <!--> is a whole comment.
         text = substr(text, at + (in_comment ? 3 : 2))
         in_comment = !in_comment
@@ -77,7 +77,8 @@ function outside_comments(text, in_comment,    out, at) {
 function leaf_closes(text) {
     if (open_leaf == "fence") return leading_spaces(text) < 4 && text ~ /^ *(`+|~+)$/ && index(text, fence) == leading_spaces(text) + 1
     if (open_leaf == "raw") return tolower(text) ~ /<\/(pre|script|style|textarea)>/
-    if (open_leaf == "comment") return index(text, "-->") > 0
+    # A line can close one comment and open another, and GitHub hides both.
+    if (open_leaf == "comment") return !ends_in_comment
     return text == ""
 }
 function is_thematic_break(text) {

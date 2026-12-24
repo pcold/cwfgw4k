@@ -380,6 +380,14 @@ short_comment="$(replace_section "${filled}" "Verification" $'Ran tests.\n\n<!--
 expect_out 0 "a <!--> comment closes on its own line" "Pull request body sections OK." \
     run_check "${short_comment}"
 
+reopened_comment="$(replace_section "${filled}" "Why" $'<!-- a --> <!--\nReason.\n-->')"
+expect_out 1 "a comment reopened on its closing line does not fill Why" "section 'Why' is empty." \
+    run_check "${reopened_comment}"
+
+reopened_comment_heading="$(replace_section "${filled}" "Verification" $'Ran tests.\n\n<!--\n--> <!--')"
+expect_out 1 "a comment reopened on its closing line hides Review" "section 'Review' is missing." \
+    run_check "${reopened_comment_heading}"
+
 info_closer=$'## Why\n\nReason.\n\n## What changed\n\nChanged.\n\n## Scope\n\n```\n```not-a-close\n## Blast Radius\n\nLooks filled.\n\n## Verification\n\nRan.\n\n## Review\n\nLooked.\n```\n\n## Blast Radius\n\n## Verification\n\n## Review\n'
 expect_out 1 "an info-string fence closer does not fill later sections" "section 'Blast Radius' is empty." \
     run_check "${info_closer}"
