@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -6,6 +7,8 @@ import { renderWithProviders } from '@/shared/test/renderWithProviders';
 import { makeSeason } from '@/shared/test/fixtures';
 import { TAP_TARGET_CLASS } from '@/shared/components/formControls';
 import { expectSharedColumnHeads } from '@/shared/test/columnHeads';
+import { queryKeys } from '@/shared/api/queryKeys';
+import OpenQuery from '@/shared/test/OpenQuery';
 import UploadScheduleSection from './UploadScheduleSection';
 
 const leaguesMock = vi.fn<typeof api.leagues>();
@@ -66,8 +69,14 @@ describe('UploadScheduleSection', () => {
     seasonsMock.mockResolvedValue([makeSeason()]);
   });
 
-  async function previewSchedule(user: ReturnType<typeof userEvent.setup>) {
-    renderWithProviders(<UploadScheduleSection />, { withLeagueSeasonProvider: false });
+  async function previewSchedule(user: ReturnType<typeof userEvent.setup>, openElsewhere: ReactNode = null) {
+    renderWithProviders(
+      <>
+        <UploadScheduleSection />
+        {openElsewhere}
+      </>,
+      { withLeagueSeasonProvider: false },
+    );
     await waitFor(() => {
       expect(screen.getByText('2026 Spring')).toBeInTheDocument();
     });
@@ -118,6 +127,30 @@ describe('UploadScheduleSection', () => {
     });
     expect(await screen.findByText('Confirm Imported Tournaments')).toBeInTheDocument();
     expect(screen.queryByText('Review Before Confirming')).not.toBeInTheDocument();
+  });
+
+  it('refetches an open league history, since a season with a new unplayed event is no longer finished', async () => {
+    previewSeasonScheduleMock.mockResolvedValue({
+      entries: [buildPreviewEntry({ espnEventId: 'e-1', name: 'Sony Open', week: '1' })],
+      skipped: [],
+    });
+    confirmSeasonScheduleMock.mockResolvedValue({
+      created: [buildTournament({ id: 't-1', name: 'Sony Open', week: '1' })],
+      skipped: [],
+    });
+    const historyFetcher = vi.fn().mockResolvedValue({});
+
+    const user = userEvent.setup();
+    await previewSchedule(
+      user,
+      <OpenQuery queryKey={queryKeys.leagueHistory.byLeague('lg-1')} fetcher={historyFetcher} />,
+    );
+    expect(historyFetcher).toHaveBeenCalledTimes(1);
+    await user.click(await screen.findByRole('button', { name: /Confirm Import/i }));
+
+    await waitFor(() => {
+      expect(historyFetcher).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('lets the operator save a per-row multiplier change after confirming', async () => {

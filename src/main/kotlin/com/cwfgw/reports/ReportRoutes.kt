@@ -6,6 +6,8 @@ import com.cwfgw.golfers.GolferId
 import com.cwfgw.golfers.toGolferId
 import com.cwfgw.http.DomainError
 import com.cwfgw.http.optionalQueryParam
+import com.cwfgw.leagues.LeagueId
+import com.cwfgw.leagues.toLeagueId
 import com.cwfgw.result.Result
 import com.cwfgw.seasons.SeasonId
 import com.cwfgw.seasons.toSeasonId
@@ -28,6 +30,7 @@ fun Route.reportRoutes(
         get("/player-rankings") { getPlayerRankings(service, cache) }
         get("/golfer/{golferId}/history") { getGolferHistory(service, cache) }
     }
+    get("/leagues/{leagueId}/history") { getLeagueHistory(service, cache) }
 }
 
 private fun RoutingContext.seasonId(): SeasonId =
@@ -38,6 +41,9 @@ private fun RoutingContext.tournamentId(): TournamentId =
 
 private fun RoutingContext.golferId(): GolferId =
     call.parameters["golferId"]?.toGolferId() ?: throw DomainError.Validation("invalid golfer id")
+
+private fun RoutingContext.leagueId(): LeagueId =
+    call.parameters["leagueId"]?.toLeagueId() ?: throw DomainError.Validation("invalid league id")
 
 private suspend fun RoutingContext.getSeasonReport(
     service: WeeklyReportService,
@@ -85,6 +91,14 @@ private suspend fun RoutingContext.getGolferHistory(
     val sid = seasonId()
     val gid = golferId()
     cachedRespond(cache) { service.getGolferHistory(sid, gid).orThrow() }
+}
+
+private suspend fun RoutingContext.getLeagueHistory(
+    service: WeeklyReportService,
+    cache: RequestCache,
+) {
+    val leagueId = leagueId()
+    cachedRespond(cache) { service.getLeagueHistory(leagueId) }
 }
 
 // A live body must never sit in the response cache: its TTL would stack on the ESPN cache's, and a fallback

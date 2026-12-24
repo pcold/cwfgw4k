@@ -13,6 +13,7 @@ import com.cwfgw.health.HealthResponse
 import com.cwfgw.leagues.CreateLeagueRequest
 import com.cwfgw.leagues.League
 import com.cwfgw.reports.GolferHistory
+import com.cwfgw.reports.LeagueHistory
 import com.cwfgw.reports.PlayerRankings
 import com.cwfgw.reports.Rankings
 import com.cwfgw.reports.WeeklyReport
@@ -53,6 +54,7 @@ internal val RESPONDED_TYPES: List<SerialDescriptor> =
         serializer<GolferHistory>(),
         serializer<HealthResponse>(),
         serializer<League>(),
+        serializer<LeagueHistory>(),
         serializer<PlayerRankings>(),
         serializer<Rankings>(),
         serializer<RefusalBody>(),

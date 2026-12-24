@@ -205,6 +205,33 @@ export interface Rankings {
   standings: TeamStanding[];
 }
 
+export interface SeasonHistoryTeam extends Omit<TeamRanking, 'series'> {
+  ownerName: string;
+  /** Several teams tied for first are all champions; a season nobody won money in has none. */
+  champion: boolean;
+}
+
+export interface SeasonHistory {
+  seasonId: string;
+  name: string;
+  seasonYear: number;
+  /** @see Rankings.teams */
+  standings: SeasonHistoryTeam[];
+}
+
+export interface OwnerCareer extends Pick<TeamRanking, 'subtotal' | 'sideBets' | 'totalCash'> {
+  ownerName: string;
+  seasonsPlayed: number;
+  titles: number;
+}
+
+/** Finished seasons only, newest first. */
+export interface LeagueHistory {
+  seasons: SeasonHistory[];
+  /** @see Rankings.teams */
+  owners: OwnerCareer[];
+}
+
 // Mirrors the backend's sealed TeamStanding (com.cwfgw.reports), discriminated by `type`. A leader has no position
 // field because it is always 1.
 export type TeamStanding =

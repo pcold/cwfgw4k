@@ -91,6 +91,12 @@ export const queryKeys = {
     ],
   },
 
+  /** No season below the league: one season's change moves every owner's sums, so both fan-outs stale the root. */
+  leagueHistory: {
+    root: ['leagueHistory'] as const,
+    byLeague: (leagueId: string | null): QueryKey => [...queryKeys.leagueHistory.root, leagueId],
+  },
+
   /** @see queryKeys.report for the single-tournament report both hold. */
   tournamentReport: {
     root: ['tournamentReport'] as const,
@@ -179,6 +185,7 @@ function invalidateEach(queryClient: QueryClient, stale: readonly SeasonScopedKe
   stale.forEach((keys) => {
     void queryClient.invalidateQueries({ queryKey: scopedKey(keys, scope) });
   });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.leagueHistory.root });
 }
 
 /**

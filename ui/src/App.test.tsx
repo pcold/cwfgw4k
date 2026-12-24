@@ -37,6 +37,7 @@ vi.mock('@/shared/api/client', () => ({
       weeklyStandings: [],
       sideBetStandings: [],
     }),
+    leagueHistory: vi.fn().mockResolvedValue({ seasons: [], owners: [] }),
     rankings: vi.fn().mockResolvedValue({
       teams: [],
       weeks: [],
@@ -117,6 +118,7 @@ describe('App', () => {
     ['Players', '/player-rankings'],
     ['Rosters', '/rosters'],
     ['Bets', '/late-row-bets'],
+    ['History', '/history'],
     ['Rules', '/rules'],
   ])('links the %s nav item to %s', (label, path) => {
     renderWithProviders(<App />, { withLeagueSeasonProvider: false });
@@ -144,6 +146,7 @@ describe('App', () => {
     '/player-rankings',
     '/rosters',
     '/late-row-bets',
+    '/history',
     '/rules',
     '/admin',
   ])('shows the tab bar on %s', (path) => {
@@ -170,18 +173,21 @@ describe('App', () => {
     },
   );
 
-  it.each(['/admin', '/no-such-page'])('leaves the main nav without a picker button on %s', async (path) => {
-    vi.mocked(api.leagues).mockResolvedValueOnce([league]);
-    vi.mocked(api.seasons).mockResolvedValueOnce([season]);
-    const seasonsCallsBefore = vi.mocked(api.seasons).mock.calls.length;
-    renderWithProviders(<App />, { initialPath: path, withLeagueSeasonProvider: false });
+  it.each(['/history', '/admin', '/no-such-page'])(
+    'leaves the main nav without a picker button on %s',
+    async (path) => {
+      vi.mocked(api.leagues).mockResolvedValueOnce([league]);
+      vi.mocked(api.seasons).mockResolvedValueOnce([season]);
+      const seasonsCallsBefore = vi.mocked(api.seasons).mock.calls.length;
+      renderWithProviders(<App />, { initialPath: path, withLeagueSeasonProvider: false });
 
-    // The seasons request follows the leagues, so the picker has had its leagues by the time it fires.
-    await waitFor(() => {
-      expect(vi.mocked(api.seasons).mock.calls.length).toBeGreaterThan(seasonsCallsBefore);
-    });
-    expect(within(mainNavigation()).queryByRole('button')).toBeNull();
-  });
+      // The seasons request follows the leagues, so the picker has had its leagues by the time it fires.
+      await waitFor(() => {
+        expect(vi.mocked(api.seasons).mock.calls.length).toBeGreaterThan(seasonsCallsBefore);
+      });
+      expect(within(mainNavigation()).queryByRole('button')).toBeNull();
+    },
+  );
 
   it('pads the foot of main past the tab bar below lg, and keeps the page padding from lg', () => {
     renderWithProviders(<App />, { withLeagueSeasonProvider: false });

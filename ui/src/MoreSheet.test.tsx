@@ -40,19 +40,20 @@ describe('MoreSheet', () => {
     window.localStorage.clear();
   });
 
-  it('lists Rosters, Bets and Rules, then Admin past a divider', () => {
+  it('lists Rosters, Bets, History and Rules, then Admin past a divider', () => {
     const sheet = renderSheet();
 
     const rows = within(sheet).getAllByRole('link');
     expect(rows.map((row) => [row.textContent, row.getAttribute('href')])).toEqual([
       ['Rosters', '/rosters'],
       ['Bets', '/late-row-bets'],
+      ['History', '/history'],
       ['Rules', '/rules'],
       ['Admin', '/admin'],
     ]);
     const divider = within(sheet).getByRole('separator');
-    expect(divider.compareDocumentPosition(rows[2] as HTMLElement)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
-    expect(divider.compareDocumentPosition(rows[3] as HTMLElement)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(divider.compareDocumentPosition(rows[3] as HTMLElement)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
+    expect(divider.compareDocumentPosition(rows[4] as HTMLElement)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('puts the My team row last among the pages, above the divider', async () => {
@@ -128,6 +129,7 @@ describe('MoreSheet', () => {
   it.each([
     ['/rosters', 'Rosters'],
     ['/late-row-bets', 'Bets'],
+    ['/history', 'History'],
     ['/rules', 'Rules'],
     ['/admin', 'Admin'],
   ])('marks only the row for %s as the current page', (path, label) => {

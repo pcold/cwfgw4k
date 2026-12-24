@@ -93,14 +93,17 @@ describe('TabBar', () => {
     expect(current.map((tab) => tab.textContent)).toEqual([label]);
   });
 
-  it.each(['/rosters', '/late-row-bets', '/rules', '/admin'])('marks More as the current page on %s', (path) => {
-    renderTabBar(path);
+  it.each(['/rosters', '/late-row-bets', '/history', '/rules', '/admin'])(
+    'marks More as the current page on %s',
+    (path) => {
+      renderTabBar(path);
 
-    const current = tabs().filter((tab) => tab.getAttribute('aria-current') === 'page');
-    expect(current).toEqual([moreTab()]);
-    expect(moreTab()).toHaveClass('font-bold', 'text-on-chrome');
-    expect(indicatorOf(moreTab())).not.toBeNull();
-  });
+      const current = tabs().filter((tab) => tab.getAttribute('aria-current') === 'page');
+      expect(current).toEqual([moreTab()]);
+      expect(moreTab()).toHaveClass('font-bold', 'text-on-chrome');
+      expect(indicatorOf(moreTab())).not.toBeNull();
+    },
+  );
 
   it.each(['/', '/scoreboard'])('leaves More idle on %s', (path) => {
     renderTabBar(path);

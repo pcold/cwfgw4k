@@ -74,6 +74,8 @@ function UploadScheduleSection(): ReactNode {
       setSkippedSummary(result.skipped);
       setPreviewResult(null);
       void queryClient.invalidateQueries({ queryKey: queryKeys.tournaments.root });
+      // A new event is unplayed, so its season is no longer a finished one.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.leagueHistory.root });
     },
   });
 

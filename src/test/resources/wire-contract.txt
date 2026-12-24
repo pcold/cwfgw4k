@@ -206,6 +206,10 @@ com.cwfgw.reports.LeaderboardPlayer [CLASS]
   name: kotlin.String [STRING]
   teamNames: List<kotlin.String> [LIST]
 
+com.cwfgw.reports.LeagueHistory [CLASS]
+  seasons: List<com.cwfgw.reports.SeasonHistory> [LIST]
+  owners: List<com.cwfgw.reports.OwnerCareer> [LIST]
+
 com.cwfgw.reports.LiveLeaderboardEntry [CLASS]
   position: kotlin.Int? [INT]
   scoreToPar: kotlin.Int? [INT]
@@ -214,6 +218,14 @@ com.cwfgw.reports.LiveLeaderboardEntry [CLASS]
   totalStrokes: kotlin.Int? [INT] optional
   scorecards: List<com.cwfgw.tournaments.RoundScorecard> [LIST] optional
   rostered: kotlin.Boolean [BOOLEAN] optional
+
+com.cwfgw.reports.OwnerCareer [CLASS]
+  ownerName: kotlin.String [STRING]
+  seasonsPlayed: kotlin.Int [INT]
+  titles: kotlin.Int [INT]
+  subtotal: java.math.BigDecimal [STRING]
+  sideBets: java.math.BigDecimal [STRING]
+  totalCash: java.math.BigDecimal [STRING]
 
 com.cwfgw.reports.PlayerRankings [CLASS]
   players: List<com.cwfgw.reports.PlayerRankingsRow> [LIST]
@@ -295,6 +307,21 @@ com.cwfgw.reports.ReportTournamentInfo [CLASS]
   status: com.cwfgw.tournaments.TournamentStatus? [STRING]
   payoutMultiplier: java.math.BigDecimal [STRING]
   week: kotlin.String? [STRING]
+
+com.cwfgw.reports.SeasonHistory [CLASS]
+  seasonId: com.cwfgw.seasons.SeasonId [INLINE]
+  name: kotlin.String [STRING]
+  seasonYear: kotlin.Int [INT]
+  standings: List<com.cwfgw.reports.SeasonHistoryTeam> [LIST]
+
+com.cwfgw.reports.SeasonHistoryTeam [CLASS]
+  teamId: com.cwfgw.teams.TeamId [INLINE]
+  teamName: kotlin.String [STRING]
+  ownerName: kotlin.String [STRING]
+  subtotal: java.math.BigDecimal [STRING]
+  sideBets: java.math.BigDecimal [STRING]
+  totalCash: java.math.BigDecimal [STRING]
+  champion: kotlin.Boolean [BOOLEAN]
 
 com.cwfgw.reports.SideBetOutcome [ENUM]
   won

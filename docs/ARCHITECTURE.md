@@ -85,8 +85,8 @@ User (username, role admin | user)
   no PGA id.
 - **Side bets.** Not stored. Derived in the report from the fantasy scores of each team's pick in the season's
   side-bet rounds.
-- **Reports.** Not stored. The weekly report, standings, player rankings and golfer history are assembled
-  from persisted scores on each request, then cached (see [Response cache](#response-cache)).
+- **Reports.** Not stored. The weekly report, standings, player rankings, golfer history and league history are
+  assembled from persisted scores on each request, then cached (see [Response cache](#response-cache)).
 
 ## 3. Conventions
 
@@ -408,6 +408,13 @@ For each side-bet round, every team's pick from that draft round races for the s
 - A side-bet amount of 0, or an empty round list, turns the bets off for the season. A season created without
   rules gets rounds 5–8 written as rows; no rows reads back as no rounds.
 
+### League history
+
+`reports/LeagueHistory.kt` (`LeagueHistoryRoutesSpec`) sums the standings' own totals over a league's finished
+seasons: those with every tournament completed, and at least one. The champion is the team with the most total cash;
+a tie shares the title, and a season nobody won money in has none. Owners are matched by the exact `owner_name`, so a
+name spelled two ways is two owners.
+
 ### Report assembly
 
 Reports (`reports/WeeklyReportService.kt`) read persisted `fantasy_scores` of completed tournaments only, and
@@ -563,9 +570,10 @@ Request and response shapes are the `@Serializable` types in each package's `*Ro
 | GET | `/seasons/{id}/rankings` | Team standings by tournament, optional `through`, `live` with `through` | Public |
 | GET | `/seasons/{id}/player-rankings` | Golfer earnings across the season, optional `through`, `live` with `through` | Public |
 | GET | `/seasons/{id}/golfer/{golferId}/history` | One golfer's finishes and earnings in the season | Public |
+| GET | `/leagues/{leagueId}/history` | Finished seasons' final standings and champions, and each owner's all-time money | Public |
 | GET | `/debug/threads` | JVM thread dump; mounted only when `DEBUG_ENDPOINTS_ENABLED` | Public |
 
-The table is generated from the `get`/`post`/`put`/`delete` calls in `src/main/**/*Routes.kt` (34 under
+The table is generated from the `get`/`post`/`put`/`delete` calls in `src/main/**/*Routes.kt` (35 under
 `/api/v1`, plus `/debug/threads`). A route change updates this table in the same PR.
 
 ## 10. Package Layout
@@ -603,7 +611,7 @@ Neither constructs a service, so a new dependency is wired once.
 
 `src/main/resources/db/migration` holds the Flyway migrations. `detekt-rules/` is the repo's custom detekt
 rule set. The UI lives in `ui/src`, with one folder per screen under `features/` (`admin`, `auth`,
-`lateRowBets`, `leagues`, `myTeam`, `playerRankings`, `rankings`, `rosters`, `rules`, `scoreboard`,
+`history`, `lateRowBets`, `leagues`, `myTeam`, `playerRankings`, `rankings`, `rosters`, `rules`, `scoreboard`,
 `weeklyReport`) and shared code in `shared/`.
 
 ## 11. Deployment
