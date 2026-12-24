@@ -845,7 +845,7 @@ describe('ScoreboardView', () => {
 
     const card = screen.getByRole('heading', { name: 'Leaderboard' }).closest('.bg-surface-card');
     const columns = card?.parentElement;
-    expect(columns).toHaveClass('grid', 'grid-cols-1', 'xl:grid-cols-[minmax(0,5fr)_minmax(min-content,4fr)]');
+    expect(columns).toHaveClass('grid', 'grid-cols-1', 'xl:grid-cols-[minmax(530px,1fr)_minmax(44%,min-content)]');
     expect(columns?.firstElementChild).toContainElement(nth(screen.getAllByRole('table'), 0));
     expect(columns?.lastElementChild).toBe(card);
   });

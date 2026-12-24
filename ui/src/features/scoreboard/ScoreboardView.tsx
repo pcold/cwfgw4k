@@ -59,7 +59,8 @@ const GOLFER_BUTTON_CLASS = `text-ink-secondary hover:underline cursor-pointer b
 const CARD_CELL_CLASS = 'px-3 py-2';
 
 // `grid-cols-1`, not the implicit track, which grows to a table's min-width and scrolls a phone's page sideways.
-const TWO_COLUMN_CLASS = 'grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(min-content,4fr)] xl:items-start';
+const TWO_COLUMN_CLASS =
+  'grid grid-cols-1 gap-6 xl:grid-cols-[minmax(530px,1fr)_minmax(44%,min-content)] xl:items-start';
 
 interface GolferLineProps {
   team: ScoreboardTeam;
