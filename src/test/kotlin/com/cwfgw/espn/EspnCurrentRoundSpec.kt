@@ -101,6 +101,10 @@ class EspnCurrentRoundSpec : FunSpec({
         progressOf(played(round = 1, holes = (10..18) + (1..8))) shouldBe RoundProgress.Playing.of(holesPlayed = 17)
     }
 
+    test("a count from 1 to 17 is a round under way") {
+        listOf(1, 17).forEach { holes -> RoundProgress.Playing.of(holes)?.holesPlayed shouldBe holes }
+    }
+
     test("a round not begun, or with every hole played, is never one under way") {
         listOf(-1, 0, 18, 19).forEach { holes -> withClue(holes) { RoundProgress.Playing.of(holes).shouldBeNull() } }
     }
