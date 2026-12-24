@@ -22,11 +22,11 @@ const HEADING_CLASS =
   'flex flex-wrap justify-between gap-x-3 px-3 py-2.5 rounded bg-header-band text-on-fill ' +
   'font-display text-sm uppercase tracking-wider';
 const CELL_CLASS = `px-3 py-2 ${CARD_ROW_CLASS.plain.cell}`;
-const FIGURE_CLASS = `${CELL_CLASS} text-right tabular-nums`;
+const FIGURE_CLASS = `${CELL_CLASS} text-right tabular-nums whitespace-nowrap`;
 
 const counted = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
-// Each figure keeps to one line: a browser may wrap after a minus sign, which leaves a loss reading as a gain.
+// Every figure is whitespace-nowrap: a browser may wrap after a minus sign, which leaves a loss reading as a gain.
 function CardDetail({ row }: { readonly row: HistoryRow }): ReactElement {
   return (
     <>
