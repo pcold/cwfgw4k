@@ -7,8 +7,6 @@ import com.cwfgw.seasons.SeasonId
 import com.cwfgw.serialization.BigDecimalSerializer
 import com.cwfgw.teams.Team
 import com.cwfgw.teams.TeamId
-import com.cwfgw.tournaments.Tournament
-import com.cwfgw.tournaments.TournamentStatus
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
 import java.math.BigDecimal
@@ -55,9 +53,6 @@ data class OwnerCareer(
     val sideBets: BigDecimal,
     val totalCash: BigDecimal,
 )
-
-internal fun isFinished(tournaments: List<Tournament>): Boolean =
-    tournaments.isNotEmpty() && tournaments.all { it.status == TournamentStatus.Completed }
 
 internal fun toSeasonHistory(
     season: Season,

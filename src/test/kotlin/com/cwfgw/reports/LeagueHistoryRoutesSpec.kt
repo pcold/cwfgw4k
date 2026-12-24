@@ -2,21 +2,21 @@ package com.cwfgw.reports
 
 import com.cwfgw.golfers.GolferId
 import com.cwfgw.leagues.LeagueId
-import com.cwfgw.scoring.FakeScoringRepository
 import com.cwfgw.scoring.FantasyScore
 import com.cwfgw.scoring.FantasyScoreId
-import com.cwfgw.seasons.FakeSeasonRepository
 import com.cwfgw.seasons.Season
 import com.cwfgw.seasons.SeasonId
 import com.cwfgw.seasons.SeasonRules
-import com.cwfgw.teams.FakeTeamRepository
 import com.cwfgw.teams.RosterEntry
 import com.cwfgw.teams.RosterEntryId
 import com.cwfgw.teams.Team
 import com.cwfgw.teams.TeamId
 import com.cwfgw.testing.ApiFixture
 import com.cwfgw.testing.apiTest
-import com.cwfgw.tournaments.FakeTournamentRepository
+import com.cwfgw.testing.seedScores
+import com.cwfgw.testing.seedSeasons
+import com.cwfgw.testing.seedTeams
+import com.cwfgw.testing.seedTournaments
 import com.cwfgw.tournaments.Tournament
 import com.cwfgw.tournaments.TournamentId
 import com.cwfgw.tournaments.TournamentStatus
@@ -156,18 +156,13 @@ private class SeededSeason(
 
 private fun seededWith(vararg seeded: SeededSeason): ApiFixture.() -> Unit =
     {
-        seasonRepository =
-            FakeSeasonRepository(
-                initial = seeded.map(SeededSeason::season),
-                customRules = seeded.associate { it.season.id to it.rules },
-            )
-        tournamentRepository = FakeTournamentRepository(initial = seeded.flatMap(SeededSeason::tournaments))
-        teamRepository =
-            FakeTeamRepository(
-                initialTeams = seeded.flatMap(SeededSeason::teams),
-                initialRoster = seeded.flatMap(SeededSeason::rosters),
-            )
-        scoringRepository = FakeScoringRepository(initialScores = seeded.flatMap(SeededSeason::scores))
+        seedSeasons(
+            *seeded.map(SeededSeason::season).toTypedArray(),
+            customRules = seeded.associate { it.season.id to it.rules },
+        )
+        seedTournaments(*seeded.flatMap(SeededSeason::tournaments).toTypedArray())
+        seedTeams(teams = seeded.flatMap(SeededSeason::teams), roster = seeded.flatMap(SeededSeason::rosters))
+        seedScores(*seeded.flatMap(SeededSeason::scores).toTypedArray())
     }
 
 private suspend fun HttpClient.history(leagueId: LeagueId = LEAGUE_ID): LeagueHistory =

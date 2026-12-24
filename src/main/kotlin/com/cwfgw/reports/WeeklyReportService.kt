@@ -277,7 +277,7 @@ class WeeklyReportService(
             val seasons =
                 seasonRepository.findAll(leagueId = leagueId, seasonYear = null).mapNotNull { season ->
                     val tournaments = tournamentRepository.findAll(TournamentFilter(seasonId = season.id))
-                    if (!isFinished(tournaments)) return@mapNotNull null
+                    if (tournaments.isEmpty() || tournaments.any { it.status in UNFINALIZED }) return@mapNotNull null
                     val teams = teamRepository.findBySeason(season.id)
                     toSeasonHistory(season, teams, baseRankingsIn(season.id, teams, tournaments).baseRankings)
                 }

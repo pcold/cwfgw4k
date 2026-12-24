@@ -85,8 +85,8 @@ User (username, role admin | user)
   no PGA id.
 - **Side bets.** Not stored. Derived in the report from the fantasy scores of each team's pick in the season's
   side-bet rounds.
-- **Reports.** Not stored. The weekly report, standings, player rankings, golfer history and league history are
-  assembled from persisted scores on each request, then cached (see [Response cache](#response-cache)).
+- **Reports.** Not stored. The weekly report, standings, player rankings and golfer and league history are assembled
+  from persisted scores on each request, then cached (see [Response cache](#response-cache)).
 
 ## 3. Conventions
 
