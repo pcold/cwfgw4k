@@ -26,7 +26,7 @@ const FIGURE_CLASS = `${CELL_CLASS} text-right tabular-nums whitespace-nowrap`;
 
 const counted = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
-// Every figure is whitespace-nowrap: a browser may wrap after a minus sign, which leaves a loss reading as a gain.
+// The weekly and bets figures are whitespace-nowrap: a wrap after the minus sign leaves a loss reading as a gain.
 function CardDetail({ row }: { readonly row: HistoryRow }): ReactElement {
   return (
     <>
