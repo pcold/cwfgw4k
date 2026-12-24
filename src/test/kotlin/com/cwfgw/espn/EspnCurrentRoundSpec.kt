@@ -140,6 +140,15 @@ class EspnCurrentRoundSpec : FunSpec({
         progressOf(*rounds, unstarted(round = 4), period = 4, completed = true).shouldBeNull()
     }
 
+    test("a completed event shows no holes played for a playoff entered under the round that was called off") {
+        val rounds = (1..3).map { played(round = it, holes = 1..18) }.toTypedArray()
+        val playoff = played(round = 4, holes = listOf(16, 16, 16))
+
+        progressOf(*rounds, playoff, period = 4, completed = true).shouldBeNull()
+        progressOf(*rounds, played(round = 4, holes = 1..18), period = 4, completed = true) shouldBe
+            RoundProgress.Finished
+    }
+
     test("an event whose status names no round gives no progress") {
         progressOf(played(round = 1, holes = 1..7), period = null).shouldBeNull()
     }

@@ -12,8 +12,8 @@ import kotlinx.serialization.json.JsonClassDiscriminator
 import java.time.Instant
 
 /**
- * How far a golfer is through the event's current round. Null wherever one is carried means the feed does not say:
- * no entry for the round, as after a missed cut, or neither a hole nor a readable tee time.
+ * Null wherever one is carried means there is nothing current to show: no entry for the round, as after a missed cut;
+ * neither a hole nor a readable tee time; strokes without their holes; or a round a completed event never finished.
  */
 @Serializable
 @JsonClassDiscriminator("type")

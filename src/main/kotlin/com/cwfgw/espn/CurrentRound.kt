@@ -28,14 +28,17 @@ internal data class CurrentRound(
     val number: Int = period.coerceIn(1, REGULATION_ROUNDS)
 }
 
-/** A completed event shows no tee time: ESPN leaves them on a final round that was called off. */
+/**
+ * A completed event shows only F. ESPN leaves tee times on a last round that was called off, and enters its playoff
+ * there as a hole or two played.
+ */
 internal fun EspnCompetitorJson.progressIn(
     round: CurrentRound,
     scorecards: List<RoundScorecard>,
 ): RoundProgress? {
     val scorecard = scorecards.firstOrNull { it.round == round.number }
+    if (round.eventCompleted) return scorecard?.progress as? RoundProgress.Finished
     if (scorecard != null) return scorecard.progress
-    if (round.eventCompleted) return null
     return linescores
         .firstOrNull { it.period == round.number }
         ?.takeUnless { it.hasStrokes }

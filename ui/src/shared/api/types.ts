@@ -107,7 +107,7 @@ export interface LiveLeaderboardEntry {
   totalStrokes: number | null;
   /** Empty for a round ESPN sent without its holes, and on a stored row imported before scorecards were saved. */
   scorecards: RoundScorecard[];
-  /** Null on every row but a live one, and there where ESPN sent the golfer no current round to read. */
+  /** Null on every row but a live one, and there where the golfer has no current round to show. */
   currentRound: RoundProgress | null;
   rostered: boolean;
 }
