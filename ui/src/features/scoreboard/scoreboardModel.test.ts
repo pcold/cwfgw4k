@@ -381,7 +381,8 @@ describe('formatThru', () => {
   });
 
   it('shows a dash for a state a newer server sends that this build does not know', () => {
-    const fromNewerServer: RoundProgress = JSON.parse('{"type":"suspended"}');
+    const finished: RoundProgress = { type: 'finished' };
+    const fromNewerServer: RoundProgress = Object.assign(finished, { type: 'suspended' });
 
     expect(formatThru(fromNewerServer)).toBe('—');
   });
