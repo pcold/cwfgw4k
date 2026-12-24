@@ -71,6 +71,12 @@ describe('api client', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/seasons/season-1/report');
   });
 
+  it('leagueHistory() asks for one league, with no query string', async () => {
+    fetchMock.mockResolvedValueOnce(mockJson({ seasons: [], owners: [] }));
+    await api.leagueHistory('lg-1');
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/leagues/lg-1/history');
+  });
+
   it('rankings() builds the query string from live + through tournament', async () => {
     fetchMock.mockImplementation(() => Promise.resolve(mockJson({})));
     await api.rankings('sn-1', false);
