@@ -206,32 +206,32 @@ private class HttpEspnClient(
 ) : EspnClient {
     override suspend fun fetchScoreboard(date: LocalDate): List<EspnTournament> {
         val scoreboardDate = date.format(DateTimeFormatter.BASIC_ISO_DATE)
-        val body = httpClient.fetchEspnBody(url = "$baseUrl?dates=$scoreboardDate", subject = scoreboardDate)
+        val body = fetchBody(url = "$baseUrl?dates=$scoreboardDate", subject = scoreboardDate)
         return parsedOrMalformed(subject = scoreboardDate) { parseScoreboard(body) }
             .map { event -> partnerLookup.identifyPartners(event) }
     }
 
     override suspend fun fetchCalendar(): List<EspnCalendarEntry> {
         val subject = "the calendar request"
-        val body = httpClient.fetchEspnBody(url = baseUrl, subject = subject)
+        val body = fetchBody(url = baseUrl, subject = subject)
         return parsedOrMalformed(subject = subject) { parseCalendar(body) }
     }
+
+    private suspend fun fetchBody(
+        url: String,
+        subject: String,
+    ): String =
+        try {
+            httpClient.get(url).bodyIfOk(subject)
+        } catch (e: IOException) {
+            throw noResponse(subject, e)
+        } catch (e: UnresolvedAddressException) {
+            // A DNS failure is an IllegalArgumentException, not an IOException, so it needs its own arm.
+            throw noResponse(subject, e)
+        }
 }
 
-internal suspend fun HttpClient.fetchEspnBody(
-    url: String,
-    subject: String,
-): String =
-    try {
-        get(url).bodyIfOk(subject)
-    } catch (e: IOException) {
-        throw noResponse(subject, e)
-    } catch (e: UnresolvedAddressException) {
-        // A DNS failure is an IllegalArgumentException, not an IOException, so it needs its own arm.
-        throw noResponse(subject, e)
-    }
-
-private suspend fun HttpResponse.bodyIfOk(subject: String): String {
+internal suspend fun HttpResponse.bodyIfOk(subject: String): String {
     if (status != HttpStatusCode.OK) {
         throw EspnUpstreamException(status = status.value, message = "ESPN returned ${status.value} for $subject")
     }
@@ -249,7 +249,7 @@ private fun noResponse(
     )
 
 // Not IllegalArgumentException, SerializationException's supertype: that would report a bug of ours as ESPN's.
-internal inline fun <T> parsedOrMalformed(
+private inline fun <T> parsedOrMalformed(
     subject: String,
     parse: () -> T,
 ): T =
@@ -432,13 +432,6 @@ private fun parseEvent(event: EspnEventJson): EspnTournament {
 
 internal const val TEAM_PAIR_KEY_PREFIX: String = "team:"
 
-internal fun pairKeyOf(teamId: String): String = "$TEAM_PAIR_KEY_PREFIX$teamId"
-
-internal fun partnerSlotId(
-    pairKey: String,
-    slot: Int,
-): String = "$pairKey:$slot"
-
 /**
  * Expand one ESPN competitor entry into one or more leaderboard rows. Team
  * entries (`type == "team"`, or names containing "/") become one row per
@@ -479,18 +472,13 @@ private fun parseCompetitor(
     val isTeamEntry = json.type == "team" || displayName.contains("/")
     if (!isTeamEntry) return listOf(entry)
 
-    val pairKey = pairKeyOf(entryId)
+    val pairKey = "$TEAM_PAIR_KEY_PREFIX$entryId"
     return displayName
         .split("/")
         .map(String::trim)
         .filter { it.isNotEmpty() }
         .mapIndexed { partnerIdx, partnerName ->
-            entry.copy(
-                espnId = partnerSlotId(pairKey, partnerIdx),
-                name = partnerName,
-                isTeamPartner = true,
-                pairKey = pairKey,
-            )
+            entry.copy(espnId = "$pairKey:$partnerIdx", name = partnerName, isTeamPartner = true, pairKey = pairKey)
         }
 }
 

@@ -189,7 +189,7 @@ class EspnService(
         val views =
             tx.read {
                 val context = buildMatchingContextIn(tournament.seasonId, tournamentId)
-                val located = event.competitors.map { it to context.locateExistingGolfer(it) }
+                val located = context.locateField(event.competitors)
                 val sameDay = findUnfinalizedIn(tournament.seasonId, startsOn = tournament.startDate)
                 val siblings =
                     findSiblingImports(tournament, event, events, sameDay)
@@ -253,8 +253,7 @@ class EspnService(
     context(ctx: TransactionContext)
     private fun locateEventIn(import: EventImport): MatchedEvent {
         val context = buildMatchingContextIn(import.tournament.seasonId, import.tournament.id)
-        val located = import.event.competitors.map { it to context.locateExistingGolfer(it) }
-        return MatchedEvent(import = import, matches = located, context = context)
+        return MatchedEvent(import, matches = context.locateField(import.event.competitors), context = context)
     }
 
     context(ctx: TransactionContext)
@@ -509,6 +508,40 @@ private data class MatchingContext(
         names.golfers.mapNotNull { golfer -> golfer.pgaPlayerId?.let { it to golfer } }.toMap()
 }
 
+/**
+ * Whole field at once: a bare surname can't take a golfer the event names elsewhere by id, full name or link, or one
+ * team's result would overwrite another's.
+ */
+private fun MatchingContext.locateField(competitors: List<EspnCompetitor>): LocatedField {
+    val field = swappingLinkedPartners(competitors)
+    val (bareSurnames, named) = field.partition { it.hasSyntheticId && it.overrideKey !in overrides }
+    if (bareSurnames.isEmpty()) return field.map { it to locateExistingGolfer(it) }
+    val claimedIds = named.flatMap { locateExistingGolfer(it).claimedRows }.map(Golfer::id).toSet()
+    val unclaimed = copy(names = GolferNameIndex(names.golfers.filter { it.id !in claimedIds }))
+    return field.map { it to (if (it in bareSurnames) unclaimed else this).locateExistingGolfer(it) }
+}
+
+/**
+ * A link made while both rows read "Fitzpatrick" may sit on the slot the brother now fills. Partners share a score,
+ * so the two trade places rather than both being credited to the linked golfer.
+ */
+private fun MatchingContext.swappingLinkedPartners(competitors: List<EspnCompetitor>): List<EspnCompetitor> {
+    val identifiedByTeam = competitors.filter { it.partnerSlotId != null }.groupBy { it.pairKey }
+    return competitors.map { partner ->
+        val teammate = identifiedByTeam[partner.pairKey].orEmpty().singleOrNull { it != partner }
+        val isSwapped = teammate != null && (isLinkedTo(partner, teammate) || isLinkedTo(teammate, partner))
+        if (isSwapped) partner.copy(espnId = teammate.espnId, name = teammate.name) else partner
+    }
+}
+
+private fun MatchingContext.isLinkedTo(
+    partner: EspnCompetitor,
+    teammate: EspnCompetitor,
+): Boolean {
+    val linkedId = overrides[partner.overrideKey] ?: return false
+    return teammate.overrideKey !in overrides && locateExistingGolfer(teammate).creditedGolfer?.id == linkedId
+}
+
 private fun MatchingContext.locateExistingGolfer(competitor: EspnCompetitor): CompetitorMatch {
     // Manual override wins. Lets an admin disambiguate ESPN partner rows
     // (last-name only) when multiple rostered golfers share the surname.
@@ -551,12 +584,12 @@ private fun MatchedEvent.warningsFor(placements: List<Placement>): EspnImportWar
         createdGolfers = created.filter { it.id !in twinIds },
         unmatchedCompetitors =
             unplaced.filter { it.match !is CompetitorMatch.Withheld }
-                .map { UnmatchedCompetitor(espnCompetitorId = it.competitor.espnId, name = it.competitor.name) },
+                .map { UnmatchedCompetitor(espnCompetitorId = it.competitor.overrideKey, name = it.competitor.name) },
         contestedCompetitors =
             unplaced.mapNotNull { placement ->
                 (placement.match as? CompetitorMatch.Withheld)?.let { withheld ->
                     ContestedCompetitor(
-                        espnCompetitorId = placement.competitor.espnId,
+                        espnCompetitorId = placement.competitor.overrideKey,
                         name = placement.competitor.name,
                         candidates = withheld.candidates,
                     )
@@ -765,9 +798,9 @@ internal fun buildLivePreviewForEvent(
     val multiplier = tournament.payoutMultiplier
     val isTeamEvent = event.isTeamEvent
 
-    val located = event.competitors.map { it to ctx.match(it, tournament.id) }
+    val located = ctx.matchingFor(tournament.id).locateField(event.competitors)
     val siblingFields =
-        siblings.map { sibling -> sibling.event.competitors.map { it to ctx.match(it, sibling.tournament.id) } }
+        siblings.map { sibling -> ctx.matchingFor(sibling.tournament.id).locateField(sibling.event.competitors) }
     // Settled whole before the split, as finalize settles it, so an unstarted claimant still withholds a guess.
     val credited =
         located.settledBeside(siblingFields).map { (competitor, match) -> competitor to match.creditedGolfer }
@@ -874,8 +907,6 @@ internal data class LivePreviewContext(
     val teams: List<Team>,
     val rosters: List<RosterEntry>,
     val rules: SeasonRules,
-    val golferById: Map<GolferId, Golfer>,
-    val golferByEspnId: Map<String, Golfer>,
     val golferNames: GolferNameIndex,
     val rosteredGolferIds: Set<GolferId>,
     val rostersByTeam: Map<TeamId, List<RosterEntry>>,
@@ -897,8 +928,6 @@ internal data class LivePreviewContext(
                 teams = teams,
                 rosters = rosters,
                 rules = rules,
-                golferById = allGolfers.associateBy { it.id },
-                golferByEspnId = allGolfers.mapNotNull { golfer -> golfer.pgaPlayerId?.let { it to golfer } }.toMap(),
                 golferNames = GolferNameIndex(allGolfers),
                 rosteredGolferIds = rosters.map { it.golferId }.toSet(),
                 rostersByTeam = rosters.groupBy { it.teamId },
@@ -912,15 +941,8 @@ internal data class LivePreviewContext(
     }
 }
 
-private fun LivePreviewContext.match(
-    competitor: EspnCompetitor,
-    tournamentId: TournamentId,
-): CompetitorMatch {
-    val override = overridesByTournament[tournamentId]?.get(competitor.overrideKey)
-    if (override != null) golferById[override]?.let { return CompetitorMatch.Credited(it) }
-    if (!competitor.hasSyntheticId) golferByEspnId[competitor.espnId]?.let { return CompetitorMatch.Credited(it) }
-    return resolveByName(competitor, golferNames, rosteredGolferIds)
-}
+private fun LivePreviewContext.matchingFor(tournamentId: TournamentId): MatchingContext =
+    MatchingContext(golferNames, rosteredGolferIds, overridesByTournament[tournamentId].orEmpty())
 
 /** The whole field: [placed] by position, then [unstarted] unplaced, in ESPN's order. */
 private fun buildLivePreviewLeaderboard(

@@ -10,6 +10,7 @@ import com.cwfgw.testing.ZURICH_ESPN_ID
 import com.cwfgw.testing.ZURICH_TEAM_COUNT
 import com.cwfgw.testing.orFail
 import com.cwfgw.testing.postgresHarness
+import com.cwfgw.testing.rosterPath
 import com.cwfgw.testing.seedTournament
 import com.cwfgw.testing.testEspnService
 import com.cwfgw.tournamentLinks.TournamentLinkRepository
@@ -24,6 +25,9 @@ import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpStatusCode
 
 private const val MATT_FITZPATRICK = "9037"
+private const val ALEX_FITZPATRICK = "4364865"
+private const val FITZPATRICKS = "team:132535"
+private const val TOM_KIM = "4602673"
 private const val TOM_KIM_SLOT = "team:132528:1"
 
 /** Real Postgres, because a surname-only golfer is a row the import inserts and the unique ESPN id is a constraint. */
@@ -117,7 +121,7 @@ class EspnPartnerMatchingSpec : FunSpec({
         test("a manual link on a partner's slot outranks every match when the core API $state") {
             val tournament = seededZurich()
             val linked = golfer("Joohyung", "Kim")
-            golfer("Tom", "Kim", espnId = "4602673")
+            golfer("Tom", "Kim", espnId = TOM_KIM)
             tx.update { links.upsert(tournament.id, TOM_KIM_SLOT, linked.id) }
 
             val listing = serviceOver(zurich).listCompetitorsForLinking(tournament.id).orFail()
@@ -129,6 +133,59 @@ class EspnPartnerMatchingSpec : FunSpec({
             creditedGolfers(tournament).filter { (pairKey, _) -> pairKey == "team:132528" }
                 .map { (_, golfer) -> golfer.id }.contains(linked.id) shouldBe true
         }
+    }
+
+    listOf("$FITZPATRICKS:0", "$FITZPATRICKS:1").forEach { slot ->
+        listOf(MATT_FITZPATRICK, ALEX_FITZPATRICK).forEach { linkedId ->
+            test("a link from $slot to athlete $linkedId leaves the brother his own result") {
+                val tournament = seededZurich()
+                val brothers =
+                    listOf(
+                        golfer("Matt", "Fitzpatrick", espnId = MATT_FITZPATRICK),
+                        golfer("Alex", "Fitzpatrick", espnId = ALEX_FITZPATRICK),
+                    )
+                val linked = brothers.single { it.pgaPlayerId == linkedId }
+                tx.update { links.upsert(tournament.id, slot, linked.id) }
+                val zurich = RecordedZurich()
+
+                val listing = serviceOver(zurich).listCompetitorsForLinking(tournament.id).orFail()
+                import(zurich, tournament)
+
+                val rows = listing.competitors.filter { it.espnCompetitorId.startsWith(FITZPATRICKS) }
+                rows.single { it.espnCompetitorId == slot }.linkedGolfer?.id shouldBe linked.id
+                rows.mapNotNull { it.linkedGolfer?.id } shouldContainExactlyInAnyOrder brothers.map { it.id }
+                creditedGolfers(tournament).filter { (pairKey, _) -> pairKey == FITZPATRICKS }
+                    .map { (_, golfer) -> golfer.id } shouldContainExactlyInAnyOrder brothers.map { it.id }
+            }
+        }
+    }
+
+    test("a team that fell back to surnames never takes a golfer ESPN identified on another team") {
+        val zurich = RecordedZurich()
+        zurich.fault = { path ->
+            if (path == rosterPath("132543")) respondError(HttpStatusCode.ServiceUnavailable) else null
+        }
+        val tournament = seededZurich()
+        val tomKim = golfer("Tom", "Kim", espnId = TOM_KIM)
+
+        val warnings = import(zurich, tournament)
+
+        creditedGolfers(tournament).filter { (_, golfer) -> golfer.id == tomKim.id }
+            .map { (pairKey, _) -> pairKey } shouldBe listOf("team:132528")
+        warnings.surnameMatchedPartners shouldBe listOf("Palmer", "Kim")
+    }
+
+    test("a contested partner is reported under the id its link is stored by") {
+        val zurich = RecordedZurich()
+        val tournament = seededZurich()
+        golfer("Danny", "Brown")
+
+        val contested = import(zurich, tournament).contestedCompetitors
+
+        contested.map { it.name } shouldContainExactlyInAnyOrder listOf("Daniel Brown", "Blades Brown")
+        contested.map { it.espnCompetitorId } shouldContainExactlyInAnyOrder
+            zurich.fetch().competitors.filter { it.name in setOf("Daniel Brown", "Blades Brown") }
+                .map { it.overrideKey }
     }
 
     test("with the core API down, an import still writes results by surname and warns of each partner") {
