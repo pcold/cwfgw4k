@@ -388,6 +388,18 @@ reopened_comment_heading="$(replace_section "${filled}" "Verification" $'Ran tes
 expect_out 1 "a comment reopened on its closing line hides Review" "section 'Review' is missing." \
     run_check "${reopened_comment_heading}"
 
+table_then_dashes="$(replace_section "${filled}" "Verification" $'| Check | Result |\n|---|---|\n| gradle check | passed |\n---')"
+expect_out 0 "dashes after a table do not turn it into a heading" "Pull request body sections OK." \
+    run_check "${table_then_dashes}"
+
+table_then_item_fence="$(replace_section "${filled}" "Verification" $'| Check |\n|---|\n| gradle |\n2. ```\n   cmd\n   ```')"
+expect_out 0 "a 2. marker after a table starts a list" "Pull request body sections OK." \
+    run_check "${table_then_item_fence}"
+
+mismatched_table="$(replace_section "${filled}" "Verification" $'Ran a \\\\| b\n--|--\n---')"
+expect_out 1 "dashes under rows with unequal cell counts make a heading" "section 'Verification' is empty." \
+    run_check "${mismatched_table}"
+
 info_closer=$'## Why\n\nReason.\n\n## What changed\n\nChanged.\n\n## Scope\n\n```\n```not-a-close\n## Blast Radius\n\nLooks filled.\n\n## Verification\n\nRan.\n\n## Review\n\nLooked.\n```\n\n## Blast Radius\n\n## Verification\n\n## Review\n'
 expect_out 1 "an info-string fence closer does not fill later sections" "section 'Blast Radius' is empty." \
     run_check "${info_closer}"

@@ -85,6 +85,13 @@ function is_thematic_break(text) {
     gsub(/ /, "", text)
     return text ~ /^(\*\*\*+|---+|___+)$/
 }
+function cell_count(text) {
+    gsub(/\\\|/, "", text); sub(/^ *\|/, "", text); sub(/\| *$/, "", text)
+    return gsub(/\|/, "", text) + 1
+}
+function is_table_delimiter(text) {
+    return text ~ /^\|? *:?-+:? *(\| *:?-+:? *)*\|?$/ && cell_count(text) == cell_count(last_text)
+}
 function content_offset(text, in_paragraph,    marker, spaces) {
     if (!match(text, /^([-+*]|[0-9]+[.)])/) || RLENGTH > 10) return 0
     marker = RLENGTH
@@ -109,7 +116,7 @@ function read_line(line,    in_paragraph, start, rest, level, leaf, offset, titl
     start = matched > 0 ? content_start[matched] : 0
     rest = substr(line, start + 1)
 
-    if (open_leaf != "" && open_leaf != "paragraph") {
+    if (open_leaf ~ /^(fence|raw|tag|comment)$/) {
         emit(open_leaf == "comment" ? outside_comments(rest, 1) : line)
         if (leaf_closes(rest)) open_leaf = ""
         return
@@ -146,11 +153,14 @@ function read_line(line,    in_paragraph, start, rest, level, leaf, offset, titl
         rest = substr(line, start + 1)
         if (rest == "") { empty_item = 1; emit(line); return }
     }
+    if (in_paragraph && leading_spaces(rest) < 4 && is_table_delimiter(rest)) start_block("table")
+    if (open_leaf == "table" && leading_spaces(rest) < 4) { emit(line); return }
     if (open_leaf != "paragraph") {
         start_block(leading_spaces(rest) < 4 ? "paragraph" : "")
         if (open_leaf == "") { emit(line); return }
     }
     paragraph[++paragraph_lines] = line
+    last_text = rest
 }
 {
     line = expand_tabs($0); sub(/[[:space:]]+$/, "", line)
