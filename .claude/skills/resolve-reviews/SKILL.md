@@ -79,14 +79,14 @@ from any checkout:
 
 ```sh
 # Inline review-thread comments (anchored to lines):
-gh api repos/{owner}/{repo}/pulls/<N>/comments \
-  --jq '.[] | "[\(.user.login)] \(.path):\(.line // .original_line): \(.body)"'
+gh api --paginate repos/{owner}/{repo}/pulls/<N>/comments \
+  --jq '.[] | "[\(.user.login) \(.author_association)] \(.path):\(.line // .original_line): \(.body)"'
 
 # Top-level PR comments + any bot-review summary:
-gh pr view <N> --json comments --jq '.comments[] | "[\(.author.login)]: \(.body)"'
+gh pr view <N> --json comments --jq '.comments[] | "[\(.author.login) \(.authorAssociation)]: \(.body)"'
 
 # Formal reviews (approve / request-changes bodies):
-gh pr view <N> --json reviews --jq '.reviews[] | "[\(.author.login)/\(.state)]: \(.body)"'
+gh pr view <N> --json reviews --jq '.reviews[] | "[\(.author.login) \(.authorAssociation)/\(.state)]: \(.body)"'
 ```
 
 Triage each item into **must-fix** (defects, MUST-rule violations — a false or

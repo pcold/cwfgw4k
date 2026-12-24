@@ -36,9 +36,11 @@ If the checkout is not already on the ticket's branch, get onto it:
 - When the ticket has no branch yet, create a worktree for it with
   `bin/ticket-worktree`. It branches from the latest `origin/main` and takes
   the branch name that Linear gives the issue.
-- When the branch is already pushed, check it out as step 3 of
-  [`resolve-reviews`](skills/resolve-reviews/SKILL.md) says. The script would
-  start it again from `main`, without its commits.
+- When the branch already exists, do not use the script. It branches from
+  `main`, so it either fails or leaves out the branch's commits. Find the
+  branch's worktree with `git worktree list` and work there. If it has none,
+  run `git fetch origin`, then `git worktree add ../cwf-<num> <branch>`. If the
+  branch is pushed, run `git pull --ff-only` before you edit.
 
 Never push to `main`. Never amend a commit. After the first push, only add
 commits: never rebase, and never force-push. Merge the base branch in only
@@ -47,7 +49,8 @@ when GitHub shows that the pull request conflicts with it.
 ## Review steps
 
 Before the first push, run these on the branch diff, in this order. A fix round
-repeats only what step 5 of `resolve-reviews` names.
+repeats only what step 5 of
+[`resolve-reviews`](skills/resolve-reviews/SKILL.md) names.
 
 1. Delete every comment that restates the code. The cover-the-comment test in
    the style guide decides which ones do.
