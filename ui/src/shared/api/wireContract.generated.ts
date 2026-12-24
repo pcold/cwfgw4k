@@ -24,6 +24,7 @@ import type {
   DataHealthGolfer,
   DataHealthReport,
   EspnImportWarnings,
+  EventZone,
   FinalizedTournament,
   Golfer,
   GolferAssignment,
@@ -58,6 +59,7 @@ import type {
   RosterTeam,
   RosteredSurnameTwin,
   RosteredTwinGroup,
+  RoundProgress,
   RoundScorecard,
   Season,
   SeasonImportResult,
@@ -354,6 +356,7 @@ export interface WireContract extends Record<string, true> {
     | 'roundScores'
     | 'totalStrokes'
     | 'scorecards'
+    | 'currentRound'
     | 'rostered'
   >;
   'com.cwfgw.reports.PlayerRankings': ExactFields<
@@ -637,6 +640,21 @@ export interface WireContract extends Record<string, true> {
     | 'type'
     | 'tournamentId'
   >;
+  'com.cwfgw.tournaments.EventZone': ExactValues<
+    EventZone,
+    | 'America/New_York'
+    | 'America/Chicago'
+    | 'America/Denver'
+    | 'America/Phoenix'
+    | 'America/Los_Angeles'
+    | 'Pacific/Honolulu'
+    | 'America/Puerto_Rico'
+    | 'Atlantic/Bermuda'
+    | 'America/Mazatlan'
+    | 'America/Bahia_Banderas'
+    | 'Europe/London'
+    | 'Asia/Tokyo'
+  >;
   'com.cwfgw.tournaments.FinalizedTournament': ExactFields<
     FinalizedTournament,
     | 'tournament'
@@ -648,6 +666,27 @@ export interface WireContract extends Record<string, true> {
     | 'par'
     | 'strokes'
     | 'toPar'
+  >;
+  'com.cwfgw.tournaments.RoundProgress': ExactValues<
+    RoundProgress['type'],
+    | 'finished'
+    | 'not_started'
+    | 'playing'
+  >;
+  'com.cwfgw.tournaments.RoundProgress#finished': ExactFields<
+    Extract<RoundProgress, { type: 'finished' }>,
+    | 'type'
+  >;
+  'com.cwfgw.tournaments.RoundProgress#not_started': ExactFields<
+    Extract<RoundProgress, { type: 'not_started' }>,
+    | 'type'
+    | 'teeTime'
+    | 'zone'
+  >;
+  'com.cwfgw.tournaments.RoundProgress#playing': ExactFields<
+    Extract<RoundProgress, { type: 'playing' }>,
+    | 'type'
+    | 'holesPlayed'
   >;
   'com.cwfgw.tournaments.RoundScorecard': ExactFields<
     RoundScorecard,

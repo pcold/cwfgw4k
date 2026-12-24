@@ -680,7 +680,16 @@ class ReportRoutesSpec : FunSpec({
                 )
             rows.map { it.keys }.distinct() shouldContainExactly
                 listOf(
-                    setOf("position", "scoreToPar", "players", "roundScores", "totalStrokes", "scorecards", "rostered"),
+                    setOf(
+                        "position",
+                        "scoreToPar",
+                        "players",
+                        "roundScores",
+                        "totalStrokes",
+                        "scorecards",
+                        "currentRound",
+                        "rostered",
+                    ),
                 )
         }
     }

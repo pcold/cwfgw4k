@@ -2,7 +2,7 @@ package com.cwfgw.tournaments
 
 import kotlinx.serialization.Serializable
 
-private const val HOLES_PER_ROUND = 18
+internal const val HOLES_PER_ROUND = 18
 
 private const val LAST_FRONT_NINE_HOLE = 9
 
@@ -33,6 +33,13 @@ data class RoundScorecard private constructor(
     val frontPar: Int? = holes.filter { it.hole <= LAST_FRONT_NINE_HOLE }.parOfEveryHole()
     val backPar: Int? = holes.filter { it.hole > LAST_FRONT_NINE_HOLE }.parOfEveryHole()
     val totalPar: Int? = holes.parOfEveryHole()
+
+    // A getter, so it stays off the wire: a stored round's progress is history, not a live fact.
+    internal val progress: RoundProgress?
+        get() {
+            val holesPlayed = holes.count { it.strokes != null }
+            return if (holesPlayed == HOLES_PER_ROUND) RoundProgress.Finished else RoundProgress.Playing.of(holesPlayed)
+        }
 
     companion object {
         /**

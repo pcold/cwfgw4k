@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import type { ReportCell, ReportTeamColumn, ReportTournamentInfo, WeeklyReport } from '@/shared/api/types';
+import type {
+  EventZone,
+  ReportCell,
+  ReportTeamColumn,
+  ReportTournamentInfo,
+  RoundProgress,
+  WeeklyReport,
+} from '@/shared/api/types';
 import { nth } from '@/shared/test/nth';
 import { makeLeaderboardEntry, makeWonLostTotals } from '@/shared/test/fixtures';
 import {
   formatScoreToPar,
+  formatThru,
   hasPlayerOn,
   hasUndraftedPlayer,
   leaderboardRoundLine,
@@ -14,6 +22,7 @@ import {
   scoreboardPhase,
   scoreboardSubtitle,
   scoreboardTeams,
+  thruLine,
 } from './scoreboardModel';
 
 function row(overrides: Partial<ReportCell> = {}): ReportCell {
@@ -345,5 +354,47 @@ describe('scoreboardSubtitle', () => {
   });
   it('leaves out a missing name and marks a missing week', () => {
     expect(scoreboardSubtitle({ ...tournament, name: null, week: null })).toBe('Week ?');
+  });
+});
+
+describe('formatThru', () => {
+  function teeTimeAt(teeTime: string, zone: EventZone): string {
+    return formatThru({ type: 'not_started', teeTime, zone });
+  }
+
+  it("prints a tee time in the event's own zone, under that zone's short label", () => {
+    expect(teeTimeAt('2026-02-12T16:42:00Z', 'America/Los_Angeles')).toMatch(/^8:42\sAM PT$/);
+    expect(teeTimeAt('2026-03-12T11:10:00Z', 'America/New_York')).toMatch(/^7:10\sAM ET$/);
+    expect(teeTimeAt('2026-07-16T05:35:00Z', 'Europe/London')).toMatch(/^6:35\sAM BST$/);
+    expect(teeTimeAt('2026-10-08T00:15:00Z', 'Asia/Tokyo')).toMatch(/^9:15\sAM JST$/);
+  });
+
+  it('keeps the label through daylight saving where the US moves its clocks, and the hour where Phoenix does not', () => {
+    expect(teeTimeAt('2026-06-18T14:42:00Z', 'America/Los_Angeles')).toMatch(/^7:42\sAM PT$/);
+    expect(teeTimeAt('2026-06-18T14:42:00Z', 'America/Phoenix')).toMatch(/^7:42\sAM MST$/);
+  });
+
+  it('prints the holes played during a round, F after it, and a dash with no round to read', () => {
+    expect(formatThru({ type: 'playing', holesPlayed: 7 })).toBe('7');
+    expect(formatThru({ type: 'finished' })).toBe('F');
+    expect(formatThru(null)).toBe('—');
+  });
+
+  it('shows a dash for a state a newer server sends that this build does not know', () => {
+    const finished: RoundProgress = { type: 'finished' };
+    const fromNewerServer: RoundProgress = Object.assign(finished, { type: 'suspended' });
+
+    expect(formatThru(fromNewerServer)).toBe('—');
+  });
+});
+
+describe('thruLine', () => {
+  it('says what a count is, leaves a tee time and F alone, and is absent with no round to read', () => {
+    expect(thruLine({ type: 'playing', holesPlayed: 7 })).toBe('Thru 7');
+    expect(thruLine({ type: 'finished' })).toBe('F');
+    expect(thruLine({ type: 'not_started', teeTime: '2026-02-12T16:42:00Z', zone: 'America/Los_Angeles' })).toMatch(
+      /^8:42\sAM PT$/,
+    );
+    expect(thruLine(null)).toBeNull();
   });
 });

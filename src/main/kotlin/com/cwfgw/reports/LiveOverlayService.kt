@@ -514,6 +514,7 @@ internal fun buildLiveLeaderboard(leaderboard: List<PreviewLeaderboardEntry>): L
                 roundScores = slot.lead.roundScores,
                 totalStrokes = slot.lead.totalStrokes,
                 scorecards = slot.lead.scorecards,
+                currentRound = slot.lead.currentRound,
             )
         }
 

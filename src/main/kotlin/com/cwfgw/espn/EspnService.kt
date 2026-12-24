@@ -941,6 +941,7 @@ private fun buildLivePreviewLeaderboard(
             roundScores = competitor.roundScores,
             totalStrokes = competitor.totalStrokes,
             scorecards = competitor.scorecards,
+            currentRound = competitor.currentRound,
         )
     return placed.sortedBy { (competitor, _) -> competitor.position }
         .map { (competitor, golfer) -> entry(competitor, golfer, competitor.position, competitor.scoreToPar) } +

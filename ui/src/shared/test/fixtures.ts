@@ -80,6 +80,7 @@ export function makeLeaderboardEntry(overrides: Partial<LiveLeaderboardEntry> = 
     roundScores: [],
     totalStrokes: null,
     scorecards: [],
+    currentRound: null,
     rostered: players.some((player) => player.teamNames.length > 0),
     ...overrides,
     players,
