@@ -12,8 +12,9 @@ import kotlinx.serialization.json.JsonClassDiscriminator
 import java.time.Instant
 
 /**
- * Null wherever one is carried means there is nothing current to show: no entry for the round, as after a missed cut;
- * neither a hole nor a readable tee time; strokes without their holes; or a round a completed event never finished.
+ * Discriminated on the wire by `type`. Null wherever one is carried means there is nothing current to show: no entry
+ * for the round, as after a missed cut; neither a hole nor a readable tee time; strokes without their holes; or a round
+ * a completed event never finished.
  */
 @Serializable
 @JsonClassDiscriminator("type")
@@ -27,11 +28,14 @@ sealed interface RoundProgress {
     ) : RoundProgress
 
     /** [holesPlayed] is a count and not the last hole's number, since a round can begin on the tenth tee. */
+    @ConsistentCopyVisibility
     @Serializable
     @SerialName("playing")
-    data class Playing(val holesPlayed: Int) : RoundProgress {
-        init {
-            require(holesPlayed in 1 until HOLES_PER_ROUND) { "$holesPlayed holes is not a round under way" }
+    data class Playing private constructor(val holesPlayed: Int) : RoundProgress {
+        companion object {
+            /** Null for a round not begun, or finished. */
+            fun of(holesPlayed: Int): Playing? =
+                if (holesPlayed in 1 until HOLES_PER_ROUND) Playing(holesPlayed) else null
         }
     }
 

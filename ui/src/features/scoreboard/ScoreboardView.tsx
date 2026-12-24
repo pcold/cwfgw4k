@@ -20,7 +20,6 @@ import {
   formatScoreToPar,
   formatThru,
   hasPlayerOn,
-  hasRoundProgress,
   hasUndraftedPlayer,
   leaderboardRoundLine,
   leaderboardTeamChips,
@@ -573,7 +572,7 @@ function LeaderboardCard({ leaderboard, tournamentName, myTeamName, selectionKey
         entries={filteredLeaderboard}
         listKey={listKey}
         myTeamName={myTeamName}
-        showThru={hasRoundProgress(leaderboard)}
+        showThru={leaderboard.some((entry) => entry.currentRound !== null)}
         teamFilter={teamFilter}
         onTeamFilterChange={setTeamFilter}
         teamOptions={[{ value: ALL, label: 'Team' }, ...teamChoices]}

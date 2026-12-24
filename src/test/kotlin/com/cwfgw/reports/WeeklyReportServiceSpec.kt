@@ -1670,7 +1670,7 @@ class WeeklyReportServiceSpec : FunSpec({
     }
 
     test("getReport with live=true sends each leaderboard row its golfer's progress, teed off or not") {
-        val playing = RoundProgress.Playing(holesPlayed = 7)
+        val playing = RoundProgress.Playing.of(holesPlayed = 7)
         val notStarted =
             RoundProgress.NotStarted(teeTime = Instant.parse("2026-04-09T17:10:00Z"), zone = EventZone.Eastern)
         val fixture =

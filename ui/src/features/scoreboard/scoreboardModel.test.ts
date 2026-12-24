@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { EventZone, ReportCell, ReportTeamColumn, ReportTournamentInfo, WeeklyReport } from '@/shared/api/types';
+import type {
+  EventZone,
+  ReportCell,
+  ReportTeamColumn,
+  ReportTournamentInfo,
+  RoundProgress,
+  WeeklyReport,
+} from '@/shared/api/types';
 import { nth } from '@/shared/test/nth';
 import { makeLeaderboardEntry, makeWonLostTotals } from '@/shared/test/fixtures';
 import {
@@ -371,6 +378,12 @@ describe('formatThru', () => {
     expect(formatThru({ type: 'playing', holesPlayed: 7 })).toBe('7');
     expect(formatThru({ type: 'finished' })).toBe('F');
     expect(formatThru(null)).toBe('—');
+  });
+
+  it('shows a dash for a state a newer server sends that this build does not know', () => {
+    const fromNewerServer: RoundProgress = JSON.parse('{"type":"suspended"}');
+
+    expect(formatThru(fromNewerServer)).toBe('—');
   });
 });
 

@@ -152,7 +152,9 @@ export function formatThru(progress: RoundProgress | null): string {
     case 'finished':
       return 'F';
     default:
-      return progress satisfies never;
+      // Not the bare value: a tab left open across a deploy can be sent a state it doesn't know, and would crash on it.
+      progress satisfies never;
+      return '—';
   }
 }
 
@@ -160,10 +162,6 @@ export function formatThru(progress: RoundProgress | null): string {
 export function thruLine(progress: RoundProgress | null): string | null {
   if (progress === null) return null;
   return progress.type === 'playing' ? `Thru ${formatThru(progress)}` : formatThru(progress);
-}
-
-export function hasRoundProgress(leaderboard: readonly LiveLeaderboardEntry[]): boolean {
-  return leaderboard.some((entry) => entry.currentRound !== null);
 }
 
 const ROUND_SEPARATOR = ' · ';

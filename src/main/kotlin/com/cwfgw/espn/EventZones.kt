@@ -39,10 +39,8 @@ private val ZONE_BY_EVENT_NAME: Map<String, EventZone> =
 /** For an event that moves each year, whose name would carry one year's zone into the next. */
 private val ZONE_BY_ESPN_EVENT_ID: Map<String, EventZone> =
     mapOf(
-        // 2027 PGA Championship, Frisco
-        "401916390" to EventZone.Central,
-        // 2027 U.S. Open, Pebble Beach
-        "401916394" to EventZone.Pacific,
+        "401916390" to EventZone.Central, // 2027 PGA Championship, Frisco
+        "401916394" to EventZone.Pacific, // 2027 U.S. Open, Pebble Beach
     )
 
 internal fun eventZone(

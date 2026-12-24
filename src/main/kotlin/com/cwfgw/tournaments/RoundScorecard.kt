@@ -35,10 +35,10 @@ data class RoundScorecard private constructor(
     val totalPar: Int? = holes.parOfEveryHole()
 
     // A getter, so it stays off the wire: a stored round's progress is history, not a live fact.
-    internal val progress: RoundProgress
+    internal val progress: RoundProgress?
         get() {
             val holesPlayed = holes.count { it.strokes != null }
-            return if (holesPlayed == HOLES_PER_ROUND) RoundProgress.Finished else RoundProgress.Playing(holesPlayed)
+            return if (holesPlayed == HOLES_PER_ROUND) RoundProgress.Finished else RoundProgress.Playing.of(holesPlayed)
         }
 
     companion object {

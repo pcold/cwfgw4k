@@ -96,9 +96,13 @@ class EspnCurrentRoundSpec : FunSpec({
     }
 
     test("a partial round counts its holes played, from either tee") {
-        progressOf(played(round = 1, holes = 1..7)) shouldBe RoundProgress.Playing(holesPlayed = 7)
-        progressOf(played(round = 1, holes = 10..12)) shouldBe RoundProgress.Playing(holesPlayed = 3)
-        progressOf(played(round = 1, holes = (10..18) + (1..8))) shouldBe RoundProgress.Playing(holesPlayed = 17)
+        progressOf(played(round = 1, holes = 1..7)) shouldBe RoundProgress.Playing.of(holesPlayed = 7)
+        progressOf(played(round = 1, holes = 10..12)) shouldBe RoundProgress.Playing.of(holesPlayed = 3)
+        progressOf(played(round = 1, holes = (10..18) + (1..8))) shouldBe RoundProgress.Playing.of(holesPlayed = 17)
+    }
+
+    test("a round not begun, or with every hole played, is never one under way") {
+        listOf(-1, 0, 18, 19).forEach { holes -> withClue(holes) { RoundProgress.Playing.of(holes).shouldBeNull() } }
     }
 
     test("a round with all eighteen holes played is finished, though the next is already listed") {
@@ -159,7 +163,7 @@ class EspnCurrentRoundSpec : FunSpec({
         val partners = scoreboard(listOf(played(round = 1, holes = 1..7)), period = 1, competitor = pair)
 
         partners.map { it.name to it.currentRound } shouldBe
-            listOf("Novak", "Griffin").map { it to RoundProgress.Playing(holesPlayed = 7) }
+            listOf("Novak", "Griffin").map { it to RoundProgress.Playing.of(holesPlayed = 7) }
     }
 
     test("an event the zone table does not list is shown in Eastern time") {
