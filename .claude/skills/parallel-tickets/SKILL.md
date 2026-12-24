@@ -264,10 +264,10 @@ severities and verdict of the CI review prompt in
 [`review-contract.md`](../../review-contract.md) to `git diff <base>...HEAD`,
 and pass `model: 'opus'` and the read-past-the-diff instruction of
 [`cwf-review`](../cwf-review/SKILL.md) → Phase 5b when the contract puts the
-diff in Tier 2. Whether to also run `/interrogate` is your call. Record each
-pass in the PR body's `## Review` section: reviewer, model, the head it
-reviewed, and what it found, declined findings with the reason, so the CI
-review does not raise them again.
+diff in Tier 2. [`poteto-mode.md`](../../poteto-mode.md) says when to
+also run `/interrogate`. Record each pass in the PR body's `## Review` section:
+reviewer, model, the head it reviewed, and what it found, declined findings
+with the reason, so the CI review does not raise them again.
 
 ---
 
@@ -323,6 +323,8 @@ cd ui && npm ci                                # main may have moved package-loc
 ./gradlew check -g ~/.gradle-gate --max-workers=4 --rerun-tasks >| "<session scratchpad>/cwf-<num>-gate.log" 2>&1
 ```
 
+- **MUST** also run the script tests that **Verification gate** in
+  [`poteto-mode.md`](../../poteto-mode.md) names.
 - **MUST** pass `-g ~/.gradle-gate`, and **MUST NOT** substitute a
   `GRADLE_USER_HOME=` prefix — a prefixed command does not match a
   `Bash(./gradlew *)` permission rule, so it prompts on every gate.
@@ -523,11 +525,12 @@ reviewer's confidence — check the claim, don't weigh the tone.
 
 - **Accept** → fix as new commits, re-verify, then have a fresh agent that did
   not write the fixes review the final diff per Phase 4, record it in the PR
-  body's `## Review` section, and push. Never amend. The push
-  re-triggers review, so expect another round and keep watching for it. A
-  finding on code the diff only carried — moved, rewrapped, re-indented — is
-  accepted like any other. The brief has the agent report a break its change
-  merely exposed; once the review files it, the fix is yours, on this branch.
+  body's `## Review` section, and push. Never amend. Then ask for a re-review,
+  per step 6 of [`resolve-reviews`](../resolve-reviews/SKILL.md), and keep
+  watching for it. A finding on code the diff only carried — moved, rewrapped,
+  re-indented — is accepted like any other. The brief has the agent report a
+  break its change merely exposed; once the review files it, the fix is yours,
+  on this branch.
 - **Decline** → only a finding that is wrong. Post the reasoning *and the
   evidence* as a PR comment, then carry on. A finding that cites no written
   rule and is contradicted by three occurrences on `main` is not a defect, and

@@ -16,67 +16,65 @@ rules still apply when nobody types that command.
 ## How to work
 
 Match the task to a playbook: investigation, bug fix, feature, refactoring,
-or opening a pull request.
+or opening a pull request. The playbooks, blast-radius, and interrogate come
+from the pstack plugin. If the Skill tool refuses one, read its file in the
+plugin and follow it.
 
 Use prove-it-works. Verify against the real artifact, not a proxy, a
 self-report, or "it compiles".
 
-On a risky diff, run blast-radius and interrogate.
-
 Keep each commit and pull request focused on a single logical change. Map
 pull requests to issues one to one.
 
-Iterate on a pull request branch with new commits on top. Never amend a
-commit. Never force-push a pull request branch. Never rebase a pushed
-branch. Take the base in only when the branch conflicts with it, and then
-by merging the base.
+[`AGENTS.md`](../AGENTS.md) says how one session carries a ticket through the
+pull request, CI, and the automated review.
 
-Never merge a pull request as an agent. Stop when it is ready. A human
-merges.
+## Git
 
-Nothing is pushed until the local review gate and the independent local
-review have run.
+If the checkout is not already on the ticket's branch, get onto it:
 
-## Pull requests
+- When the ticket has no branch yet, create a worktree for it with
+  `bin/ticket-worktree`. It branches from the latest `origin/main` and takes
+  the branch name that Linear gives the issue.
+- When the branch already exists, do not use the script. It branches from
+  `main`, so it either fails or leaves out the branch's commits. Find the
+  branch's worktree with `git worktree list` and work there. If it has none,
+  run `git fetch origin`, then `git worktree add ../cwf-<num> <branch>`. If the
+  branch is pushed, run `git pull --ff-only` before you edit.
 
-Fill in every section of `.github/pull_request_template.md`, in this order:
-
-```
-## Why
-
-## What changed
-
-## Scope
-
-## Blast Radius
-
-## Verification
-
-## Review
-```
-
-Before opening a pull request, run blast-radius and then the Opening a PR
-playbook to fill in the template. The repo skill for that sequence is
-[`cwfgw4k-pr`](skills/cwfgw4k-pr/SKILL.md).
-
-A pull request title starts with the ticket id, a colon, and a summary.
+Never push to `main`. Never amend a commit. After the first push, only add
+commits: never rebase, and never force-push. Merge the base branch in only
+when GitHub shows that the pull request conflicts with it.
 
 ## Review steps
 
-1. Run [`cwf-review`](skills/cwf-review/SKILL.md) on the branch
-   diff before the first push. Recap the diff, review test coverage, and
-   audit style against the MUST and SHOULD rules in the style guides.
-2. Have the final diff reviewed by someone other than its writer, in a
-   separate session or agent that did not write the code, before the first
-   push and again after each batch of CI review fixes.
-3. Put that independent review, what it found, and each declined finding
-   with the reason in the Review section of the pull request body.
-4. After CI posts an Automated PR review, fix each DEFECT and NEEDS
-   JUSTIFICATION finding or decline it with a reason, reply on that thread,
-   and resolve it. NITs are optional.
+Before the first push, run these on the branch diff, in this order. A fix round
+repeats only what step 5 of
+[`resolve-reviews`](skills/resolve-reviews/SKILL.md) names.
+
+1. Delete every comment that restates the code. The cover-the-comment test in
+   the style guide decides which ones do.
+2. Run [`cwf-review`](skills/cwf-review/SKILL.md). It recaps the diff, reviews
+   test coverage, and audits style against the MUST and SHOULD rules in the
+   style guides.
+3. If the diff is risky, run interrogate. Agents that did not write the change
+   try to break it, and a finding counts only when a run reproduces it. A diff
+   is risky when it touches a migration, auth, money, an API contract, scoring,
+   or anything else on the Tier 2 list in
+   [`review-contract.md`](review-contract.md).
+4. Have a separate session or agent that did not write the code review the
+   final diff with the prompt in `.github/workflows/claude-review.yml`. Give
+   the reviewer `git diff <base>...HEAD`, not `gh pr diff`, which leaves out
+   commits that are not pushed yet.
+
+Put each independent review, what it found, and each declined finding with the
+reason in the Review section of the pull request body.
 
 ## Verification gate
 
-`./gradlew check --rerun-tasks` is the canonical pre-PR verification gate.
-The branch tip must pass it before the pull request is opened. Run the
-tests for any scripts the change adds or touches.
+The gate is `./gradlew check --rerun-tasks` and every
+`.github/scripts/*.test.sh`, plus the tests of any other script the change
+touches. The branch tip must pass all of it before each push.
+**Verification** in the style guide says how to read the result. Step 5 of
+`resolve-reviews` has the one exception, for a prose fix made after the gate
+ran.

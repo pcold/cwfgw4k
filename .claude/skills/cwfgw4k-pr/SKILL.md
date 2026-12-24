@@ -42,15 +42,7 @@ that writeup.
 Follow the Opening a PR playbook. Use step 4 for its body, and step 5 for
 its push and open. Do not open the pull request during this step. Apply the
 repo differences in [`.claude/CLAUDE.md`](../../CLAUDE.md) under
-**Differences from pstack**:
-
-- The title is `CWF-<n>: <summary>`.
-- The body fills every section of the pull request template, including
-  `## Review`.
-- Nothing is pushed until `cwf-review` and the independent local review have
-  run.
-- A pushed branch is never rebased or force-pushed.
-- An agent never merges the pull request.
+**Differences from pstack**.
 
 ### 4. Fill the six sections
 
@@ -78,8 +70,8 @@ from step 2. Name the safety fact and the proof.
 
 ## Verification
 
-What was run, and what the result was. Include `./gradlew check --rerun-tasks`
-and the tests for any scripts the change adds or touches.
+What was run, and what the result was. Include each part of the
+**Verification gate** in `.claude/poteto-mode.md`.
 
 ## Review
 
@@ -90,5 +82,5 @@ fixes. Then what it found, with each declined finding and the reason.
 
 ### 5. Open the pull request
 
-Push the branch, then open the pull request ready for review. Do not merge
-it. A human merges.
+Push the branch, then open the pull request ready for review. Then follow
+**CI and the automated review** in [`AGENTS.md`](../../../AGENTS.md).

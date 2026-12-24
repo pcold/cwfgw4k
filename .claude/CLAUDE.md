@@ -377,7 +377,9 @@ rebase or merge from `main` — see **Change Scope** for why the gate lands
 there rather than on every commit. `./gradlew test` alone is **not**
 sufficient (it skips coverage and the UI tests). Stack-specific toolchain
 rules (Gradle / version catalog / ktlint / detekt for the backend; npm
-typecheck / vitest for the UI) live in the per-stack files.
+typecheck / vitest for the UI) live in the per-stack files. **Verification
+gate** in [`poteto-mode.md`](poteto-mode.md) names the script tests that run
+with it.
 
 Three things make that command a gate. Without any one of them, a run that
 executed nothing, or failed, still reads as success.
@@ -471,10 +473,10 @@ When an AI assistant generates code against this guide:
   applies the checklist, severities and verdict of the CI review prompt in
   `.github/workflows/claude-review.yml` and
   [`review-contract.md`](review-contract.md) to `git diff <base>...HEAD`, on
-  Opus when the diff is Tier 2. Whether to also run `/interrogate` is the
-  writer's call. The result, declined findings and their reasons included,
-  goes in the PR body's `## Review` section so the CI review does not raise
-  them again.
+  Opus when the diff is Tier 2. [`poteto-mode.md`](poteto-mode.md) says when
+  to also run `/interrogate`. The result, declined findings and their reasons
+  included, goes in the PR body's `## Review` section so the CI review does
+  not raise them again.
 - When the user asks to review a change locally first, AI **MUST** stage or
   commit it and stop before pushing. The push waits for their word.
 

@@ -376,8 +376,9 @@ same turn as a needed one and then rides in your context for the rest of the run
    Agent iteration: `<the exact command, run in the worktree>` — `<the result,
    and the task lines you read bare>`.
 
-   Canonical gate: `./gradlew check --rerun-tasks` runs at the coordinator on
-   this branch, after rebasing onto `main` and immediately before the push, its
+   Canonical gate: `./gradlew check --rerun-tasks` and the script tests that
+   **Verification gate** in `.claude/poteto-mode.md` names run at the
+   coordinator on this branch, after rebasing onto `main` and immediately before the push, its
    verdict and its bare `:test` / `:detekt` lines read from inside the log.
    Agents do not run `check`: concurrent Gradle builds across worktrees crash
    test-worker JVMs and produce a false red.

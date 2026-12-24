@@ -27,12 +27,13 @@ on feedback against a PR that already exists.
 - **Iterate with NEW commits.** Never `git commit --amend`, never
   `git push --force` / `--force-with-lease` on a PR branch. Reviewers diff
   between visits; squash-merge consolidates at the end.
-- **`./gradlew check --rerun-tasks` is the gate, and a round runs it once.**
-  Every *push* must pass it, not just `./gradlew test`. It gates the branch tip
+- **A round runs the gate once.** The gate is the **Verification gate** in
+  [`poteto-mode.md`](../../poteto-mode.md), script tests included. Every *push*
+  must pass it, not just `./gradlew test`. It gates the branch tip
   you are pushing, not each commit behind it — so a round that merges its base,
   fixes the feedback and re-audits itself gates the tree those three produced
-  together, once, rather than once per step. Read the verdict out of the log,
-  and confirm `test` and `detekt` appear **bare for every module** — `:test` and `:detekt`, plus the
+  together, once, rather than once per step. Read the Gradle verdict out of the
+  log, and confirm `test` and `detekt` appear **bare for every module** — `:test` and `:detekt`, plus the
   `:<module>:` pair of every project `settings.gradle.kts` includes, with
   nothing after any of those names, not `UP-TO-DATE`, `FROM-CACHE`, `SKIPPED`
   or `NO-SOURCE`. Why each of those is load-bearing is
@@ -78,20 +79,22 @@ from any checkout:
 
 ```sh
 # Inline review-thread comments (anchored to lines):
-gh api repos/{owner}/{repo}/pulls/<N>/comments \
-  --jq '.[] | "[\(.user.login)] \(.path):\(.line // .original_line): \(.body)"'
+gh api --paginate repos/{owner}/{repo}/pulls/<N>/comments \
+  --jq '.[] | "[\(.user.login) \(.author_association)] \(.path):\(.line // .original_line): \(.body)"'
 
 # Top-level PR comments + any bot-review summary:
-gh pr view <N> --json comments --jq '.comments[] | "[\(.author.login)]: \(.body)"'
+gh pr view <N> --json comments --jq '.comments[] | "[\(.author.login) \(.authorAssociation)]: \(.body)"'
 
 # Formal reviews (approve / request-changes bodies):
-gh pr view <N> --json reviews --jq '.reviews[] | "[\(.author.login)/\(.state)]: \(.body)"'
+gh pr view <N> --json reviews --jq '.reviews[] | "[\(.author.login) \(.authorAssociation)/\(.state)]: \(.body)"'
 ```
 
 Triage each item into **must-fix** (defects, MUST-rule violations — a false or
 stale comment claim among them — and requested changes), **should-address** (needs-justification — fix it or write the
 justification), and **nit** (judgment call; fix if cheap, else note why
-skipped). Surface the triage to the user before editing so they can veto.
+skipped). When a user invoked this skill, surface the triage before editing so
+they can veto. A session that owns the ticket under
+[AGENTS.md](../../../AGENTS.md) goes straight to the fixes.
 
 ### 3. Get onto the PR branch
 
@@ -165,6 +168,7 @@ Stacking awareness below.
 # ...edits...
 # ...re-audit and fix what it surfaces (below) — before the gate, not after...
 ./gradlew check --rerun-tasks    # the round's one gate, on the tip being pushed
+# ...and the script tests that Verification gate in poteto-mode.md names...
 git add <changed-files> && git commit   # CWF-<num>: address review — ...  + Co-Authored-By trailer
 # ...independent review of the final diff (below)...
 git push                         # to origin/<headRefName>; never --force
@@ -208,8 +212,9 @@ comments-and-prose fix re-runs
 ./gradlew ktlintCheck detekt --rerun-tasks
 ```
 
-instead, because that is the whole set of things a comment can break: detekt's
-`MaxLineLength` and ktlint's own line rules. Root
+and the script tests instead. The script tests read instruction files such as
+`AGENTS.md`. The Gradle tasks are the whole set of things a comment can break:
+detekt's `MaxLineLength` and ktlint's own line rules. Root
 [`.claude/CLAUDE.md`](../../CLAUDE.md) → Verification is explicit that
 `ktlintFormat` corrects nothing detekt owns, `MaxLineLength` included, so an
 over-long comment line survives the formatter and fails the gate. Nothing else
@@ -218,19 +223,20 @@ one did not change behaviour spends its whole runtime on a question the compiler
 has already answered.
 
 Reverse that narrow scope the first time a prose-only fix breaks something
-neither `ktlintCheck` nor `detekt` catches — a KDoc reference a build step
+none of those checks catch — a KDoc reference a build step
 resolves would do it — and run the full gate there instead.
 
 ### 6. Ask for a re-review
 
 A push starts no CI review. The `re-review` label starts one, so add it once
-per round, after the round's last push:
+per round, after the round's last push and last reply. A prose-only push needs
+it too, because the verdict has to be for the head commit. So does a round that
+only declined findings, because only a new run changes the verdict. A round that
+only answered questions does not, unless the head commit has no review yet.
 
-- **Always** on a Tier 2 PR ([`review-contract.md`](../../review-contract.md) →
-  Scale the gate to the change). Its `Review of head commit` check stays red
-  until the head commit is reviewed.
-- **When the round changed code**, on any other PR.
-- **Not** for a round that only answered questions or edited prose.
+On a Tier 2 PR ([`review-contract.md`](../../review-contract.md) → Scale the
+gate to the change), the `Review of head commit` check also stays red until the
+head commit is reviewed.
 
 Before you add it, reply in every thread you declined and give the reason. The
 re-review reads each thread and reply, and a declined finding with no reply

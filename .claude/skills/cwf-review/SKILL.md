@@ -285,6 +285,7 @@ when writing the verdict rather than from memory.
 For a Tier 2 diff, the adversarial pass is the independent local review that
 root [`.claude/CLAUDE.md`](../../CLAUDE.md) → Working with AI Assistants
 requires after this skill and before the first push; spawn no extra one here.
+[`poteto-mode.md`](../../poteto-mode.md) says when interrogate runs as well.
 Whoever spawns it — you when you work alone, or the coordinator under
 [`parallel-tickets`](../parallel-tickets/SKILL.md) — runs it on Opus with the
 absolute worktree path and the base SHA in the prompt, checks its preamble per
