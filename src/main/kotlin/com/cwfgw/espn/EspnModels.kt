@@ -17,15 +17,17 @@ data class EspnTournament(
     val completed: Boolean,
     val competitors: List<EspnCompetitor>,
     val isTeamEvent: Boolean,
+    /** Not [espnId]: ESPN's core API answers an empty field for the event id in its place. */
+    val competitionId: String? = null,
 )
 
 /**
  * One leaderboard row. Team events (e.g. Zurich Classic) come in as a single
  * team entry from ESPN and are expanded here into one row per partner that
  * shares the team's position/score; both partners carry `isTeamPartner = true`
- * and the same [pairKey] so downstream logic can regroup them. The synthetic
- * `espnId` on team-partner rows is scoped to the team and must never be
- * linked back to a Golfer record — those rows are matched by name only.
+ * and the same [pairKey] so downstream logic can regroup them. A partner whose
+ * athlete ESPN identified is matched like any individual; see [hasSyntheticId]
+ * for one it did not.
  */
 data class EspnCompetitor(
     val espnId: String,
@@ -43,8 +45,16 @@ data class EspnCompetitor(
     val status: EspnStatus,
     val isTeamPartner: Boolean,
     val pairKey: String?,
+    /** Set only on a partner row that holds its athlete's own id; the synthetic id it had before that. */
+    val partnerSlotId: String? = null,
 ) {
     val madeCut: Boolean get() = status.madeCut
+
+    /** A partner known by surname alone. Its [espnId] is scoped to the team and must never reach a Golfer row. */
+    val hasSyntheticId: Boolean get() = isTeamPartner && partnerSlotId == null
+
+    /** A partner's slot, not its athlete id, so a manual link holds whether or not ESPN identified the athlete. */
+    val overrideKey: String get() = partnerSlotId ?: espnId
 }
 
 /**

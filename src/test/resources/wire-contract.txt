@@ -147,6 +147,7 @@ com.cwfgw.espn.EspnImportWarnings [CLASS]
   createdGolfers: List<com.cwfgw.golfers.Golfer> [LIST]
   unmatchedCompetitors: List<com.cwfgw.espn.UnmatchedCompetitor> [LIST]
   contestedCompetitors: List<com.cwfgw.espn.ContestedCompetitor> [LIST]
+  surnameMatchedPartners: List<kotlin.String> [LIST] optional
 
 com.cwfgw.espn.RosteredSurnameTwin [CLASS]
   created: com.cwfgw.golfers.Golfer [CLASS]

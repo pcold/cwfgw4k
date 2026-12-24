@@ -236,7 +236,8 @@ class TournamentOpsRoutesSpec : FunSpec({
                       "rosteredSurnameTwins": [],
                       "createdGolfers": [],
                       "unmatchedCompetitors": [],
-                      "contestedCompetitors": []
+                      "contestedCompetitors": [],
+                      "surnameMatchedPartners": []
                     }]
                     """,
                 )
@@ -288,7 +289,8 @@ class TournamentOpsRoutesSpec : FunSpec({
                           "name": "Tom Kim",
                           "candidates": [${TOM_KIM.wire()}, ${TOM_KIM_TWIN.wire()}]
                         }
-                      ]
+                      ],
+                      "surnameMatchedPartners": []
                     }]
                     """,
                 )

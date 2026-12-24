@@ -44,7 +44,8 @@ private val UNFINALIZED: Set<TournamentStatus> = setOf(TournamentStatus.Upcoming
 
 /**
  * A named competitor [locateExistingGolfer] credits to no row becomes a new golfer, unless names can't tell which
- * existing row it is. A team-partner row gets no `pga_player_id`, because its ESPN id is synthetic (`team:X:N`).
+ * existing row it is. A partner known by surname alone gets no `pga_player_id`, because its ESPN id is synthetic
+ * (`team:X:N`).
  */
 class EspnService(
     private val client: EspnClient,
@@ -81,7 +82,7 @@ class EspnService(
         log.info { "Fetching ESPN athletes from ${recentDates.size} recent events" }
         return recentDates
             .flatMap { date -> fetchScoreboardOrEmpty(date).flatMap(EspnTournament::competitors) }
-            .filterNot { it.isTeamPartner }
+            .filterNot { it.hasSyntheticId }
             .map { EspnAthlete(espnId = it.espnId, name = it.name) }
             .distinctBy { it.espnId }
     }
@@ -195,12 +196,12 @@ class EspnService(
                         .map { sibling -> locateEventIn(sibling).matches }
                 located.settledBeside(siblings).map { (competitor, match) ->
                     TournamentCompetitorView(
-                        espnCompetitorId = competitor.espnId,
+                        espnCompetitorId = competitor.overrideKey,
                         name = competitor.name,
                         position = competitor.position,
                         isTeamPartner = competitor.isTeamPartner,
                         linkedGolfer = match.creditedGolfer,
-                        hasOverride = competitor.espnId in context.overrides,
+                        hasOverride = competitor.overrideKey in context.overrides,
                     )
                 }
             }
@@ -287,7 +288,7 @@ class EspnService(
             is CompetitorMatch.Credited -> match.golfer
             is CompetitorMatch.SurnameGuess -> match.golfer
             is CompetitorMatch.Idless -> writtenId
-            CompetitorMatch.Unmatched -> if (competitor.isTeamPartner) createPartnerIn(competitor) else writtenId
+            CompetitorMatch.Unmatched -> if (competitor.hasSyntheticId) createPartnerIn(competitor) else writtenId
             is CompetitorMatch.IdMismatch -> {
                 val espnId = LoggedEspnId(competitor.espnId)
                 log.warn {
@@ -306,7 +307,7 @@ class EspnService(
         }
     }
 
-    /** Outside [findOrCreateAll]: a partner's id is synthetic and never written, so its insert takes no key lock. */
+    /** Outside [findOrCreateAll]: a synthetic id is never written, so its insert takes no key lock. */
     context(ctx: WriteTransactionContext)
     private fun createPartnerIn(competitor: EspnCompetitor): Golfer? {
         val (firstName, lastName) = GolferName.splitName(competitor.name) ?: return null
@@ -476,7 +477,7 @@ private val CompetitorMatch.creditedRow: Golfer?
 private val CompetitorMatch.guessedRow: Golfer?
     get() = (this as? CompetitorMatch.SurnameGuess)?.golfer
 
-/** A partner's surname credit counts: its name is a surname alone, so that is its full-name match. */
+/** A surname-only partner's credit counts: its name is a surname alone, so that is its full-name match. */
 private val CompetitorMatch.claimedRows: List<Golfer>
     get() =
         when (this) {
@@ -511,9 +512,9 @@ private data class MatchingContext(
 private fun MatchingContext.locateExistingGolfer(competitor: EspnCompetitor): CompetitorMatch {
     // Manual override wins. Lets an admin disambiguate ESPN partner rows
     // (last-name only) when multiple rostered golfers share the surname.
-    val overridden = overrides[competitor.espnId]?.let(golferById::get)
+    val overridden = overrides[competitor.overrideKey]?.let(golferById::get)
     if (overridden != null) return CompetitorMatch.Credited(overridden)
-    val byEspnId = if (competitor.isTeamPartner) null else golferByEspnId[competitor.espnId]
+    val byEspnId = if (competitor.hasSyntheticId) null else golferByEspnId[competitor.espnId]
     if (byEspnId != null) return CompetitorMatch.Credited(byEspnId)
     return resolveByName(competitor, names, rosterGolferIds)
 }
@@ -561,6 +562,10 @@ private fun MatchedEvent.warningsFor(placements: List<Placement>): EspnImportWar
                     )
                 }
             },
+        surnameMatchedPartners =
+            placements.map(Placement::competitor)
+                .filter { it.hasSyntheticId && it.overrideKey !in context.overrides }
+                .map(EspnCompetitor::name),
     )
 }
 
@@ -607,12 +612,12 @@ private fun List<LocatedField>.withholdingContestedRows(): List<LocatedField> {
 private fun MatchedEvent.claims(): List<PgaPlayerIdClaim> =
     matches.mapNotNull { (competitor, match) -> claimFor(competitor, match) }
 
-/** A partner's synthetic id is never written, and a blank name has nothing to create. */
+/** A synthetic id is never written, and a blank name has nothing to create. */
 private fun claimFor(
     competitor: EspnCompetitor,
     match: CompetitorMatch,
 ): PgaPlayerIdClaim? {
-    if (competitor.isTeamPartner) return null
+    if (competitor.hasSyntheticId) return null
     val name = GolferName.splitName(competitor.name) ?: return null
     return when (match) {
         is CompetitorMatch.Idless -> PgaPlayerIdClaim.Backfill(match.golfer.id, competitor.espnId, name)
@@ -622,22 +627,22 @@ private fun claimFor(
 }
 
 /**
- * A partner row skips the full-name step: its name is a surname alone, which would fully match only a
- * name-only phantom row and let it outrank the rostered golfer. Only partners may break a surname tie by
- * roster; a full-named competitor guessed that way overwrote a rostered namesake's result.
+ * A surname-only partner skips the full-name step, which would match only a name-only phantom row and let it
+ * outrank the rostered golfer. Only such a partner may break a surname tie by roster; a full-named competitor
+ * guessed that way overwrote a rostered namesake's result.
  */
 private fun resolveByName(
     competitor: EspnCompetitor,
     names: GolferNameIndex,
     rosteredGolferIds: Set<GolferId>,
 ): CompetitorMatch =
-    if (competitor.isTeamPartner) {
+    if (competitor.hasSyntheticId) {
         resolvePartnerByName(competitor, names, rosteredGolferIds)
     } else {
         resolveAthleteByName(competitor, names, rosteredGolferIds)
     }
 
-/** A partner's ESPN id is synthetic, so a row's own id neither refuses the match nor is written. */
+/** The competitor's ESPN id is synthetic, so a row's own id neither refuses the match nor is written. */
 private fun resolvePartnerByName(
     competitor: EspnCompetitor,
     names: GolferNameIndex,
@@ -911,9 +916,9 @@ private fun LivePreviewContext.match(
     competitor: EspnCompetitor,
     tournamentId: TournamentId,
 ): CompetitorMatch {
-    val override = overridesByTournament[tournamentId]?.get(competitor.espnId)
+    val override = overridesByTournament[tournamentId]?.get(competitor.overrideKey)
     if (override != null) golferById[override]?.let { return CompetitorMatch.Credited(it) }
-    if (!competitor.isTeamPartner) golferByEspnId[competitor.espnId]?.let { return CompetitorMatch.Credited(it) }
+    if (!competitor.hasSyntheticId) golferByEspnId[competitor.espnId]?.let { return CompetitorMatch.Credited(it) }
     return resolveByName(competitor, golferNames, rosteredGolferIds)
 }
 

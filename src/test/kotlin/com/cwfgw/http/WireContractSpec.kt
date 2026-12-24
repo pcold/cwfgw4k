@@ -45,7 +45,12 @@ private val SCAN_FLOOR =
 /** Every `@Serializable` type no client sees, so absent from the snapshot on purpose. */
 private val NON_WIRE_TYPES =
     setOf(
-        // ESPN's scoreboard JSON, read from ESPN and never written to a client.
+        // ESPN's own JSON, read from ESPN and never written to a client.
+        "com.cwfgw.espn.CoreAthleteJson",
+        "com.cwfgw.espn.CoreCompetitorJson",
+        "com.cwfgw.espn.CoreCompetitorsJson",
+        "com.cwfgw.espn.CoreRosterEntryJson",
+        "com.cwfgw.espn.CoreRosterJson",
         "com.cwfgw.espn.EspnCalendarJson",
         "com.cwfgw.espn.EspnCompetitionJson",
         "com.cwfgw.espn.EspnCompetitorJson",

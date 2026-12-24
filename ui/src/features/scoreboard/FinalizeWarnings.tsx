@@ -49,7 +49,8 @@ function UnmatchedItem({ competitor }: { readonly competitor: UnmatchedCompetito
 }
 
 function TournamentWarnings({ warnings }: { readonly warnings: EspnImportWarnings }): ReactNode {
-  const { rosteredSurnameTwins, contestedCompetitors, unmatchedCompetitors, createdGolfers } = warnings;
+  const { rosteredSurnameTwins, contestedCompetitors, unmatchedCompetitors, surnameMatchedPartners, createdGolfers } =
+    warnings;
   return (
     <div className="space-y-2">
       <h3 className="text-sm font-semibold">ESPN import warnings: {warnings.tournamentName}</h3>
@@ -83,6 +84,12 @@ function TournamentWarnings({ warnings }: { readonly warnings: EspnImportWarning
           </ul>
         </div>
       ) : null}
+      {surnameMatchedPartners.length > 0 ? (
+        <div className={ATTENTION_BANNER_CLASS}>
+          <p className="font-semibold">Team partners matched by surname only: ESPN did not say who they are</p>
+          <p>{surnameMatchedPartners.join(', ')}. Check that the right golfers got these results.</p>
+        </div>
+      ) : null}
       {createdGolfers.length > 0 ? (
         <p className="text-ink-muted">New golfers created: {createdGolfers.map(golferName).join(', ')}</p>
       ) : null}
@@ -95,6 +102,7 @@ function hasWarnings(warnings: EspnImportWarnings): boolean {
     warnings.rosteredSurnameTwins.length > 0 ||
     warnings.contestedCompetitors.length > 0 ||
     warnings.unmatchedCompetitors.length > 0 ||
+    warnings.surnameMatchedPartners.length > 0 ||
     warnings.createdGolfers.length > 0
   );
 }

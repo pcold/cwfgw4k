@@ -174,6 +174,7 @@ const twinWarnings: EspnImportWarnings = {
   createdGolfers: [],
   unmatchedCompetitors: [],
   contestedCompetitors: [],
+  surnameMatchedPartners: [],
 };
 
 const cleanWarnings: EspnImportWarnings = { ...twinWarnings, rosteredSurnameTwins: [] };
