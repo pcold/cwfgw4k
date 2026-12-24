@@ -6,6 +6,7 @@ import com.cwfgw.espn.LivePreviewContext
 import com.cwfgw.golfers.Golfer
 import com.cwfgw.golfers.GolferId
 import com.cwfgw.golfers.GolferRepository
+import com.cwfgw.leagues.LeagueId
 import com.cwfgw.result.Result
 import com.cwfgw.result.getOrElse
 import com.cwfgw.scoring.FantasyScore
@@ -237,28 +238,50 @@ class WeeklyReportService(
                     tournamentRepository.findById(id)
                         ?: return@read Result.Err(ReportError.TournamentNotFound(id))
                 }
-            val rules = seasonRepository.getRules(seasonId) ?: SeasonRules.defaults()
             val teams = teamRepository.findBySeason(seasonId)
             val included = filterThroughTournament(findCompletedIn(seasonId), through)
-            val allRosters = teamRepository.findRostersBySeason(seasonId)
-            val allScores = scoringRepository.getScoresBySeason(seasonId, included.map { it.id })
-            val sideBetPerRound =
-                buildSideBetPerRound(rules, allRosters, allScores, teams.size, rules.sideBetAmount)
-            val baseRankings = buildBaseRankings(teams, included, allScores, sideBetPerRound)
+            val base = baseRankingsIn(seasonId, teams, included)
             val liveCandidates = liveCandidatesIn(seasonId, today, through)
             Result.Ok(
-                RankingsPrepared(
-                    baseRankings = baseRankings.copy(liveEligible = liveCandidates.isNotEmpty()),
+                base.copy(
+                    baseRankings = base.baseRankings.copy(liveEligible = liveCandidates.isNotEmpty()),
                     overlay = overlayIn(seasonId, liveCandidates, live = live),
-                    rankingsContext =
-                        RankingsContext(
-                            allRosters = allRosters,
-                            rules = rules,
-                            sideBetPerRound = sideBetPerRound,
-                            numTeams = teams.size,
-                        ),
                 ),
             )
+        }
+
+    // Rankings and league history both total a season here, so a past season can't drift from its own standings.
+    context(ctx: TransactionContext)
+    private fun baseRankingsIn(
+        seasonId: SeasonId,
+        teams: List<Team>,
+        included: List<Tournament>,
+    ): RankingsPrepared {
+        val rules = seasonRepository.getRules(seasonId) ?: SeasonRules.defaults()
+        val allRosters = teamRepository.findRostersBySeason(seasonId)
+        val allScores = scoringRepository.getScoresBySeason(seasonId, included.map { it.id })
+        val sideBetPerRound = buildSideBetPerRound(rules, allRosters, allScores, teams.size, rules.sideBetAmount)
+        return RankingsPrepared(
+            baseRankings = buildBaseRankings(teams, included, allScores, sideBetPerRound),
+            overlay = null,
+            rankingsContext = RankingsContext(allRosters, rules, sideBetPerRound, numTeams = teams.size),
+        )
+    }
+
+    /**
+     * Holds only finished seasons, since a leader with events still to play is no champion. An unknown league reads
+     * as one with no seasons, as the season list does.
+     */
+    suspend fun getLeagueHistory(leagueId: LeagueId): LeagueHistory =
+        tx.read {
+            val seasons =
+                seasonRepository.findAll(leagueId = leagueId, seasonYear = null).mapNotNull { season ->
+                    val tournaments = tournamentRepository.findAll(TournamentFilter(seasonId = season.id))
+                    if (tournaments.isEmpty() || tournaments.any { it.status in UNFINALIZED }) return@mapNotNull null
+                    val teams = teamRepository.findBySeason(season.id)
+                    toSeasonHistory(season, teams, baseRankingsIn(season.id, teams, tournaments).baseRankings)
+                }
+            LeagueHistory(seasons = seasons, owners = toOwnerCareers(seasons))
         }
 
     private fun buildBaseRankings(

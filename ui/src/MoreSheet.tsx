@@ -8,6 +8,7 @@ import type { MyTeamChoice } from '@/features/myTeam/myTeamModel';
 const SHEET_PAGES: ReadonlyArray<{ readonly to: string; readonly label: string }> = [
   { to: '/rosters', label: 'Rosters' },
   { to: '/late-row-bets', label: 'Bets' },
+  { to: '/history', label: 'History' },
   { to: '/rules', label: 'Rules' },
 ];
 

@@ -6,6 +6,7 @@ import PlayerRankingsPage from '@/features/playerRankings/PlayerRankingsPage';
 import RostersPage from '@/features/rosters/RostersPage';
 import ScoreboardPage from '@/features/scoreboard/ScoreboardPage';
 import LateRowBetsPage from '@/features/lateRowBets/LateRowBetsPage';
+import HistoryPage from '@/features/history/HistoryPage';
 import RulesPage from '@/features/rules/RulesPage';
 import AdminPage from '@/features/admin/AdminPage';
 import { LeagueSeasonProvider } from '@/features/leagues/LeagueSeasonContext';
@@ -24,6 +25,7 @@ const NAV_ITEMS: Array<{ to: string; label: string }> = [
   { to: '/player-rankings', label: 'Players' },
   { to: '/rosters', label: 'Rosters' },
   { to: '/late-row-bets', label: 'Bets' },
+  { to: '/history', label: 'History' },
   { to: '/rules', label: 'Rules' },
 ];
 
@@ -122,6 +124,7 @@ function App(): ReactNode {
                   <Route path="/player-rankings" element={<PlayerRankingsPage />} />
                   <Route path="/rosters" element={<RostersPage />} />
                   <Route path="/late-row-bets" element={<LateRowBetsPage />} />
+                  <Route path="/history" element={<HistoryPage />} />
                   <Route path="/rules" element={<RulesPage />} />
                   <Route path="/admin" element={<AdminPage />} />
                 </Routes>

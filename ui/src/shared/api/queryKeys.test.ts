@@ -27,6 +27,7 @@ const KEY_CHAINS: Record<keyof typeof queryKeys, readonly QueryKey[]> = {
     queryKeys.golferHistory.bySeason('sn-1'),
     queryKeys.golferHistory.detail('sn-1', 'g-1'),
   ],
+  leagueHistory: [queryKeys.leagueHistory.root, queryKeys.leagueHistory.byLeague('lg-1')],
   tournamentReport: [
     queryKeys.tournamentReport.root,
     queryKeys.tournamentReport.bySeason('sn-1'),
@@ -62,6 +63,7 @@ it('pins the value of every key, root first', () => {
     dataHealth: [['dataHealth']],
     golfers: [['golfers'], ['golfers', 'all']],
     golferHistory: [['golferHistory'], ['golferHistory', 'sn-1'], ['golferHistory', 'sn-1', 'g-1']],
+    leagueHistory: [['leagueHistory'], ['leagueHistory', 'lg-1']],
     tournamentReport: [['tournamentReport'], ['tournamentReport', 'sn-1'], ['tournamentReport', 'sn-1', 'tn-1', true]],
     report: [['report'], ['report', 'sn-1'], ['report', 'sn-1', 'tn-1', true]],
     rankings: [['rankings'], ['rankings', 'sn-1'], ['rankings', 'sn-1', true, 'tn-1']],
@@ -120,12 +122,13 @@ const STALE_AFTER: [
       'golferHistory',
       'resettableTournaments',
       'importWarnings',
+      'leagueHistory',
     ],
   ],
   [
     'a score-owner change',
     invalidateAfterScoreOwnerChange,
-    ['tournamentReport', 'report', 'rankings', 'playerRankings'],
+    ['tournamentReport', 'report', 'rankings', 'playerRankings', 'leagueHistory'],
   ],
 ];
 
@@ -154,12 +157,19 @@ it.each(STALE_AFTER)(
 );
 
 // Stale below its root and not at it, a chain was invalidated by season, which is what leaves
-// every other season's queries alone.
+// every other season's queries alone. League history sums every season, so it goes stale from its root.
 it.each(STALE_AFTER)(
-  'invalidates the same reads below their roots when %s names its season',
+  'invalidates each season-keyed read below its root, and league history whole, when %s names its season',
   (_write, invalidate, entities) => {
     const staleKeys = staleKeysByEntity((queryClient) => invalidate(queryClient, { type: 'season', seasonId: 'sn-1' }));
 
-    expect(staleKeys).toEqual(Object.fromEntries(entities.map((entity) => [entity, KEY_CHAINS[entity].slice(1)])));
+    expect(staleKeys).toEqual(
+      Object.fromEntries(
+        entities.map((entity) => [
+          entity,
+          entity === 'leagueHistory' ? KEY_CHAINS[entity] : KEY_CHAINS[entity].slice(1),
+        ]),
+      ),
+    );
   },
 );

@@ -1,4 +1,4 @@
-import type { GolferHistory, PlayerRankings, Rankings, WeeklyReport } from '@/shared/api/types';
+import type { GolferHistory, LeagueHistory, PlayerRankings, Rankings, WeeklyReport } from '@/shared/api/types';
 import { getJson } from './core';
 
 export const reportsApi = {
@@ -21,4 +21,5 @@ export const reportsApi = {
     getJson<WeeklyReport>(`/seasons/${seasonId}/report/${tournamentId}${live ? '?live=true' : ''}`),
   golferHistory: (seasonId: string, golferId: string): Promise<GolferHistory> =>
     getJson<GolferHistory>(`/seasons/${seasonId}/golfer/${golferId}/history`),
+  leagueHistory: (leagueId: string): Promise<LeagueHistory> => getJson<LeagueHistory>(`/leagues/${leagueId}/history`),
 };

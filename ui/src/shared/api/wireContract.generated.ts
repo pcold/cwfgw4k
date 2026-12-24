@@ -34,8 +34,10 @@ import type {
   HoleScore,
   LeaderboardPlayer,
   League,
+  LeagueHistory,
   LiveLeaderboardEntry,
   LoginRequest,
+  OwnerCareer,
   PickMatch,
   PlayerRankings,
   PlayerRankingsRow,
@@ -62,6 +64,8 @@ import type {
   RoundProgress,
   RoundScorecard,
   Season,
+  SeasonHistory,
+  SeasonHistoryTeam,
   SeasonImportResult,
   SeasonRules,
   SeasonSchedulePreviewResult,
@@ -348,6 +352,11 @@ export interface WireContract extends Record<string, true> {
     | 'name'
     | 'teamNames'
   >;
+  'com.cwfgw.reports.LeagueHistory': ExactFields<
+    LeagueHistory,
+    | 'seasons'
+    | 'owners'
+  >;
   'com.cwfgw.reports.LiveLeaderboardEntry': ExactFields<
     LiveLeaderboardEntry,
     | 'position'
@@ -358,6 +367,15 @@ export interface WireContract extends Record<string, true> {
     | 'scorecards'
     | 'currentRound'
     | 'rostered'
+  >;
+  'com.cwfgw.reports.OwnerCareer': ExactFields<
+    OwnerCareer,
+    | 'ownerName'
+    | 'seasonsPlayed'
+    | 'titles'
+    | 'subtotal'
+    | 'sideBets'
+    | 'totalCash'
   >;
   'com.cwfgw.reports.PlayerRankings': ExactFields<
     PlayerRankings,
@@ -450,6 +468,23 @@ export interface WireContract extends Record<string, true> {
     | 'status'
     | 'payoutMultiplier'
     | 'week'
+  >;
+  'com.cwfgw.reports.SeasonHistory': ExactFields<
+    SeasonHistory,
+    | 'seasonId'
+    | 'name'
+    | 'seasonYear'
+    | 'standings'
+  >;
+  'com.cwfgw.reports.SeasonHistoryTeam': ExactFields<
+    SeasonHistoryTeam,
+    | 'teamId'
+    | 'teamName'
+    | 'ownerName'
+    | 'subtotal'
+    | 'sideBets'
+    | 'totalCash'
+    | 'champion'
   >;
   'com.cwfgw.reports.SideBetOutcome': ExactValues<
     SideBetOutcome,
