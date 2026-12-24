@@ -18,7 +18,7 @@ data class EspnImportWarnings(
     val createdGolfers: List<Golfer>,
     val unmatchedCompetitors: List<UnmatchedCompetitor>,
     val contestedCompetitors: List<ContestedCompetitor>,
-    /** Names of partners ESPN's core API did not identify, so a shared surname may have credited the wrong golfer. */
+    /** Names of partners ESPN did not identify, so a shared surname may have credited the wrong golfer. */
     val surnameMatchedPartners: List<String> = emptyList(),
 )
 

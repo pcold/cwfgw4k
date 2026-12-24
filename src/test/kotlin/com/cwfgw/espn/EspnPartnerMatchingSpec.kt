@@ -10,7 +10,6 @@ import com.cwfgw.testing.ZURICH_ESPN_ID
 import com.cwfgw.testing.ZURICH_TEAM_COUNT
 import com.cwfgw.testing.orFail
 import com.cwfgw.testing.postgresHarness
-import com.cwfgw.testing.rosterPath
 import com.cwfgw.testing.seedGolfer
 import com.cwfgw.testing.seedTournament
 import com.cwfgw.testing.testEspnService
@@ -23,6 +22,7 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
+import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpStatusCode
 
@@ -126,8 +126,8 @@ class EspnPartnerMatchingSpec : FunSpec({
         fitzpatricks.filter { it.pgaPlayerId == null }.shouldBeEmpty()
     }
 
-    listOf("answers" to RecordedZurich(), "is down" to coreApiDown()).forEach { (state, zurich) ->
-        test("a manual link on a partner's slot outranks every match when the core API $state") {
+    listOf("answers" to RecordedZurich(), "is down" to leaderboardDown()).forEach { (state, zurich) ->
+        test("a manual link on a partner's slot outranks every match when the leaderboard $state") {
             val tournament = seededZurich()
             val linked = golfer("Joohyung", "Kim")
             golfer("Tom", "Kim", espnId = TOM_KIM)
@@ -190,9 +190,7 @@ class EspnPartnerMatchingSpec : FunSpec({
 
     test("a team that fell back to surnames never takes a golfer ESPN identified on another team") {
         val zurich = RecordedZurich()
-        zurich.fault = { path ->
-            if (path == rosterPath("132543")) respondError(HttpStatusCode.ServiceUnavailable) else null
-        }
+        zurich.fault = { respond(zurich.leaderboardWith(mapOf("132543" to "[]"))) }
         val tournament = seededZurich()
         val tomKim = golfer("Tom", "Kim", espnId = TOM_KIM)
 
@@ -218,13 +216,13 @@ class EspnPartnerMatchingSpec : FunSpec({
                 .map { it.overrideKey }
     }
 
-    test("with the core API down, an import still writes results by surname and warns of each partner") {
+    test("with the leaderboard down, an import still writes results by surname and warns of each partner") {
         val tournament = seededZurich()
         val parry = golfer("John", "Parry", espnId = "1")
         val linked = golfer("Joohyung", "Kim")
         tx.update { links.upsert(tournament.id, TOM_KIM_SLOT, linked.id) }
 
-        val warnings = import(coreApiDown(), tournament)
+        val warnings = import(leaderboardDown(), tournament)
 
         creditedGolfers(tournament).filter { (_, golfer) -> golfer.id == parry.id }
             .map { (pairKey, _) -> pairKey } shouldBe listOf("team:132547")
@@ -244,9 +242,9 @@ class EspnPartnerMatchingSpec : FunSpec({
         }
 
         poolOf(identified) shouldContainExactlyInAnyOrder identified.athletesByPairKey.values.flatten()
-        poolOf(coreApiDown()).shouldBeEmpty()
+        poolOf(leaderboardDown()).shouldBeEmpty()
     }
 })
 
-private fun coreApiDown(): RecordedZurich =
+private fun leaderboardDown(): RecordedZurich =
     RecordedZurich(fault = { respondError(HttpStatusCode.ServiceUnavailable) })

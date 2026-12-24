@@ -17,8 +17,6 @@ data class EspnTournament(
     val completed: Boolean,
     val competitors: List<EspnCompetitor>,
     val isTeamEvent: Boolean,
-    /** Not [espnId]: ESPN's core API answers an empty field for the event id in its place. */
-    val competitionId: String? = null,
 )
 
 /**

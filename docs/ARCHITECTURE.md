@@ -446,17 +446,19 @@ Pinned by `EspnClientSpec`.
 ### Team partners
 
 `espn/EspnPartnerLookup.kt` gives each partner row the athlete id and full name ESPN uses in individual events, from
-ESPN's core API at `sports.core.api.espn.com/v2/sports/golf`. It runs inside the scoreboard load, so finalize, the
-live preview, the link editor and the athlete pool read the same rows. It asks for the event's competitor list, then
-each team's roster and each partner's athlete record, about 220 requests for the Zurich Classic's 74 teams.
+ESPN's leaderboard at `site.web.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=<id>`. One request returns
+every team's roster. It runs inside the scoreboard load, so finalize, the live preview, the link editor and the athlete
+pool read the same rows. Only the partners come from the leaderboard; scores, positions and status stay the
+scoreboard's.
 
-- **Cache.** A team is cached in the JVM once both partners are known, keyed by event, team id and the surnames
-  ESPN lists. It expires after a day, so a partner replaced before play is picked up.
+- **Cache.** An event's partners are cached in the JVM for a day, so a partner replaced before play is picked up. A
+  team that ESPN adds or renames is looked up on the next scoreboard load.
 - **Stale names.** The roster outranks the team name. ESPN reuses team ids, and in 2025 its scoreboard still showed an
   earlier pairing's name on 14 of the 80 teams, while the rosters matched the published results.
-- **Failure.** The lookup never fails the scoreboard load. It stops after 20 seconds, and a team it could not
-  identify keeps its surname rows, which match by surname as before. The next scoreboard load asks again for those
-  teams only. A finalize that used surname rows says so in `surnameMatchedPartners`.
+- **Failure.** The lookup never fails the scoreboard load, and never holds it for more than 3 seconds. A team it could
+  not identify keeps the partners last known for it, or else its surname rows, which match by surname as before. The
+  leaderboard is not asked again for 5 minutes, so a finalize in that time can still use surname rows after ESPN
+  recovers. It says so in `surnameMatchedPartners`.
 - **Manual links.** A partner's link is stored under its slot, `team:<id>:<n>`, in the order of the team's name,
   whether or not ESPN identified the partner. The roster is put in that order by surname. Two partners who share a
   surname keep the roster's order, and trade places when a link names the golfer the other slot matches by id or
@@ -464,8 +466,8 @@ each team's roster and each partner's athlete record, about 220 requests for the
 - **Mixed fields.** When only some teams were identified, a bare surname can't match a golfer the event already names
   elsewhere by id, full name or link.
 
-Each lookup logs `cwfgw4k.espn event=partner-lookup teams=N missing=N duration_ms=N`. Pinned by
-`EspnPartnerLookupSpec` and `EspnPartnerMatchingSpec`.
+Each lookup logs `cwfgw4k.espn event=partner-lookup teams=N missing=N duration_ms=N`, where `missing` counts the teams
+that answer did not identify. Pinned by `EspnPartnerLookupSpec` and `EspnPartnerMatchingSpec`.
 
 ### Golfer matching
 

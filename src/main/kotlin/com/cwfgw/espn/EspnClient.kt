@@ -67,10 +67,10 @@ fun EspnClient(
     httpClient: HttpClient,
     config: EspnConfig,
     baseUrl: String = ESPN_DEFAULT_BASE_URL,
-    coreBaseUrl: String = ESPN_DEFAULT_CORE_BASE_URL,
+    leaderboardUrl: String = ESPN_DEFAULT_LEADERBOARD_URL,
 ): EspnClient =
     CachingEspnClient(
-        delegate = HttpEspnClient(httpClient, baseUrl, EspnPartnerLookup(httpClient, coreBaseUrl)),
+        delegate = HttpEspnClient(httpClient, baseUrl, EspnPartnerLookup(httpClient, leaderboardUrl)),
         scoreboardTtl = Duration.ofSeconds(config.scoreboardCacheTtlSeconds),
         scoreboardMaxSize = config.scoreboardCacheMaxSize,
     )
@@ -350,7 +350,6 @@ internal data class EspnStatusType(
 
 @Serializable
 internal data class EspnCompetitionJson(
-    val id: String? = null,
     val competitors: List<EspnCompetitorJson> = emptyList(),
     val status: EspnStatusJson? = null,
 )
@@ -426,7 +425,6 @@ private fun parseEvent(event: EspnEventJson): EspnTournament {
         completed = completed,
         competitors = assignPositions(parsed, completed = completed),
         isTeamEvent = isTeamEvent,
-        competitionId = competition.id,
     )
 }
 

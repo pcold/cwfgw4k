@@ -1,12 +1,11 @@
 package com.cwfgw.espn
 
-import com.cwfgw.testing.CoreFault
+import com.cwfgw.testing.LeaderboardFault
 import com.cwfgw.testing.RecordedZurich
-import com.cwfgw.testing.ZURICH_CORE_REQUESTS
 import com.cwfgw.testing.ZURICH_DATE
+import com.cwfgw.testing.ZURICH_ESPN_ID
 import com.cwfgw.testing.ZURICH_TEAM_COUNT
-import com.cwfgw.testing.rosterPath
-import com.github.benmanes.caffeine.cache.Ticker
+import com.cwfgw.testing.rosterOf
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -19,9 +18,11 @@ import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.awaitCancellation
 import java.net.ConnectException
-import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 private const val PARRY_BROWN = "132547"
 private const val CLANTON_BROWN = "132544"
@@ -29,14 +30,19 @@ private const val FITZPATRICKS = "132535"
 private const val YU_KIM = "132528"
 private const val PALMER_KIM = "132543"
 
-private val CORE_OUTAGES: Map<String, CoreFault> =
+private val KEVIN_YU = EspnAthlete(espnId = "1", name = "Kevin Yu")
+private val TOM_KIM = EspnAthlete(espnId = "2", name = "Tom Kim")
+private val TOM_HOGE = EspnAthlete(espnId = "3", name = "Tom Hoge")
+
+private val LEADERBOARD_OUTAGES: Map<String, LeaderboardFault> =
     mapOf(
         "cannot be reached" to { throw ConnectException("Connection refused") },
         // What the production engine throws for a body cut short: neither an IOException nor any type of ktor's.
         "is cut off mid-body" to { error("Content-Length mismatch: expected 190 bytes, but received 10 bytes") },
         "answers 403" to { respondError(HttpStatusCode.Forbidden) },
         "sends a malformed body" to { respond("<html>") },
-        "lists nobody" to { respond("""{"items": []}""") },
+        "lists no event" to { respond("""{"events": []}""") },
+        "answers with another event" to { respond(RecordedZurich().leaderboardWith(eventId = "401811944")) },
     )
 
 class EspnPartnerLookupSpec : FunSpec({
@@ -71,124 +77,145 @@ class EspnPartnerLookupSpec : FunSpec({
         }
     }
 
-    test("a second load of the event asks the core API for nothing") {
+    test("the first load of the event makes one leaderboard request, and a second makes none") {
         val zurich = RecordedZurich()
         val first = zurich.fetch()
-        zurich.coreRequests shouldHaveSize ZURICH_CORE_REQUESTS
+        zurich.leaderboardRequests.map { it.parameters["event"] } shouldBe listOf(ZURICH_ESPN_ID)
 
         val second = zurich.fetch(date = ZURICH_DATE.plusDays(1))
 
         second shouldBe first
-        zurich.coreRequests shouldHaveSize ZURICH_CORE_REQUESTS
+        zurich.leaderboardRequests shouldHaveSize 1
     }
 
-    CORE_OUTAGES.forEach { (outage, fault) ->
-        test("when the core API $outage, the event still loads with every partner on its surname row") {
+    LEADERBOARD_OUTAGES.forEach { (outage, fault) ->
+        test("when the leaderboard $outage, the event loads on its surname rows and the next load does not ask again") {
             val zurich = RecordedZurich(fault)
 
             val event = zurich.fetch()
+            zurich.fetch(date = ZURICH_DATE.plusDays(1)) shouldBe event
 
             event.competitors shouldHaveSize 2 * ZURICH_TEAM_COUNT
             event.competitors.filterNot { it.hasSyntheticId }.shouldBeEmpty()
             event.slots(YU_KIM) shouldBe listOf("Yu", "Kim")
-            zurich.coreRequests.filter { it.endsWith("/roster") }.shouldBeEmpty()
+            zurich.leaderboardRequests shouldHaveSize 1
         }
-    }
-
-    test("partners are identified on the first load after the core API recovers") {
-        val zurich = RecordedZurich(fault = { respondError(HttpStatusCode.ServiceUnavailable) })
-        zurich.fetch()
-
-        zurich.fault = { null }
-
-        zurich.fetch(date = ZURICH_DATE.plusDays(1)).competitors.filter { it.hasSyntheticId }.shouldBeEmpty()
-    }
-
-    test("a roster that fails once is asked for again within the same load") {
-        val zurich = RecordedZurich()
-        zurich.fault = { path ->
-            val isFirstAsk = path == rosterPath(YU_KIM) && zurich.coreRequests.count { it == path } == 1
-            if (isFirstAsk) respondError(HttpStatusCode.BadGateway) else null
-        }
-
-        zurich.fetch().slots(YU_KIM) shouldBe listOf("Kevin Yu", "Tom Kim")
     }
 
     listOf(
-        "fails" to null,
-        "names one partner" to """{"entries": [{"playerId": 1}]}""",
-        "names one partner twice" to """{"entries": [{"playerId": 1}, {"playerId": 1}]}""",
-        "names a partner without an id" to """{"entries": [{"playerId": 1}, {"playerId": 2}]}""",
-        "is malformed" to """{"entries": "none"}""",
-    ).forEach { (problem, body) ->
-        test("a team whose roster $problem falls back alone, and is the only one asked for again") {
+        "is empty" to "[]",
+        "names one partner" to rosterOf(KEVIN_YU),
+        "names one partner twice" to rosterOf(KEVIN_YU, KEVIN_YU),
+        "names a partner without an id" to rosterOf(KEVIN_YU, TOM_KIM.copy(espnId = "")),
+        "has an entry without its athlete" to """[{"playerId": 1}, {"playerId": 2}]""",
+    ).forEach { (problem, roster) ->
+        test("a team whose roster $problem falls back alone") {
             val zurich = RecordedZurich()
-            zurich.fault = { path ->
-                when {
-                    path == "/athletes/1" -> respond("""{"id": "1", "fullName": "Kevin Yu"}""")
-                    path == "/athletes/2" -> respond("""{"id": "", "fullName": "Tom Kim"}""")
-                    path != rosterPath(YU_KIM) -> null
-                    body == null -> respondError(HttpStatusCode.NotFound)
-                    else -> respond(body)
-                }
-            }
+            zurich.fault = { respond(zurich.leaderboardWith(mapOf(YU_KIM to roster))) }
 
-            val event = zurich.fetch()
-
-            event.competitors.filter { it.hasSyntheticId }.map { it.name } shouldBe listOf("Yu", "Kim")
-            zurich.coreRequests.clear()
-            zurich.fetch(date = ZURICH_DATE.plusDays(1))
-            zurich.coreRequests.filter { it.endsWith("/roster") }.distinct() shouldBe listOf(rosterPath(YU_KIM))
+            zurich.fetch().competitors.filter { it.hasSyntheticId }.map { it.name } shouldBe listOf("Yu", "Kim")
         }
     }
 
     test("a roster outranks a team name ESPN left over from an earlier pairing") {
         // The 2025 Zurich listed Thorbjornsen and Vilips, who finished T4, as "Alexander/Yuan".
+        val finishers = rosterOf(EspnAthlete("1", "Michael Thorbjornsen"), EspnAthlete("2", "Karl Vilips"))
         val zurich = RecordedZurich()
-        zurich.fault = { path ->
-            when (path) {
-                rosterPath(YU_KIM) -> respond("""{"entries": [{"playerId": 1}, {"playerId": 2}]}""")
-                "/athletes/1" -> respond("""{"id": "1", "fullName": "Michael Thorbjornsen"}""")
-                "/athletes/2" -> respond("""{"id": "2", "fullName": "Karl Vilips"}""")
-                else -> null
-            }
-        }
+        zurich.fault = { respond(zurich.leaderboardWith(mapOf(YU_KIM to finishers))) }
 
         zurich.fetch().slots(YU_KIM) shouldBe listOf("Michael Thorbjornsen", "Karl Vilips")
     }
 
-    test("a cached pairing is asked for again once it expires, so a partner replaced before play is picked up") {
-        val nanos = AtomicLong(0)
-        val replacement = AtomicReference("Tom Kim")
-        val core =
-            MockEngine { request ->
-                when (request.url.encodedPath.substringAfterLast('/')) {
-                    "competitors" -> respond("""{"items": [{"id": "$YU_KIM"}]}""")
-                    "roster" -> respond("""{"entries": [{"playerId": 1}, {"playerId": 2}]}""")
-                    "1" -> respond("""{"id": "1", "fullName": "Kevin Yu"}""")
-                    else -> respond("""{"id": "2", "fullName": "${replacement.get()}"}""")
-                }
-            }
-        val lookup = EspnPartnerLookup(HttpClient(core), "https://core.test", ticker = Ticker(nanos::get))
-        val event = RecordedZurich(fault = { respondError(HttpStatusCode.ServiceUnavailable) }).fetch()
-        lookup.identifyPartners(event).slots(YU_KIM) shouldBe listOf("Kevin Yu", "Tom Kim")
-        replacement.set("Tom Hoge")
+    test("cached partners are asked for again after a day, so a partner replaced before play is picked up") {
+        val lookup = TimedLookup(rosterOf(KEVIN_YU, TOM_KIM))
+        lookup.slots() shouldBe listOf("Kevin Yu", "Tom Kim")
+        lookup.roster.set(rosterOf(KEVIN_YU, TOM_HOGE))
 
-        nanos.set(PARTNER_CACHE_TTL.inWholeNanoseconds - 1)
-        lookup.identifyPartners(event).slots(YU_KIM) shouldBe listOf("Kevin Yu", "Tom Kim")
-        nanos.set(PARTNER_CACHE_TTL.inWholeNanoseconds + 1)
-        lookup.identifyPartners(event).slots(YU_KIM) shouldBe listOf("Kevin Yu", "Tom Hoge")
+        lookup.clock += PARTNER_CACHE_TTL - 1.seconds
+        lookup.slots() shouldBe listOf("Kevin Yu", "Tom Kim")
+        lookup.clock += 2.seconds
+        lookup.slots() shouldBe listOf("Kevin Yu", "Tom Hoge")
     }
 
-    test("a core API that hangs costs the lookup its budget and no more") {
-        val hanging = HttpClient(MockEngine { awaitCancellation() })
-        val event = RecordedZurich(fault = { respondError(HttpStatusCode.ServiceUnavailable) }).fetch()
+    listOf(
+        "a leaderboard that is down" to null,
+        "an incomplete roster" to rosterOf(KEVIN_YU),
+    ).forEach { (gap, roster) ->
+        test("$gap is asked for again once the retry delay has passed, and not before") {
+            val lookup = TimedLookup(roster)
+            lookup.slots() shouldBe listOf("Yu", "Kim")
+            lookup.roster.set(rosterOf(KEVIN_YU, TOM_KIM))
 
-        val lookup = EspnPartnerLookup(hanging, "https://core.test", budget = 50.milliseconds)
+            lookup.clock += PARTNER_RETRY_DELAY - 1.seconds
+            lookup.slots() shouldBe listOf("Yu", "Kim")
+            lookup.requests.get() shouldBe 1
+            lookup.clock += 2.seconds
+            lookup.slots() shouldBe listOf("Kevin Yu", "Tom Kim")
+        }
 
-        lookup.identifyPartners(event) shouldBe event
+        test("$gap when the day is up leaves the partners already known, and is asked for again after the delay") {
+            val lookup = TimedLookup(rosterOf(KEVIN_YU, TOM_KIM))
+            lookup.slots()
+            lookup.roster.set(roster)
+
+            lookup.clock += PARTNER_CACHE_TTL + 1.seconds
+            repeat(2) { lookup.slots() shouldBe listOf("Kevin Yu", "Tom Kim") }
+            lookup.requests.get() shouldBe 2
+            lookup.roster.set(rosterOf(KEVIN_YU, TOM_HOGE))
+            lookup.clock += PARTNER_RETRY_DELAY + 1.seconds
+            lookup.slots() shouldBe listOf("Kevin Yu", "Tom Hoge")
+        }
+    }
+
+    test("a team ESPN renames is looked up at once, though the day is not up") {
+        val lookup = TimedLookup(rosterOf(KEVIN_YU, TOM_KIM))
+        lookup.slots()
+        lookup.roster.set(rosterOf(KEVIN_YU, TOM_HOGE))
+
+        lookup.slots(surnames = listOf("Yu", "Hoge")) shouldBe listOf("Kevin Yu", "Tom Hoge")
+    }
+
+    test("a leaderboard that hangs costs one load the timeout and the next load nothing") {
+        val requests = AtomicInteger()
+        val hanging =
+            MockEngine {
+                requests.incrementAndGet()
+                awaitCancellation()
+            }
+        val event = surnameOnlyZurich()
+        val lookup = EspnPartnerLookup(HttpClient(hanging), "https://leaderboard.test", timeout = 50.milliseconds)
+
+        repeat(2) { lookup.identifyPartners(event) shouldBe event }
+
+        requests.get() shouldBe 1
     }
 })
+
+/** The Yu/Kim team alone, over a clock the test moves. A null [roster] is a leaderboard that is down. */
+private class TimedLookup(initialRoster: String?) {
+    val roster = AtomicReference(initialRoster)
+    val requests = AtomicInteger()
+    val clock = TestTimeSource()
+    private val engine =
+        MockEngine {
+            requests.incrementAndGet()
+            when (val answer = roster.get()) {
+                null -> respondError(HttpStatusCode.ServiceUnavailable)
+                else -> respond(RecordedZurich().leaderboardWith(mapOf(YU_KIM to answer)))
+            }
+        }
+    private val lookup = EspnPartnerLookup(HttpClient(engine), "https://leaderboard.test", timeSource = clock)
+
+    suspend fun slots(surnames: List<String> = listOf("Yu", "Kim")): List<String> {
+        val event = surnameOnlyZurich()
+        val rows = event.competitors.filter { it.pairKey == "team:$YU_KIM" }
+        val team = rows.zip(surnames) { row, surname -> row.copy(name = surname) }
+        return lookup.identifyPartners(event.copy(competitors = team)).slots(YU_KIM)
+    }
+}
+
+private suspend fun surnameOnlyZurich(): EspnTournament =
+    RecordedZurich(fault = { respondError(HttpStatusCode.ServiceUnavailable) }).fetch()
 
 private fun EspnTournament.slots(teamId: String): List<String> =
     competitors.filter { it.pairKey == "team:$teamId" }.sortedBy { it.overrideKey }.map { it.name }

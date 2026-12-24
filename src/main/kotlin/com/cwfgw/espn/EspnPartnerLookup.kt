@@ -3,162 +3,133 @@ package com.cwfgw.espn
 import com.cwfgw.golfers.surnameKey
 import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
-import com.github.benmanes.caffeine.cache.Ticker
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import io.ktor.client.request.parameter
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.toJavaDuration
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 private val log = KotlinLogging.logger {}
 
-/** The only ESPN API that says which athletes make up a team: the scoreboard sends "Last/Last" alone. */
-const val ESPN_DEFAULT_CORE_BASE_URL: String = "https://sports.core.api.espn.com/v2/sports/golf"
+/** Names a team's athletes, where the scoreboard sends "Last/Last" alone. ESPN answers 404 with `/pga` in the path. */
+const val ESPN_DEFAULT_LEADERBOARD_URL: String =
+    "https://site.web.api.espn.com/apis/site/v2/sports/golf/leaderboard"
 
-/** Well inside Cloud Run's 90-second request limit, so a hanging core API delays a finalize instead of failing it. */
-private val DEFAULT_LOOKUP_BUDGET: Duration = 20.seconds
+/** A page load waits this long at most. ESPN answers in about a second. */
+internal val PARTNER_LOOKUP_TIMEOUT: Duration = 3.seconds
 
 /** Picks up a partner replaced before play, since ESPN can keep the old team name; long enough to span a round. */
 internal val PARTNER_CACHE_TTL: Duration = 1.days
 
-private const val MAX_CONCURRENT_TEAMS: Int = 16
-private const val MAX_CACHED_TEAMS: Long = 1_000
+/** Longer than the scoreboard's own cache, or a leaderboard that is down would slow every scoreboard load. */
+internal val PARTNER_RETRY_DELAY: Duration = 5.minutes
 
-/** Above any field ESPN lists (80 teams in 2025), so the list always fits one page. */
-private const val COMPETITOR_PAGE_SIZE: Int = 500
+private const val MAX_CACHED_EVENTS: Long = 100
 
-/**
- * Teams are cached one by one and only when complete, so a failed team is retried by the next scoreboard load
- * without asking again for the others.
- */
 internal class EspnPartnerLookup(
     private val httpClient: HttpClient,
-    private val coreBaseUrl: String,
-    private val budget: Duration = DEFAULT_LOOKUP_BUDGET,
-    ticker: Ticker = Ticker.systemTicker(),
+    private val leaderboardUrl: String,
+    private val timeout: Duration = PARTNER_LOOKUP_TIMEOUT,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
-    private val athletesByTeam: Cache<PartnerTeam, List<EspnAthlete>> =
-        Caffeine.newBuilder()
-            .maximumSize(MAX_CACHED_TEAMS)
-            .expireAfterWrite(PARTNER_CACHE_TTL.toJavaDuration())
-            .ticker(ticker)
-            .build()
+    private val partnersByEvent: Cache<String, KnownPartners> =
+        Caffeine.newBuilder().maximumSize(MAX_CACHED_EVENTS).build()
 
-    /** Never throws for a core API failure: a team ESPN can't identify keeps its surname rows. */
+    /** Never throws for a leaderboard failure: a team ESPN can't identify keeps its surname rows. */
     suspend fun identifyPartners(event: EspnTournament): EspnTournament {
         val teams = event.partnerTeams()
         if (teams.isEmpty()) return event
-        val unknown = teams.filter { athletesByTeam.getIfPresent(it) == null }
-        if (unknown.isNotEmpty()) loadWithinBudget(event, unknown)
+        val cached = partnersByEvent.getIfPresent(event.espnId)
+        val known =
+            if (cached != null && cached.isCurrentFor(teams)) {
+                cached
+            } else {
+                load(event.espnId, teams, previous = cached).also { partnersByEvent.put(event.espnId, it) }
+            }
         val athleteBySlot =
-            teams.flatMap { team -> team.slotIds.zip(athletesByTeam.getIfPresent(team).orEmpty()) }.toMap()
+            teams.flatMap { team -> team.slotIds.zip(known.athletesByTeam[team].orEmpty()) }.toMap()
         return event.copy(competitors = event.competitors.map { row -> row.identifiedAs(athleteBySlot[row.espnId]) })
     }
 
-    private suspend fun loadWithinBudget(
-        event: EspnTournament,
-        teams: List<PartnerTeam>,
-    ) {
-        val started = System.currentTimeMillis()
-        withTimeoutOrNull(budget) {
-            loadTeams(event, teams)
-            // Once more for a team lost to a passing failure: finalize writes what this load found.
-            loadTeams(event, teams.filter { athletesByTeam.getIfPresent(it) == null })
-        }
-        val missing = teams.count { athletesByTeam.getIfPresent(it) == null }
-        val elapsed = System.currentTimeMillis() - started
-        log.info {
-            "cwfgw4k.espn event=partner-lookup teams=${teams.size} missing=$missing duration_ms=$elapsed"
-        }
+    /** A team this answer lacks keeps its [previous] partners, which are likelier right than a surname. */
+    private suspend fun load(
+        eventId: String,
+        teams: Set<PartnerTeam>,
+        previous: KnownPartners?,
+    ): KnownPartners {
+        val started = timeSource.markNow()
+        val rosters = withTimeoutOrNull(timeout) { fetchRosters(eventId) }.orEmpty()
+        val answered = teams.identifiedFrom(rosters)
+        val athletesByTeam = previous?.athletesByTeam.orEmpty() + answered
+        val missing = teams.size - answered.size
+        val elapsed = started.elapsedNow().inWholeMilliseconds
+        log.info { "cwfgw4k.espn event=partner-lookup teams=${teams.size} missing=$missing duration_ms=$elapsed" }
+        val lifetime = if (missing == 0) PARTNER_CACHE_TTL else PARTNER_RETRY_DELAY
+        return KnownPartners(athletesByTeam, loadedFor = teams, refreshAt = timeSource.markNow() + lifetime)
     }
-
-    /** The list goes first, so an unreachable core API costs one request and not one per team. */
-    private suspend fun loadTeams(
-        event: EspnTournament,
-        teams: List<PartnerTeam>,
-    ) {
-        val competitionId = event.competitionId
-        if (teams.isEmpty() || competitionId == null) return
-        val competitorsUrl =
-            "$coreBaseUrl/leagues/pga/events/${event.espnId}/competitions/$competitionId/competitors"
-        val listed =
-            orNullOnFailure {
-                fetchCore<CoreCompetitorsJson>("$competitorsUrl?limit=$COMPETITOR_PAGE_SIZE")
-                    .items.map { it.id }.toSet()
-            } ?: return
-        val permits = Semaphore(MAX_CONCURRENT_TEAMS)
-        coroutineScope {
-            teams.filter { it.teamId in listed }
-                .map { team -> async { permits.withPermit { loadTeam(competitorsUrl, team) } } }
-                .awaitAll()
-        }
-    }
-
-    private suspend fun loadTeam(
-        competitorsUrl: String,
-        team: PartnerTeam,
-    ) {
-        val athletes = orNullOnFailure { fetchAthletes("$competitorsUrl/${team.teamId}/roster") } ?: return
-        val identified = athletes.filter { it.espnId.isNotBlank() && it.name.isNotBlank() }.distinctBy { it.espnId }
-        val isComplete = athletes.size == team.surnames.size && identified.size == athletes.size
-        // Not checked against the surnames: ESPN reuses team ids and can leave an earlier pairing's name on them.
-        if (isComplete) athletesByTeam.put(team, athletes.inSlotOrder(team.surnames))
-    }
-
-    private suspend fun fetchAthletes(rosterUrl: String): List<EspnAthlete> =
-        coroutineScope {
-            fetchCore<CoreRosterJson>(rosterUrl).entries
-                .map { entry -> async { fetchCore<CoreAthleteJson>("$coreBaseUrl/athletes/${entry.playerId}") } }
-                .awaitAll()
-                .map { EspnAthlete(espnId = it.id, name = it.fullName) }
-        }
-
-    private suspend inline fun <reified T> fetchCore(url: String): T =
-        espnJson.decodeFromString(httpClient.get(url).bodyIfOk(subject = url))
 
     // Every failure: ktor has a type of its own for a cut-off body, a bad header and a redirect loop.
     @Suppress("TooGenericExceptionCaught")
-    private suspend fun <T> orNullOnFailure(fetch: suspend () -> T): T? =
+    private suspend fun fetchRosters(eventId: String): Map<String, List<EspnAthlete>> =
         try {
-            fetch()
+            val body = httpClient.get(leaderboardUrl) { parameter("event", eventId) }.bodyIfOk(subject = eventId)
+            parseRosters(body, eventId)
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
-            log.warn(e) { "ESPN core API lookup of team partners failed" }
-            null
+            log.warn(e) { "ESPN leaderboard lookup of team partners failed" }
+            emptyMap()
         }
+}
+
+/** [loadedFor] so a team ESPN adds or renames is looked up at once, not when the entry expires. */
+private data class KnownPartners(
+    val athletesByTeam: Map<PartnerTeam, List<EspnAthlete>>,
+    val loadedFor: Set<PartnerTeam>,
+    val refreshAt: TimeMark,
+) {
+    fun isCurrentFor(teams: Set<PartnerTeam>): Boolean = loadedFor == teams && refreshAt.hasNotPassedNow()
 }
 
 /** [slotIds] and [surnames] are in the scoreboard's order, which numbers the slots a manual link is stored under. */
 private data class PartnerTeam(
-    val eventId: String,
     val teamId: String,
     val slotIds: List<String>,
     val surnames: List<String>,
 )
 
-private fun EspnTournament.partnerTeams(): List<PartnerTeam> =
+private fun EspnTournament.partnerTeams(): Set<PartnerTeam> =
     competitors
         .filter { it.hasSyntheticId }
         .groupBy { it.pairKey.orEmpty() }
         .map { (pairKey, rows) ->
             PartnerTeam(
-                eventId = espnId,
                 teamId = pairKey.removePrefix(TEAM_PAIR_KEY_PREFIX),
                 slotIds = rows.map { it.espnId },
                 surnames = rows.map { it.name },
             )
-        }
+        }.toSet()
+
+/** Not checked against the surnames: ESPN reuses team ids and can leave an earlier pairing's name on them. */
+private fun Set<PartnerTeam>.identifiedFrom(
+    rosters: Map<String, List<EspnAthlete>>,
+): Map<PartnerTeam, List<EspnAthlete>> =
+    associateWith { team -> rosters[team.teamId].orEmpty() }
+        .filter { (team, athletes) -> athletes.isCompleteFor(team) }
+        .mapValues { (team, athletes) -> athletes.inSlotOrder(team.surnames) }
+
+private fun List<EspnAthlete>.isCompleteFor(team: PartnerTeam): Boolean =
+    size == team.surnames.size &&
+        all { it.espnId.isNotBlank() && it.name.isNotBlank() } &&
+        distinctBy { it.espnId }.size == size
 
 private fun EspnCompetitor.identifiedAs(athlete: EspnAthlete?): EspnCompetitor =
     if (athlete == null) this else copy(espnId = athlete.espnId, name = athlete.name, partnerSlotId = espnId)
@@ -172,21 +143,42 @@ private fun List<EspnAthlete>.inSlotOrder(surnames: List<String>): List<EspnAthl
         order.zip(surnames).count { (athlete, surname) -> surnameKey(athlete.name) == surnameKey(surname) }
     }
 
-@Serializable
-internal data class CoreCompetitorsJson(val items: List<CoreCompetitorJson>)
+/** By team id. */
+private fun parseRosters(
+    body: String,
+    eventId: String,
+): Map<String, List<EspnAthlete>> =
+    espnJson.decodeFromString<LeaderboardJson>(body).events
+        .filter { it.id == eventId }
+        .flatMap { event -> event.competitions.flatMap(LeaderboardCompetitionJson::competitors) }
+        .associate { team ->
+            team.id to team.roster.map { EspnAthlete(espnId = it.athlete.id, name = it.athlete.displayName) }
+        }
 
 @Serializable
-internal data class CoreCompetitorJson(val id: String)
+internal data class LeaderboardJson(val events: List<LeaderboardEventJson>)
 
 @Serializable
-internal data class CoreRosterJson(val entries: List<CoreRosterEntryJson>)
-
-/** The id is used rather than the entry's athlete link, which ESPN sends as plain `http`. */
-@Serializable
-internal data class CoreRosterEntryJson(val playerId: Long)
-
-@Serializable
-internal data class CoreAthleteJson(
+internal data class LeaderboardEventJson(
     val id: String,
-    val fullName: String,
+    val competitions: List<LeaderboardCompetitionJson> = emptyList(),
+)
+
+@Serializable
+internal data class LeaderboardCompetitionJson(val competitors: List<LeaderboardTeamJson> = emptyList())
+
+@Serializable
+internal data class LeaderboardTeamJson(
+    val id: String,
+    val roster: List<LeaderboardRosterEntryJson> = emptyList(),
+)
+
+/** An entry without its athlete reads as a blank one, so only its own team falls back. */
+@Serializable
+internal data class LeaderboardRosterEntryJson(val athlete: LeaderboardAthleteJson = LeaderboardAthleteJson())
+
+@Serializable
+internal data class LeaderboardAthleteJson(
+    val id: String = "",
+    val displayName: String = "",
 )
