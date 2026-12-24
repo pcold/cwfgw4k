@@ -31,9 +31,14 @@ pull request, CI, and the automated review.
 
 ## Git
 
-If the checkout is not already on the ticket's branch, create a worktree for
-it with `bin/ticket-worktree`. It branches from the latest `origin/main` and
-takes the branch name that Linear gives the issue.
+If the checkout is not already on the ticket's branch, get onto it:
+
+- When the ticket has no branch yet, create a worktree for it with
+  `bin/ticket-worktree`. It branches from the latest `origin/main` and takes
+  the branch name that Linear gives the issue.
+- When the branch is already pushed, check it out as step 3 of
+  [`resolve-reviews`](skills/resolve-reviews/SKILL.md) says. The script would
+  start it again from `main`, without its commits.
 
 Never push to `main`. Never amend a commit. After the first push, only add
 commits: never rebase, and never force-push. Merge the base branch in only
@@ -42,8 +47,7 @@ when GitHub shows that the pull request conflicts with it.
 ## Review steps
 
 Before the first push, run these on the branch diff, in this order. A fix round
-repeats only what step 5 of
-[`resolve-reviews`](skills/resolve-reviews/SKILL.md) names.
+repeats only what step 5 of `resolve-reviews` names.
 
 1. Delete every comment that restates the code. The cover-the-comment test in
    the style guide decides which ones do.
