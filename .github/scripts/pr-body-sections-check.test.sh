@@ -400,6 +400,22 @@ mismatched_table="$(replace_section "${filled}" "Verification" $'Ran a \\\\| b\n
 expect_out 1 "dashes under rows with unequal cell counts make a heading" "section 'Verification' is empty." \
     run_check "${mismatched_table}"
 
+lone_tag_then_dashes="$(replace_section "${filled}" "Verification" $'<img src="run.png" alt=\'The run\'>\n---\n')"
+expect_out 0 "dashes after a lone HTML tag do not turn it into a heading" "Pull request body sections OK." \
+    run_check "${lone_tag_then_dashes}"
+
+lone_tag_then_heading="$(replace_section "${filled}" "Review" $'</b>\n## Review\n\nLooked.' | awk '!/^## Review$/ || seen++')"
+expect_out 1 "a heading directly under a lone HTML tag does not count" "section 'Review' is missing." \
+    run_check "${lone_tag_then_heading}"
+
+lone_tag_in_paragraph="$(replace_section "${filled}" "Verification" $'Ran tests.\n<br>\n---')"
+expect_out 1 "a lone HTML tag does not interrupt a paragraph" "section 'Verification' is empty." \
+    run_check "${lone_tag_in_paragraph}"
+
+lone_tag_then_comment="$(replace_section "${filled}" "Why" $'<br>\n<!--\nReason.\n\nMore.\n-->\n')"
+expect_out 1 "a comment under a lone HTML tag does not fill Why" "section 'Why' is empty." \
+    run_check "${lone_tag_then_comment}"
+
 info_closer=$'## Why\n\nReason.\n\n## What changed\n\nChanged.\n\n## Scope\n\n```\n```not-a-close\n## Blast Radius\n\nLooks filled.\n\n## Verification\n\nRan.\n\n## Review\n\nLooked.\n```\n\n## Blast Radius\n\n## Verification\n\n## Review\n'
 expect_out 1 "an info-string fence closer does not fill later sections" "section 'Blast Radius' is empty." \
     run_check "${info_closer}"

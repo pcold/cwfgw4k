@@ -57,12 +57,15 @@ function opens_fence(text) {
     fence = substr(text, 1, RLENGTH)
     return 1
 }
-function html_leaf(text) {
+function is_lone_tag(text) {
+    return text ~ /^<([a-z][a-z0-9-]*( +[a-z_:][a-z0-9_.:-]*( *= *([^ "\047=<>`]+|\047[^\047]*\047|"[^"]*"))?)* *\/?|\/[a-z][a-z0-9-]* *)>$/
+}
+function html_leaf(text, in_paragraph) {
     text = tolower(text)
     if (text ~ /^<!--/) return "comment"
     if (text ~ /^<(pre|script|style|textarea)([ >]|$)/) return "raw"
     if (text ~ /^<\/?(address|article|aside|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|nav|ol|optgroup|option|p|param|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)([ >]|\/>|$)/) return "tag"
-    return ""
+    return !in_paragraph && is_lone_tag(text) ? "tag" : ""
 }
 function outside_comments(text, in_comment,    out, at) {
     while (1) {
@@ -79,7 +82,8 @@ function leaf_closes(text) {
     if (open_leaf == "raw") return tolower(text) ~ /<\/(pre|script|style|textarea)>/
     # A line can close one comment and open another, and GitHub hides both.
     if (open_leaf == "comment") return !ends_in_comment
-    return text == ""
+    # GitHub hides a comment in a tag block even past a blank line.
+    return text == "" && !ends_in_comment
 }
 function is_thematic_break(text) {
     gsub(/ /, "", text)
@@ -117,7 +121,7 @@ function read_line(line,    in_paragraph, start, rest, level, leaf, offset, titl
     rest = substr(line, start + 1)
 
     if (open_leaf ~ /^(fence|raw|tag|comment)$/) {
-        emit(open_leaf == "comment" ? outside_comments(rest, 1) : line)
+        emit(open_leaf ~ /^(tag|comment)$/ ? outside_comments(rest, ends_in_comment) : line)
         if (leaf_closes(rest)) open_leaf = ""
         return
     }
@@ -130,9 +134,9 @@ function read_line(line,    in_paragraph, start, rest, level, leaf, offset, titl
         if ((level = atx_level(rest)) > 0) { start_block(""); heading(level, atx_title(rest), line); return }
         if (rest ~ /^>/) { start_block(""); emit(line); return }
         if (opens_fence(rest)) { start_block("fence"); emit(line); return }
-        if ((leaf = html_leaf(rest)) != "") {
+        if ((leaf = html_leaf(rest, in_paragraph)) != "") {
             start_block(leaf)
-            emit(leaf == "comment" ? substr(line, 1, start) outside_comments(rest, 0) : line)
+            emit(leaf == "raw" ? line : substr(line, 1, start) outside_comments(rest, 0))
             if (leaf_closes(rest)) open_leaf = ""
             return
         }
