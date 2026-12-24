@@ -307,6 +307,59 @@ unclosed_numbered_fence="$(replace_section "${filled}" "Verification" $'1. ```ba
 expect_out 0 "an unclosed numbered list-item fence still finds Review" "Pull request body sections OK." \
     run_check "${unclosed_numbered_fence}"
 
+tab_in_list_fence="$(replace_section "${filled}" "Verification" $'- ```bash\n\t./gradlew check --rerun-tasks\n  ```')"
+expect_out 0 "a tab-indented line stays inside a list-item fence" "Pull request body sections OK." \
+    run_check "${tab_in_list_fence}"
+
+later_line_fence="$(replace_section "${filled}" "Verification" $'- Ran:\n\n  ```bash\n  ./gradlew check --rerun-tasks')"
+expect_out 0 "a fence opened on a later line of a list item ends with the item" "Pull request body sections OK." \
+    run_check "${later_line_fence}"
+
+nested_later_line_fence="$(replace_section "${filled}" "Verification" $'- outer\n  - inner\n\n    ```bash\n    cmd\n  ```\n  cmd')"
+expect_out 0 "a fence in a nested list item ends with that item" "Pull request body sections OK." \
+    run_check "${nested_later_line_fence}"
+
+for thematic_break in '* * *' '- - -'; do
+    expect_out 1 "a thematic break does not fill Why: ${thematic_break}" "section 'Why' is empty." \
+        run_check "$(replace_section "${filled}" "Why" "${thematic_break}")"
+done
+
+second_marker_in_paragraph="$(replace_section "${filled}" "Verification" $'Ran the tests in step\n2. ```\n   cmd\n   ```')"
+expect_out 1 "an ordered marker other than 1. does not interrupt a paragraph" "section 'Review' is missing." \
+    run_check "${second_marker_in_paragraph}"
+
+first_marker_in_paragraph="$(replace_section "${filled}" "Verification" $'Ran the tests:\n1. ```\n   cmd\n   ```')"
+expect_out 0 "an ordered marker of 1. interrupts a paragraph" "Pull request body sections OK." \
+    run_check "${first_marker_in_paragraph}"
+
+second_list_item_fence="$(replace_section "${filled}" "Verification" $'1. Ran the tests\n2. ```\n   cmd\n   ```')"
+expect_out 0 "an ordered marker of 2. follows an item that holds a paragraph" "Pull request body sections OK." \
+    run_check "${second_list_item_fence}"
+
+setext_paragraph="$(replace_section "${filled}" "Verification" $'Ran tests.\n\nThe next line only looks like the\nReview\n---\n\nLooked.' | awk '/^## Review$/ { exit } { print }')"
+expect_out 1 "the last line of a longer setext heading is not its name" "section 'Review' is missing." \
+    run_check "${setext_paragraph}"
+
+setext_after_empty=$'Why\n---\n\nWhat changed\n------------\n\nChanged.\n\n## Scope\n\nIn.\n\n## Blast Radius\n\nCI.\n\n## Verification\n\nRan.\n\n## Review\n\nLooked.\n'
+expect_out 1 "a setext heading does not fill the section before it" "section 'Why' is empty." \
+    run_check "${setext_after_empty}"
+
+list_item_div="$(replace_section "${filled}" "Verification" $'- Ran:\n  <div>\n  cmd')"
+expect_out 0 "an HTML block in a list item ends with the item" "Pull request body sections OK." \
+    run_check "${list_item_div}"
+
+list_item_comment="$(replace_section "${filled}" "Verification" $'- Ran.\n  <!-- unclosed')"
+expect_out 0 "a comment in a list item ends with the item" "Pull request body sections OK." \
+    run_check "${list_item_comment}"
+
+list_item_pre="$(replace_section "${filled}" "Review" $'- <pre>\n  ## Review\n\n  Looked.\n  </pre>' | awk '!/^## Review$/')"
+expect_out 1 "a heading in a pre block on a list marker line does not count" "section 'Review' is missing." \
+    run_check "${list_item_pre}"
+
+list_item_heading="$(drop_section "${filled}" "Review")"$'\n\n- Ran.\n\n  ## Review\n\n  Looked.'
+expect_out 1 "a heading inside a list item is not a section" "section 'Review' is missing." \
+    run_check "${list_item_heading}"
+
 info_closer=$'## Why\n\nReason.\n\n## What changed\n\nChanged.\n\n## Scope\n\n```\n```not-a-close\n## Blast Radius\n\nLooks filled.\n\n## Verification\n\nRan.\n\n## Review\n\nLooked.\n```\n\n## Blast Radius\n\n## Verification\n\n## Review\n'
 expect_out 1 "an info-string fence closer does not fill later sections" "section 'Blast Radius' is empty." \
     run_check "${info_closer}"
