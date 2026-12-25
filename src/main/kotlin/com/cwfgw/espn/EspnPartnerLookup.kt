@@ -51,7 +51,7 @@ internal class EspnPartnerLookup(
     /** By event: two dates of one event can load at once, and a late failure would undo what the other found. */
     private val loading = ConcurrentHashMap<String, Mutex>()
 
-    /** Never throws for a leaderboard failure: a team ESPN can't identify keeps its surname rows. */
+    /** Never throws for a leaderboard failure: a team never yet identified keeps its surname rows. */
     suspend fun identifyPartners(event: EspnTournament): EspnTournament {
         val teams = event.partnerTeams()
         if (teams.isEmpty()) return event
