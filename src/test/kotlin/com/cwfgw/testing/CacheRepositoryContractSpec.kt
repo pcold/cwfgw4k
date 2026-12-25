@@ -11,7 +11,6 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import java.time.Instant
 
-// Values Postgres's JSONB hands back byte for byte: it respaces an object's members, which the fake does not.
 private const val FRESH = "\"fresh\""
 private const val STALE = "\"stale\""
 
@@ -42,6 +41,13 @@ private val cacheContract: List<ContractCase<CacheRepository>> =
             tx.get { repository.get("rev-a /api/v1/leagues") } shouldBe "[]"
             tx.get { repository.get("rev-a /api/v1/expired") }.shouldBeNull()
             tx.get { repository.get("rev-a /api/v1/missing") }.shouldBeNull()
+        },
+        ContractCase("a body reads back byte for byte, keeping its compact spacing, member order and number scale") {
+            val key = "rev-a /api/v1/seasons/abc/rankings"
+            val body = """{"teams":[{"teamName":"BROWN","cells":[1,2]}],"live":null,"payoutMultiplier":1.0000}"""
+            tx.update { repository.putCurrent(key, body, Instant.now().plusSeconds(60)) }
+
+            tx.get { repository.get(key) } shouldBe body
         },
         ContractCase("a second put on a key replaces its value and expiry") {
             val key = "rev-a /api/v1/scoring"

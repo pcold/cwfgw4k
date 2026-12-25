@@ -57,7 +57,7 @@ SET default_table_access_method = heap;
 
 CREATE UNLOGGED TABLE cwfgw4k.cache (
     key text NOT NULL,
-    value jsonb NOT NULL,
+    value text NOT NULL,
     expires_at timestamp with time zone NOT NULL
 );
 

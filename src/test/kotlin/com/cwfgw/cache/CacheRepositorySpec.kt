@@ -19,9 +19,12 @@ import org.jooq.SQLDialect
 import org.jooq.exception.NoDataFoundException
 import org.jooq.impl.DSL
 import java.sql.Connection
+import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicInteger
 
 private const val REPORT_KEY = "rev-a /api/v1/seasons/abc/report"
+private const val REPORT_ROUTE = "/api/v1/seasons/{id}/report"
 
 /** Committed by hand, so a second transaction can run against it while it is still open. */
 private class OpenTransaction(private val connection: Connection) : AutoCloseable {
@@ -50,6 +53,22 @@ class CacheRepositorySpec : FunSpec({
     val postgres = postgresHarness()
     val repository = CacheRepository()
     val tx = Transactor(postgres.dsl, postgres.maxPoolSize)
+
+    // Through RequestCache, as the miss answers from the loader and only the hit reads Postgres.
+    test("a hit answers byte for byte what the miss that stored it answered") {
+        val cache = RequestCache(repository, tx, revision = "rev-a", defaultTtl = Duration.ofMinutes(5))
+        val fetches = AtomicInteger()
+        val load: suspend () -> String = {
+            fetches.incrementAndGet()
+            """{"teams":[{"teamName":"BROWN","cells":[1,2]}],"live":null,"payoutMultiplier":1.0000}"""
+        }
+
+        val miss = cache.cachedJsonGet("/api/v1/seasons/abc/report", REPORT_ROUTE, fetch = load)
+        val hit = cache.cachedJsonGet("/api/v1/seasons/abc/report", REPORT_ROUTE, fetch = load)
+
+        fetches.get() shouldBe 1
+        hit shouldBe miss
+    }
 
     test("clear fails rather than reporting success when the generation row is missing") {
         postgres.openTransaction().use { open ->
