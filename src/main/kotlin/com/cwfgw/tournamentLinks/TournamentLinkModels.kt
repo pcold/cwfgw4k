@@ -6,12 +6,9 @@ import com.cwfgw.tournaments.TournamentId
 import kotlinx.serialization.Serializable
 
 /**
- * Manual ESPN→golfer link override for one specific tournament. Lets an admin pin a
- * particular ESPN competitor row (`espnCompetitorId`) to a specific [GolferId] when
- * automatic matching would otherwise return null — typically last-name-only partner
- * rows in team events with multiple matching surnames on the roster.
- *
- * Per-tournament so a wrong manual link doesn't silently misroute future tournaments.
+ * Pins one ESPN row to a golfer where automatic matching finds none or the wrong one. Per tournament, so a wrong
+ * link doesn't misroute future ones. A team partner's [espnCompetitorId] is its slot, `team:<id>:<n>`, even when
+ * ESPN identified the athlete, so a link holds whether or not the partner lookup worked.
  */
 @Serializable
 data class TournamentPlayerOverride(

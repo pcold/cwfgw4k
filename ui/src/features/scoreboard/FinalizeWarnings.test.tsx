@@ -25,6 +25,7 @@ function warningsFor(tournamentName: string, kinds: Partial<EspnImportWarnings>)
     createdGolfers: [],
     unmatchedCompetitors: [],
     contestedCompetitors: [],
+    surnameMatchedPartners: [],
     ...kinds,
   };
 }
@@ -82,8 +83,20 @@ describe('FinalizeWarnings', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('lists the partners matched by surname alone, outside the alert', () => {
+    renderWithProviders(
+      <FinalizeWarnings
+        finalized={finalizedWith([warningsFor('Zurich Classic', { surnameMatchedPartners: ['Fitzpatrick', 'Kim'] })])}
+      />,
+    );
+
+    expect(screen.getByText(/^Team partners matched by surname only/)).toBeInTheDocument();
+    expect(screen.getByText(/^Fitzpatrick, Kim\./)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('notes the golfers the import created, outside the alert', () => {
-    // A partner the import creates has a surname alone.
+    // A partner ESPN did not identify is created with a surname alone.
     const created = [golfer('g-burns', 'Sam', 'Burns'), golfer('g-griffin', '', 'Griffin')];
     renderWithProviders(
       <FinalizeWarnings finalized={finalizedWith([warningsFor('Zurich Classic', { createdGolfers: created })])} />,

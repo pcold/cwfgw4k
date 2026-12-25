@@ -353,6 +353,7 @@ export interface EspnImportWarnings {
   createdGolfers: Golfer[];
   unmatchedCompetitors: UnmatchedCompetitor[];
   contestedCompetitors: ContestedCompetitor[];
+  surnameMatchedPartners: string[];
 }
 
 export interface RosteredSurnameTwin {

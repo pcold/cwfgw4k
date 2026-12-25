@@ -302,6 +302,7 @@ export interface WireContract extends Record<string, true> {
     | 'createdGolfers'
     | 'unmatchedCompetitors'
     | 'contestedCompetitors'
+    | 'surnameMatchedPartners'
   >;
   'com.cwfgw.espn.RosteredSurnameTwin': ExactFields<
     RosteredSurnameTwin,

@@ -33,7 +33,8 @@ interface EspnClient {
      * Fetch tournaments (completed + in-progress) for a specific date.
      * Throws [EspnUpstreamException] on a non-200 response, on a request
      * that got none, and on a 200 whose body does not parse; callers decide
-     * how to translate that at the HTTP boundary.
+     * how to translate that at the HTTP boundary. A failure to identify a
+     * team event's partners never throws: see [EspnCompetitor.hasSyntheticId].
      */
     suspend fun fetchScoreboard(date: LocalDate): List<EspnTournament>
 
@@ -66,9 +67,10 @@ fun EspnClient(
     httpClient: HttpClient,
     config: EspnConfig,
     baseUrl: String = ESPN_DEFAULT_BASE_URL,
+    leaderboardUrl: String = ESPN_DEFAULT_LEADERBOARD_URL,
 ): EspnClient =
     CachingEspnClient(
-        delegate = HttpEspnClient(httpClient, baseUrl),
+        delegate = HttpEspnClient(httpClient, baseUrl, EspnPartnerLookup(httpClient, leaderboardUrl)),
         scoreboardTtl = Duration.ofSeconds(config.scoreboardCacheTtlSeconds),
         scoreboardMaxSize = config.scoreboardCacheMaxSize,
     )
@@ -200,11 +202,13 @@ internal class CachingEspnClient(
 private class HttpEspnClient(
     private val httpClient: HttpClient,
     private val baseUrl: String,
+    private val partnerLookup: EspnPartnerLookup,
 ) : EspnClient {
     override suspend fun fetchScoreboard(date: LocalDate): List<EspnTournament> {
         val scoreboardDate = date.format(DateTimeFormatter.BASIC_ISO_DATE)
         val body = fetchBody(url = "$baseUrl?dates=$scoreboardDate", subject = scoreboardDate)
         return parsedOrMalformed(subject = scoreboardDate) { parseScoreboard(body) }
+            .map { event -> partnerLookup.identifyPartners(event) }
     }
 
     override suspend fun fetchCalendar(): List<EspnCalendarEntry> {
@@ -227,7 +231,7 @@ private class HttpEspnClient(
         }
 }
 
-private suspend fun HttpResponse.bodyIfOk(subject: String): String {
+internal suspend fun HttpResponse.bodyIfOk(subject: String): String {
     if (status != HttpStatusCode.OK) {
         throw EspnUpstreamException(status = status.value, message = "ESPN returned ${status.value} for $subject")
     }
@@ -302,7 +306,7 @@ internal fun parseCalendar(body: String): List<EspnCalendarEntry> =
             )
         }
 
-private val espnJson: Json =
+internal val espnJson: Json =
     Json {
         ignoreUnknownKeys = true
     }
@@ -424,6 +428,8 @@ private fun parseEvent(event: EspnEventJson): EspnTournament {
     )
 }
 
+internal const val TEAM_PAIR_KEY_PREFIX: String = "team:"
+
 /**
  * Expand one ESPN competitor entry into one or more leaderboard rows. Team
  * entries (`type == "team"`, or names containing "/") become one row per
@@ -464,7 +470,7 @@ private fun parseCompetitor(
     val isTeamEntry = json.type == "team" || displayName.contains("/")
     if (!isTeamEntry) return listOf(entry)
 
-    val pairKey = "team:$entryId"
+    val pairKey = "$TEAM_PAIR_KEY_PREFIX$entryId"
     return displayName
         .split("/")
         .map(String::trim)

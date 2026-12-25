@@ -81,8 +81,8 @@ User (username, role admin | user)
   such as the Zurich Classic. `week` is the display label from the schedule upload.
 - **Team and roster.** Teams belong to one season. A roster entry puts a golfer on a team with a `draft_round`
   and an `ownership_pct`; two teams can each own a share of one golfer. A team holds at most one pick per round.
-- **Golfer.** Global across seasons, unique by `pga_player_id`. A golfer imported from an ESPN team entry has
-  no PGA id.
+- **Golfer.** Global across seasons, unique by `pga_player_id`. A golfer imported from an ESPN team entry
+  has no PGA id when ESPN did not [identify the partner](#team-partners).
 - **Side bets.** Not stored. Derived in the report from the fantasy scores of each team's pick in the season's
   side-bet rounds.
 - **Reports.** Not stored. The weekly report, standings, player rankings and golfer and league history are assembled
@@ -306,6 +306,7 @@ unchanged.
    `EspnImportWarnings` per tournament step 3 imported into, so `[]` means nothing was imported. A created golfer
    whose surname matches a rostered one, under the matcher's own `surnameKey`, is reported apart from other created
    golfers unless every such namesake has its own result in that event, since its results may belong to the pick.
+   `surnameMatchedPartners` names the [team partners](#team-partners) ESPN did not identify and no manual link covers.
 
 **Auto-finalize** (`tournaments/AutoFinalizer.kt`) runs the same steps when a live read sees ESPN report a linked
 tournament completed and none earlier in the season is unfinalized. Under the lock it also refuses a tournament
@@ -429,7 +430,7 @@ snapshot. The weekly grid shows eight draft rounds per team, and every golfer wh
 ### Client and cache
 
 `espn/EspnClient.kt` calls ESPN's public scoreboard and calendar at
-`site.web.api.espn.com/apis/site/v2/sports/golf/pga/scoreboard`; the other ESPN host answers this app with 403.
+`site.web.api.espn.com/apis/site/v2/sports/golf/pga/scoreboard`; `site.api.espn.com` answers this app with 403.
 `CachingEspnClient` wraps it in a per-JVM Caffeine cache: entries live `ESPN_SCOREBOARD_CACHE_TTL_SECONDS` (60),
 up to `ESPN_SCOREBOARD_CACHE_MAX_SIZE` (256). Concurrent misses share one request, and a failed request is
 evicted rather than cached (`CachingEspnClientSpec`). Each load logs
@@ -439,7 +440,8 @@ nothing.
 ### Parsing
 
 - **Team entries.** A competitor with `type == "team"`, or a `/` in its name, becomes one row per partner,
-  sharing a `pairKey` of `team:<id>`.
+  sharing a `pairKey` of `team:<id>`. The scoreboard names a team by its surnames alone, so each row then goes
+  through [Team partners](#team-partners).
 - **Positions.** Competitors are sorted by score to par, then ESPN's order. Equal scores share a position, and
   the next position skips past them, counting a pair as one. Once the event is completed a tie for the lead is
   broken by ESPN's order (the playoff result): the winner takes sole 1st and every other playoff entrant shares
@@ -448,12 +450,39 @@ nothing.
 
 Pinned by `EspnClientSpec`.
 
+### Team partners
+
+`espn/EspnPartnerLookup.kt` gives each partner row the athlete id and full name ESPN uses in individual events, from
+ESPN's leaderboard at `site.web.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=<id>`. One request returns
+every team's roster. It runs inside the scoreboard load, so finalize, the live preview, the link editor and the athlete
+pool read the same rows. Only the partners come from the leaderboard; scores, positions and status stay the
+scoreboard's.
+
+- **Cache.** An event's partners are cached in the JVM for a day, so a partner replaced before play is picked up. A
+  team that ESPN adds or renames is looked up on the next scoreboard load.
+- **Stale names.** The roster outranks the team name. ESPN reuses team ids, and in 2025 its scoreboard still showed an
+  earlier pairing's name on 14 of the 80 teams, while the rosters matched the published results.
+- **Failure.** The lookup never fails the scoreboard load, and gives up on an event after 3 seconds. A
+  team it could not identify keeps the partners last known for it, or else its surname rows, which match by surname as
+  before. The leaderboard is not asked again for 5 minutes, so a finalize in that time can still use surname rows after
+  ESPN recovers. It says so in `surnameMatchedPartners`.
+- **Manual links.** A partner's link is stored under its slot, `team:<id>:<n>`, in the order of the team's name,
+  whether or not ESPN identified the partner. The roster is put in that order by surname. Two partners who share a
+  surname keep the roster's order, and trade places when a link names the golfer the other slot matches by id or
+  full name.
+- **Mixed fields.** When only some teams were identified, a bare surname can't match a golfer the event already names
+  elsewhere by id, full name or link.
+
+Each lookup logs `cwfgw4k.espn event=partner-lookup teams=N missing=N duration_ms=N`, where `missing` counts the teams
+that answer did not identify. Pinned by `EspnPartnerLookupSpec` and `EspnPartnerMatchingSpec`.
+
 ### Golfer matching
 
 Import, finalize, the link editor and the live preview resolve each competitor to a golfer in this order
-(`EspnService.kt`): a manual player override for the tournament; the ESPN player id (not for team partners); a
-unique normalized full-name match (not for team partners, whose name is a surname alone); a unique surname match,
-or on a tie, for a partner only, the rostered golfer among the candidates. A full-named competitor's name match is
+(`EspnService.kt`): a manual player override for the tournament; the ESPN player id; a unique normalized full-name
+match; a unique surname match. A [team partner](#team-partners) ESPN did not identify has a surname alone, so it skips
+the id and full-name steps, and a surname tie goes to the rostered golfer among the candidates.
+A full-named competitor's name match is
 credited only to an id-less row: a row holding another id is a namesake, so the competitor gets a golfer of its own
 and the import logs `cwfgw4k.espn event=namesake-id-mismatch`. When several rows share the full name, the one id-less
 golfer rostered this season is credited; with none, matching falls through to the surname; with several, or when two
@@ -470,7 +499,8 @@ unfinalized tournament of the season starting that day), through the same functi
 unfinalized tournament that day, each linked one finalizes alone, and so is settled alone. Only import and
 finalize write:
 they backfill the competitor's ESPN id onto an id-less row its full name matched (never one credited by override,
-surname or partner) and create a golfer for a competitor that matches nothing. Every event of an import is matched
+by surname or to a partner ESPN did not identify) and create a golfer for a competitor that matches nothing.
+Every event of an import is matched
 first, then all their backfills and creates go through `findOrCreateAll` (`golfers/PgaPlayerIdClaim.kt`), one write
 per ESPN id in ESPN-id order, which a roster confirm writes through too. Before the first write it locks, in
 golfer-id order, each backfilled row as its UPDATE will and each existing row the caller's result or roster rows

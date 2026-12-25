@@ -45,7 +45,7 @@ private val SCAN_FLOOR =
 /** Every `@Serializable` type no client sees, so absent from the snapshot on purpose. */
 private val NON_WIRE_TYPES =
     setOf(
-        // ESPN's scoreboard JSON, read from ESPN and never written to a client.
+        // ESPN's own JSON, read from ESPN and never written to a client.
         "com.cwfgw.espn.EspnCalendarJson",
         "com.cwfgw.espn.EspnCompetitionJson",
         "com.cwfgw.espn.EspnCompetitorJson",
@@ -61,6 +61,12 @@ private val NON_WIRE_TYPES =
         "com.cwfgw.espn.EspnStatJson",
         "com.cwfgw.espn.EspnStatusJson",
         "com.cwfgw.espn.EspnStatusType",
+        "com.cwfgw.espn.LeaderboardAthleteJson",
+        "com.cwfgw.espn.LeaderboardCompetitionJson",
+        "com.cwfgw.espn.LeaderboardEventJson",
+        "com.cwfgw.espn.LeaderboardJson",
+        "com.cwfgw.espn.LeaderboardRosterEntryJson",
+        "com.cwfgw.espn.LeaderboardTeamJson",
         // A log line on stdout, for Cloud Logging.
         "com.cwfgw.logging.CloudLogEntry",
         // A stored scorecard's JSONB column, rebuilt into RoundScorecard before any client sees it.
