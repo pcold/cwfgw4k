@@ -11,12 +11,15 @@ import com.cwfgw.jooq.tables.references.GOLFERS
 import com.cwfgw.jooq.tables.references.TEAMS
 import com.cwfgw.jooq.tables.references.TEAM_ROSTERS
 import com.cwfgw.seasons.SeasonId
-import org.jooq.impl.DSL
 import java.math.BigDecimal
 
 interface TeamRepository {
     context(ctx: TransactionContext)
     fun findBySeason(seasonId: SeasonId): List<Team>
+
+    /** Each season's teams in [findBySeason] order. A season with none has no key. */
+    context(ctx: TransactionContext)
+    fun findBySeasons(seasonIds: Collection<SeasonId>): Map<SeasonId, List<Team>>
 
     context(ctx: WriteTransactionContext)
     fun create(
@@ -27,6 +30,10 @@ interface TeamRepository {
     /** Ordered by `(team_id, draft_round, acquired_at)` so callers can group by team deterministically. */
     context(ctx: TransactionContext)
     fun findRostersBySeason(seasonId: SeasonId): List<RosterEntry>
+
+    /** Each season's entries in [findRostersBySeason] order. A season with none has no key. */
+    context(ctx: TransactionContext)
+    fun findRostersBySeasons(seasonIds: Collection<SeasonId>): Map<SeasonId, List<RosterEntry>>
 
     context(ctx: WriteTransactionContext)
     fun addToRoster(
@@ -58,11 +65,15 @@ private data class RosterViewRow(
 
 private class JooqTeamRepository : TeamRepository {
     context(ctx: TransactionContext)
-    override fun findBySeason(seasonId: SeasonId): List<Team> =
+    override fun findBySeason(seasonId: SeasonId): List<Team> = findBySeasons(listOf(seasonId))[seasonId].orEmpty()
+
+    context(ctx: TransactionContext)
+    override fun findBySeasons(seasonIds: Collection<SeasonId>): Map<SeasonId, List<Team>> =
         ctx.dsl.selectFrom(TEAMS)
-            .where(TEAMS.SEASON_ID.eq(seasonId.value))
+            .where(TEAMS.SEASON_ID.`in`(seasonIds.map { it.value }))
             .orderBy(TEAMS.TEAM_NUMBER.asc().nullsLast(), TEAMS.TEAM_NAME.asc())
             .fetch(::toTeam)
+            .groupBy { it.seasonId }
 
     context(ctx: WriteTransactionContext)
     override fun create(
@@ -82,18 +93,25 @@ private class JooqTeamRepository : TeamRepository {
 
     context(ctx: TransactionContext)
     override fun findRostersBySeason(seasonId: SeasonId): List<RosterEntry> =
-        ctx.dsl.selectFrom(TEAM_ROSTERS)
-            .where(
-                TEAM_ROSTERS.TEAM_ID.`in`(
-                    DSL.select(TEAMS.ID).from(TEAMS).where(TEAMS.SEASON_ID.eq(seasonId.value)),
-                ),
-            )
+        findRostersBySeasons(listOf(seasonId))[seasonId].orEmpty()
+
+    context(ctx: TransactionContext)
+    override fun findRostersBySeasons(seasonIds: Collection<SeasonId>): Map<SeasonId, List<RosterEntry>> =
+        ctx.dsl.select(TEAMS.SEASON_ID)
+            .select(TEAM_ROSTERS.fields().toList())
+            .from(TEAM_ROSTERS)
+            .join(TEAMS).on(TEAM_ROSTERS.TEAM_ID.eq(TEAMS.ID))
+            .where(TEAMS.SEASON_ID.`in`(seasonIds.map { it.value }))
             .orderBy(
                 TEAM_ROSTERS.TEAM_ID.asc(),
                 TEAM_ROSTERS.DRAFT_ROUND.asc().nullsLast(),
                 TEAM_ROSTERS.ACQUIRED_AT.asc(),
             )
-            .fetch(::toRosterEntry)
+            .fetch()
+            .groupBy(
+                { record -> SeasonId(checkNotNull(record[TEAMS.SEASON_ID])) },
+                { record -> toRosterEntry(record.into(TEAM_ROSTERS)) },
+            )
 
     context(ctx: WriteTransactionContext)
     override fun addToRoster(

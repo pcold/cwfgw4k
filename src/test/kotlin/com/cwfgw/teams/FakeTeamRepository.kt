@@ -47,6 +47,10 @@ class FakeTeamRepository(
             .filter { it.seasonId == seasonId }
             .sortedWith(teamOrdering)
 
+    context(ctx: TransactionContext)
+    override fun findBySeasons(seasonIds: Collection<SeasonId>): Map<SeasonId, List<Team>> =
+        seasonIds.associateWith { findBySeason(it) }.filterValues { it.isNotEmpty() }
+
     context(ctx: WriteTransactionContext)
     override fun create(
         seasonId: SeasonId,
@@ -79,6 +83,10 @@ class FakeTeamRepository(
                 compareBy(POSTGRES_UUID_ORDER) { entry: RosterEntry -> entry.teamId.value }.then(rosterOrdering),
             )
     }
+
+    context(ctx: TransactionContext)
+    override fun findRostersBySeasons(seasonIds: Collection<SeasonId>): Map<SeasonId, List<RosterEntry>> =
+        seasonIds.associateWith { findRostersBySeason(it) }.filterValues { it.isNotEmpty() }
 
     context(ctx: WriteTransactionContext)
     override fun addToRoster(

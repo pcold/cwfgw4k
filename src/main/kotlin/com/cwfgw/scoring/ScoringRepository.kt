@@ -33,6 +33,13 @@ interface ScoringRepository {
         tournamentIds: Collection<TournamentId>? = null,
     ): List<FantasyScore>
 
+    /**
+     * Each season's scores for its own [tournamentIds], in [getScoresBySeason] order. A season with none has no key.
+     * No constraint stops a score pairing a season with another season's tournament, so a season alone isn't enough.
+     */
+    context(ctx: TransactionContext)
+    fun getScoresBySeasons(tournamentIds: Map<SeasonId, Collection<TournamentId>>): Map<SeasonId, List<FantasyScore>>
+
     context(ctx: WriteTransactionContext)
     fun upsertScore(record: UpsertScore): FantasyScore
 
@@ -89,6 +96,19 @@ private class JooqScoringRepository : ScoringRepository {
             .where(condition)
             .orderBy(FANTASY_SCORES.TOURNAMENT_ID.asc(), FANTASY_SCORES.POINTS.desc())
             .fetch(::toFantasyScore)
+    }
+
+    context(ctx: TransactionContext)
+    override fun getScoresBySeasons(
+        tournamentIds: Map<SeasonId, Collection<TournamentId>>,
+    ): Map<SeasonId, List<FantasyScore>> {
+        val asked =
+            tournamentIds.flatMap { (seasonId, played) -> played.map { DSL.row(seasonId.value, it.value) } }
+        return ctx.dsl.selectFrom(FANTASY_SCORES)
+            .where(DSL.row(FANTASY_SCORES.SEASON_ID, FANTASY_SCORES.TOURNAMENT_ID).`in`(asked))
+            .orderBy(FANTASY_SCORES.TOURNAMENT_ID.asc(), FANTASY_SCORES.POINTS.desc())
+            .fetch(::toFantasyScore)
+            .groupBy { it.seasonId }
     }
 
     context(ctx: WriteTransactionContext)

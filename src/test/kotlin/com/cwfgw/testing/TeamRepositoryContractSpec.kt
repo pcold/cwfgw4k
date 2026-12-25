@@ -53,6 +53,24 @@ private val teamContract: List<ContractCase<TeamRepository>> =
             listed.first().ownerName shouldBe "Al"
             tx.get { repository.findBySeason(unusedSeason) }.shouldBeEmpty()
         },
+        ContractCase("findBySeasons groups only the seasons asked for, each in findBySeason's order") {
+            val (first, second, unasked) = List(3) { seeds.season() }
+            listOf(first, second, unasked).forEach { seasonId ->
+                tx.update {
+                    repository.create(seasonId, NewTeam(ownerName = "Cal", teamName = "Charlie"))
+                    repository.create(seasonId, NewTeam(ownerName = "Bea", teamName = "Bravo", teamNumber = 2))
+                    repository.create(seasonId, NewTeam(ownerName = "Al", teamName = "Alpha", teamNumber = 1))
+                }
+            }
+            val teamless = seeds.season()
+
+            val grouped = tx.get { repository.findBySeasons(listOf(first, second, teamless)) }
+
+            grouped.mapValues { (_, teams) -> teams.map { it.teamName } } shouldBe
+                listOf(first, second).associateWith { listOf("Alpha", "Bravo", "Charlie") }
+            grouped.forEach { (seasonId, teams) -> teams.map { it.seasonId }.distinct() shouldBe listOf(seasonId) }
+            tx.get { repository.findBySeasons(emptyList()) } shouldBe emptyMap()
+        },
         ContractCase("a second team on a name taken in the season is outraced, and another season may reuse it") {
             val seasonId = seeds.season()
             val brown = NewTeam(ownerName = "Pete", teamName = "BROWN")
@@ -125,5 +143,24 @@ private val teamContract: List<ContractCase<TeamRepository>> =
             tx.update { repository.addToRoster(elsewhere.id, stray) }
 
             tx.get { repository.findRostersBySeason(seasonId) } shouldContainExactly added.sortedWith(ROSTER_ORDER)
+        },
+        ContractCase("findRostersBySeasons groups only the seasons asked for, each in findRostersBySeason's order") {
+            val (first, second, unasked) = List(3) { seeds.season() }
+            val added =
+                listOf(first, second, unasked).associateWith { seasonId ->
+                    listOf("BROWN", "GREEN").flatMap { name ->
+                        val team =
+                            tx.update { repository.create(seasonId, NewTeam(ownerName = name, teamName = name)) }
+                        listOf(null, 2, 1).map { round ->
+                            val pick = NewRosterEntry(seeds.golfer(), draftRound = round)
+                            tx.update { repository.addToRoster(team.id, pick) }
+                        }
+                    }
+                }
+            val unrostered = seeds.season()
+
+            tx.get { repository.findRostersBySeasons(listOf(first, second, unrostered)) } shouldBe
+                (added - unasked).mapValues { (_, entries) -> entries.sortedWith(ROSTER_ORDER) }
+            tx.get { repository.findRostersBySeasons(emptyList()) } shouldBe emptyMap()
         },
     )

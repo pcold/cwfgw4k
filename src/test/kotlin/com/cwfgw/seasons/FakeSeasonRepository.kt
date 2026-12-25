@@ -100,6 +100,10 @@ class FakeSeasonRepository(
         )
     }
 
+    context(ctx: TransactionContext)
+    override fun getRulesBySeasons(ids: Collection<SeasonId>): Map<SeasonId, SeasonRules> =
+        ids.mapNotNull { id -> getRules(id)?.let { id to it } }.toMap()
+
     context(ctx: WriteTransactionContext)
     override fun delete(id: SeasonId): Boolean {
         rulesStore.remove(id)

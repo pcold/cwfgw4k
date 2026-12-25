@@ -12,6 +12,7 @@ import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.impl.DSL
 import java.math.BigDecimal
+import java.util.UUID
 
 interface SeasonRepository {
     context(ctx: TransactionContext)
@@ -28,6 +29,10 @@ interface SeasonRepository {
 
     context(ctx: TransactionContext)
     fun getRules(id: SeasonId): SeasonRules?
+
+    /** Each season's rules as [getRules] reads them. An unknown season has no key. */
+    context(ctx: TransactionContext)
+    fun getRulesBySeasons(ids: Collection<SeasonId>): Map<SeasonId, SeasonRules>
 
     /**
      * Single SQL DELETE: the subtree goes by ON DELETE CASCADE FKs (V010's and the tables' own), so a new
@@ -124,41 +129,42 @@ private class JooqSeasonRepository : SeasonRepository {
     }
 
     context(ctx: TransactionContext)
-    override fun getRules(id: SeasonId): SeasonRules? {
-        val season =
-            ctx.dsl.selectFrom(SEASONS)
-                .where(SEASONS.ID.eq(id.value))
-                .fetchOne() ?: return null
+    override fun getRules(id: SeasonId): SeasonRules? = getRulesBySeasons(listOf(id))[id]
 
-        val payouts =
-            ctx.dsl.select(SEASON_RULE_PAYOUTS.AMOUNT)
-                .from(SEASON_RULE_PAYOUTS)
-                .where(SEASON_RULE_PAYOUTS.SEASON_ID.eq(id.value))
-                .orderBy(SEASON_RULE_PAYOUTS.POSITION.asc())
-                .fetch { record ->
-                    checkNotNull(record[SEASON_RULE_PAYOUTS.AMOUNT]) {
-                        "season_rule_payouts.amount is NOT NULL but returned null"
-                    }
-                }
-
-        val sideBetRounds =
-            ctx.dsl.select(SEASON_RULE_SIDE_BET_ROUNDS.ROUND)
-                .from(SEASON_RULE_SIDE_BET_ROUNDS)
-                .where(SEASON_RULE_SIDE_BET_ROUNDS.SEASON_ID.eq(id.value))
-                .orderBy(SEASON_RULE_SIDE_BET_ROUNDS.ROUND.asc())
-                .fetch { record ->
-                    checkNotNull(record[SEASON_RULE_SIDE_BET_ROUNDS.ROUND]) {
-                        "season_rule_side_bet_rounds.round is NOT NULL but returned null"
-                    }
-                }
-
-        return SeasonRules(
-            payouts = payouts.ifEmpty { SeasonRules.DEFAULT_PAYOUTS },
-            tieFloor = season.required(SEASONS.TIE_FLOOR),
-            sideBetRounds = sideBetRounds,
-            sideBetAmount = season.required(SEASONS.SIDE_BET_AMOUNT),
-        )
+    context(ctx: TransactionContext)
+    override fun getRulesBySeasons(ids: Collection<SeasonId>): Map<SeasonId, SeasonRules> {
+        val seasonIds = ids.map { it.value }
+        val payouts = findPayouts(seasonIds)
+        val sideBetRounds = findSideBetRounds(seasonIds)
+        return ctx.dsl.selectFrom(SEASONS)
+            .where(SEASONS.ID.`in`(seasonIds))
+            .fetch(::toSeason)
+            .associate { season ->
+                season.id to
+                    SeasonRules(
+                        payouts = payouts[season.id] ?: SeasonRules.DEFAULT_PAYOUTS,
+                        tieFloor = season.tieFloor,
+                        sideBetRounds = sideBetRounds[season.id].orEmpty(),
+                        sideBetAmount = season.sideBetAmount,
+                    )
+            }
     }
+
+    context(ctx: TransactionContext)
+    private fun findPayouts(seasonIds: List<UUID>): Map<SeasonId, List<BigDecimal>> =
+        ctx.dsl.selectFrom(SEASON_RULE_PAYOUTS)
+            .where(SEASON_RULE_PAYOUTS.SEASON_ID.`in`(seasonIds))
+            .orderBy(SEASON_RULE_PAYOUTS.POSITION.asc())
+            .fetch()
+            .groupBy({ SeasonId(it.seasonId) }, { it.amount })
+
+    context(ctx: TransactionContext)
+    private fun findSideBetRounds(seasonIds: List<UUID>): Map<SeasonId, List<Int>> =
+        ctx.dsl.selectFrom(SEASON_RULE_SIDE_BET_ROUNDS)
+            .where(SEASON_RULE_SIDE_BET_ROUNDS.SEASON_ID.`in`(seasonIds))
+            .orderBy(SEASON_RULE_SIDE_BET_ROUNDS.ROUND.asc())
+            .fetch()
+            .groupBy({ SeasonId(it.seasonId) }, { it.round })
 
     context(ctx: WriteTransactionContext)
     override fun delete(id: SeasonId): Boolean =

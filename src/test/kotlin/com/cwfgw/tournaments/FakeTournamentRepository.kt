@@ -61,6 +61,10 @@ class FakeTournamentRepository(
             .toList()
 
     context(ctx: TransactionContext)
+    override fun findBySeasons(seasonIds: Collection<SeasonId>): Map<SeasonId, List<Tournament>> =
+        seasonIds.associateWith { findAll(TournamentFilter(seasonId = it)) }.filterValues { it.isNotEmpty() }
+
+    context(ctx: TransactionContext)
     override fun findById(id: TournamentId): Tournament? = tournaments[id]
 
     /** The lock order is pinned against Postgres, in TournamentFinalizeRaceSpec. */

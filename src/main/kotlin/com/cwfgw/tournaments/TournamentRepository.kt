@@ -27,6 +27,10 @@ interface TournamentRepository {
     context(ctx: TransactionContext)
     fun findAll(filter: TournamentFilter): List<Tournament>
 
+    /** Each season's tournaments, of any status, in [findAll] order. A season with none has no key. */
+    context(ctx: TransactionContext)
+    fun findBySeasons(seasonIds: Collection<SeasonId>): Map<SeasonId, List<Tournament>>
+
     context(ctx: TransactionContext)
     fun findById(id: TournamentId): Tournament?
 
@@ -137,6 +141,14 @@ internal val UNIQUE_PGA_TOURNAMENT_ID: String = TOURNAMENTS_PGA_TOURNAMENT_ID_KE
 /** Without scorecards: a season's results would carry roughly 10MB of holes, which only one leaderboard reads. */
 private val RESULT_FIELDS = TOURNAMENT_RESULTS.fields().filterNot { it == TOURNAMENT_RESULTS.SCORECARDS }
 
+private val SCHEDULE_ORDER =
+    listOf(
+        TOURNAMENTS.START_DATE.asc(),
+        TOURNAMENTS.WEEK.asc().nullsFirst(),
+        TOURNAMENTS.CREATED_AT.asc(),
+        TOURNAMENTS.ID.asc(),
+    )
+
 private class JooqTournamentRepository : TournamentRepository {
     context(ctx: TransactionContext)
     override fun findAll(filter: TournamentFilter): List<Tournament> {
@@ -154,14 +166,17 @@ private class JooqTournamentRepository : TournamentRepository {
             }
         return ctx.dsl.selectFrom(TOURNAMENTS)
             .where(conditions)
-            .orderBy(
-                TOURNAMENTS.START_DATE.asc(),
-                TOURNAMENTS.WEEK.asc().nullsFirst(),
-                TOURNAMENTS.CREATED_AT.asc(),
-                TOURNAMENTS.ID.asc(),
-            )
+            .orderBy(SCHEDULE_ORDER)
             .fetch(::toTournament)
     }
+
+    context(ctx: TransactionContext)
+    override fun findBySeasons(seasonIds: Collection<SeasonId>): Map<SeasonId, List<Tournament>> =
+        ctx.dsl.selectFrom(TOURNAMENTS)
+            .where(TOURNAMENTS.SEASON_ID.`in`(seasonIds.map { it.value }))
+            .orderBy(SCHEDULE_ORDER)
+            .fetch(::toTournament)
+            .groupBy { it.seasonId }
 
     context(ctx: TransactionContext)
     override fun findById(id: TournamentId): Tournament? =

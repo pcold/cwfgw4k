@@ -239,6 +239,31 @@ class LeagueHistoryRoutesSpec : FunSpec({
         }
     }
 
+    test("a score on another season's tournament leaves its own season's totals alone") {
+        val earlier = season2025()
+        val later = season2026()
+        val loser = earlier.teams.single { it.ownerName == "CAL" }
+        val pick = earlier.rosters.single { it.teamId == loser.id && it.draftRound == SIDE_BET_ROUND }
+        val stray =
+            earlier.scores.first().copy(
+                id = FantasyScoreId(UUID.randomUUID()),
+                teamId = loser.id,
+                golferId = pick.golferId,
+                tournamentId = later.tournaments.first().id,
+            )
+        val seedWithStray: ApiFixture.() -> Unit = {
+            seededWith(earlier, later)()
+            seedScores(*(earlier.scores + later.scores + stray).toTypedArray())
+        }
+
+        apiTest(seedWithStray) { client ->
+            val totals = client.history().seasons.single { it.seasonYear == 2025 }.standings
+
+            totals.map { it.ownerName to it.totalCash.toInt() } shouldContainExactly
+                listOf("BOB" to 36, "ANN" to 9, "CAL" to -45)
+        }
+    }
+
     test("the all-time table sums each owner's seasons, best total first") {
         apiTest(seededWith(season2025(), season2026())) { client ->
             val owners = client.history().owners

@@ -104,6 +104,31 @@ private val scoringContract: List<ContractCase<ScoringRepository>> =
             tx.get { repository.getScoresBySeason(seasonId, listOf(named)) } shouldContainExactly listOf(kept)
             tx.get { repository.getScoresBySeason(seasonId, emptyList()) }.shouldBeEmpty()
         },
+        ContractCase("getScoresBySeasons answers each season its own named tournaments, in getScoresBySeason's order") {
+            val (first, second, unasked) = List(3) { seeds.season() }
+            val (shared, firstOnly, secondOnly) = List(3) { seeds.tournament() }
+            val scored =
+                listOf(first, second, unasked).flatMap { seasonId ->
+                    listOf(shared, firstOnly, secondOnly).flatMap { tournamentId ->
+                        listOf(7, 18).map { payout -> upsertScore(seasonId, tournamentId, payout) }
+                    }
+                }
+            val named =
+                mapOf(
+                    first to listOf(shared, firstOnly),
+                    second to listOf(shared, secondOnly),
+                    seeds.season() to listOf(shared),
+                )
+
+            tx.get { repository.getScoresBySeasons(named) } shouldBe
+                listOf(first, second).associateWith { seasonId ->
+                    scored
+                        .filter { it.seasonId == seasonId && it.tournamentId in named.getValue(seasonId) }
+                        .sortedWith(SCORE_ORDER)
+                }
+            tx.get { repository.getScoresBySeasons(emptyMap()) } shouldBe emptyMap()
+            tx.get { repository.getScoresBySeasons(mapOf(first to emptyList())) } shouldBe emptyMap()
+        },
         ContractCase("deleteByTournament clears the tournament in every season, deleteBySeason the whole season") {
             val (seasonId, otherSeason) = seeds.season() to seeds.season()
             val (tournamentId, kept) = seeds.tournament() to seeds.tournament()
