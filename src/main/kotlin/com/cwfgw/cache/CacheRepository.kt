@@ -10,16 +10,8 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
 /**
- * Persistent key/value cache backed by an UNLOGGED Postgres table. The
- * intended use is HTTP GET response caching keyed by the serving revision
- * and the full request URI, and valued by the JSON-serialized response body.
- *
- * TTL semantics: [get] only returns rows whose `expires_at > now()`,
- * so consumers always see fresh-or-nothing. [deleteExpired] is the sweep a
- * request runs at most once per interval — without it the table would grow.
- *
  * `cache.value` is TEXT, not JSONB, which respaces a body and reorders its
- * members on read: a hit must answer the bytes its miss did.
+ * members: a hit must answer the bytes its miss did.
  *
  * The interface stays free of HTTP concerns. [RequestCache] builds every key
  * and must stay the only caller: a key built anywhere else carries no revision.

@@ -54,7 +54,7 @@ class CacheRepositorySpec : FunSpec({
     val repository = CacheRepository()
     val tx = Transactor(postgres.dsl, postgres.maxPoolSize)
 
-    // Through RequestCache, as the miss answers from the loader and only the hit reads Postgres.
+    // Through RequestCache, as the miss answers with the loader's string and only the hit's body comes from Postgres.
     test("a hit answers byte for byte what the miss that stored it answered") {
         val cache = RequestCache(repository, tx, revision = "rev-a", defaultTtl = Duration.ofMinutes(5))
         val fetches = AtomicInteger()
