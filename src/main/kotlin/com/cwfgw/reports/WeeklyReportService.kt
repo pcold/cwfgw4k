@@ -240,7 +240,14 @@ class WeeklyReportService(
                 }
             val teams = teamRepository.findBySeason(seasonId)
             val included = filterThroughTournament(findCompletedIn(seasonId), through)
-            val base = baseRankingsIn(seasonId, teams, included)
+            val base =
+                assembleBaseRankings(
+                    rules = seasonRepository.getRules(seasonId) ?: SeasonRules.defaults(),
+                    teams = teams,
+                    included = included,
+                    allRosters = teamRepository.findRostersBySeason(seasonId),
+                    allScores = scoringRepository.getScoresBySeason(seasonId, included.map { it.id }),
+                )
             val liveCandidates = liveCandidatesIn(seasonId, today, through)
             Result.Ok(
                 base.copy(
@@ -251,15 +258,13 @@ class WeeklyReportService(
         }
 
     // Rankings and league history both total a season here, so a past season can't drift from its own standings.
-    context(ctx: TransactionContext)
-    private fun baseRankingsIn(
-        seasonId: SeasonId,
+    private fun assembleBaseRankings(
+        rules: SeasonRules,
         teams: List<Team>,
         included: List<Tournament>,
+        allRosters: List<RosterEntry>,
+        allScores: List<FantasyScore>,
     ): RankingsPrepared {
-        val rules = seasonRepository.getRules(seasonId) ?: SeasonRules.defaults()
-        val allRosters = teamRepository.findRostersBySeason(seasonId)
-        val allScores = scoringRepository.getScoresBySeason(seasonId, included.map { it.id })
         val sideBetPerRound = buildSideBetPerRound(rules, allRosters, allScores, teams.size, rules.sideBetAmount)
         return RankingsPrepared(
             baseRankings = buildBaseRankings(teams, included, allScores, sideBetPerRound),
@@ -274,14 +279,28 @@ class WeeklyReportService(
      */
     suspend fun getLeagueHistory(leagueId: LeagueId): LeagueHistory =
         tx.read {
-            val seasons =
-                seasonRepository.findAll(leagueId = leagueId, seasonYear = null).mapNotNull { season ->
-                    val tournaments = tournamentRepository.findAll(TournamentFilter(seasonId = season.id))
-                    if (tournaments.isEmpty() || tournaments.any { it.status in UNFINALIZED }) return@mapNotNull null
-                    val teams = teamRepository.findBySeason(season.id)
-                    toSeasonHistory(season, teams, baseRankingsIn(season.id, teams, tournaments).baseRankings)
+            val seasons = seasonRepository.findAll(leagueId = leagueId, seasonYear = null)
+            val finished =
+                tournamentRepository.findBySeasons(seasons.map { it.id })
+                    .filterValues { tournaments -> tournaments.none { it.status in UNFINALIZED } }
+            val rules = seasonRepository.getRulesBySeasons(finished.keys)
+            val teams = teamRepository.findBySeasons(finished.keys)
+            val rosters = teamRepository.findRostersBySeasons(finished.keys)
+            val scores = scoringRepository.getScoresBySeasons(finished.keys)
+            val histories =
+                seasons.filter { it.id in finished }.map { season ->
+                    val seasonTeams = teams[season.id].orEmpty()
+                    val base =
+                        assembleBaseRankings(
+                            rules = rules[season.id] ?: SeasonRules.defaults(),
+                            teams = seasonTeams,
+                            included = finished.getValue(season.id),
+                            allRosters = rosters[season.id].orEmpty(),
+                            allScores = scores[season.id].orEmpty(),
+                        )
+                    toSeasonHistory(season, seasonTeams, base.baseRankings)
                 }
-            LeagueHistory(seasons = seasons, owners = toOwnerCareers(seasons))
+            LeagueHistory(seasons = histories, owners = toOwnerCareers(histories))
         }
 
     private fun buildBaseRankings(

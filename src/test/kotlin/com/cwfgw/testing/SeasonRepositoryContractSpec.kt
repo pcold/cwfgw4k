@@ -126,4 +126,33 @@ private val seasonRulesContract: List<ContractCase<SeasonRepository>> =
             rules?.payouts shouldBe SeasonRules.DEFAULT_PAYOUTS
             rules?.sideBetRounds shouldBe emptyList()
         },
+        ContractCase("getRulesBySeasons answers each known season its own rules, as getRules does") {
+            val league = seeds.league()
+            val custom =
+                SeasonRules(
+                    payouts = listOf(BigDecimal(20), BigDecimal("7.5")),
+                    tieFloor = BigDecimal(3),
+                    sideBetRounds = listOf(8, 2),
+                    sideBetAmount = BigDecimal(10),
+                )
+            val bare = custom.copy(payouts = emptyList(), sideBetRounds = emptyList())
+            val (customized, emptied, defaulted, unasked) =
+                listOf(custom, bare, null, custom).map { rules ->
+                    tx.update { repository.create(season(league).copy(rules = rules)) }.id
+                }
+            val unknown = SeasonId(UUID.randomUUID())
+
+            val grouped = tx.get { repository.getRulesBySeasons(listOf(customized, emptied, defaulted, unknown)) }
+
+            grouped.mapValues { (_, rules) -> rules.payouts.map { it.toInt() } to rules.sideBetRounds } shouldBe
+                mapOf(
+                    customized to (listOf(20, 7) to listOf(2, 8)),
+                    emptied to (SeasonRules.DEFAULT_PAYOUTS.map { it.toInt() } to emptyList()),
+                    defaulted to
+                        (SeasonRules.DEFAULT_PAYOUTS.map { it.toInt() } to SeasonRules.DEFAULT_SIDE_BET_ROUNDS),
+                )
+            grouped.forEach { (seasonId, rules) -> tx.get { repository.getRules(seasonId) } shouldBe rules }
+            tx.get { repository.getRules(unasked) } shouldBe grouped[customized]
+            tx.get { repository.getRulesBySeasons(emptyList()) } shouldBe emptyMap()
+        },
     )

@@ -104,6 +104,21 @@ private val scoringContract: List<ContractCase<ScoringRepository>> =
             tx.get { repository.getScoresBySeason(seasonId, listOf(named)) } shouldContainExactly listOf(kept)
             tx.get { repository.getScoresBySeason(seasonId, emptyList()) }.shouldBeEmpty()
         },
+        ContractCase("getScoresBySeasons groups only the seasons asked for, each in getScoresBySeason's order") {
+            val (first, second, unasked) = List(3) { seeds.season() }
+            val tournaments = List(2) { seeds.tournament() }
+            val scored =
+                listOf(first, second, unasked).associateWith { seasonId ->
+                    tournaments.flatMap { tournamentId ->
+                        listOf(7, 18).map { payout -> upsertScore(seasonId, tournamentId, payout) }
+                    }
+                }
+            val unscored = seeds.season()
+
+            tx.get { repository.getScoresBySeasons(listOf(first, second, unscored)) } shouldBe
+                (scored - unasked).mapValues { (_, scores) -> scores.sortedWith(SCORE_ORDER) }
+            tx.get { repository.getScoresBySeasons(emptyList()) } shouldBe emptyMap()
+        },
         ContractCase("deleteByTournament clears the tournament in every season, deleteBySeason the whole season") {
             val (seasonId, otherSeason) = seeds.season() to seeds.season()
             val (tournamentId, kept) = seeds.tournament() to seeds.tournament()

@@ -33,6 +33,10 @@ interface ScoringRepository {
         tournamentIds: Collection<TournamentId>? = null,
     ): List<FantasyScore>
 
+    /** Each season's scores, across every tournament, in [getScoresBySeason] order. A season with none has no key. */
+    context(ctx: TransactionContext)
+    fun getScoresBySeasons(seasonIds: Collection<SeasonId>): Map<SeasonId, List<FantasyScore>>
+
     context(ctx: WriteTransactionContext)
     fun upsertScore(record: UpsertScore): FantasyScore
 
@@ -90,6 +94,14 @@ private class JooqScoringRepository : ScoringRepository {
             .orderBy(FANTASY_SCORES.TOURNAMENT_ID.asc(), FANTASY_SCORES.POINTS.desc())
             .fetch(::toFantasyScore)
     }
+
+    context(ctx: TransactionContext)
+    override fun getScoresBySeasons(seasonIds: Collection<SeasonId>): Map<SeasonId, List<FantasyScore>> =
+        ctx.dsl.selectFrom(FANTASY_SCORES)
+            .where(FANTASY_SCORES.SEASON_ID.`in`(seasonIds.map { it.value }))
+            .orderBy(FANTASY_SCORES.TOURNAMENT_ID.asc(), FANTASY_SCORES.POINTS.desc())
+            .fetch(::toFantasyScore)
+            .groupBy { it.seasonId }
 
     context(ctx: WriteTransactionContext)
     override fun upsertScore(record: UpsertScore): FantasyScore {

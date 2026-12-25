@@ -146,6 +146,28 @@ private val tournamentRowContract: List<ContractCase<TournamentRepository>> =
             namesFound(TournamentFilter(unlinked.seasonId)) shouldContainExactly
                 listOf("Main event", "Opposite field")
         },
+        ContractCase("findBySeasons groups only the seasons asked for, any status, each in findAll's order") {
+            val (first, second, unasked) = List(3) { seeds.season() }
+            listOf(first, second, unasked).forEach { seasonId ->
+                val unlinked = masters(seasonId).copy(pgaTournamentId = null)
+                tx.update {
+                    repository.create(unlinked.copy(name = "Later", startDate = LocalDate.parse("2026-05-01")))
+                }
+                tx.update { repository.create(unlinked.copy(name = "Opposite field", week = "8b")) }
+                val main = tx.update { repository.create(unlinked.copy(name = "Main event", week = "8a")) }
+                tx.update { repository.update(main.id, COMPLETED) }
+            }
+            val unscheduled = seeds.season()
+
+            val grouped = tx.get { repository.findBySeasons(listOf(first, second, unscheduled)) }
+
+            grouped.mapValues { (_, tournaments) -> tournaments.map { it.name } } shouldBe
+                listOf(first, second).associateWith { listOf("Main event", "Opposite field", "Later") }
+            grouped.forEach { (seasonId, tournaments) ->
+                tournaments.map { it.seasonId }.distinct() shouldBe listOf(seasonId)
+            }
+            tx.get { repository.findBySeasons(emptyList()) } shouldBe emptyMap()
+        },
         ContractCase("findAll keeps every status in the set, and an empty set matches nothing") {
             val seasonId = seeds.season()
             val unlinked = masters(seasonId).copy(pgaTournamentId = null)
