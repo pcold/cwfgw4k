@@ -76,7 +76,7 @@ GitHub Actions runs the same gate on every pull request and on `main` after a me
 
 `.github/workflows/secret-scan.yml` and `.github/workflows/dependency-review.yml` also run on every pull request. They are not required status checks. Secret scan fails when gitleaks finds a credential in git history reachable from the pull request. Dependency review fails when the diff introduces a dependency with a known vulnerability of moderate severity or higher.
 
-`.github/workflows/claude-review.yml` runs the automated review on one credential. The optional repository variable `REVIEW_AUTH` says which: `sub` (the default) for the `CLAUDE_CODE_OAUTH_TOKEN` secret, or `api` for `ANTHROPIC_API_KEY`. The job fails before the review starts if the variable has any other value, if the credential it names is missing, or if both are set. To switch, set the variable, add the new secret and delete the old one. The summary comment names the one that was used.
+`.github/workflows/claude-review.yml` runs the automated review on one credential. The optional repository variable `REVIEW_AUTH` says which: `sub` (the default) for the `CLAUDE_CODE_OAUTH_TOKEN` secret, or `api` for `ANTHROPIC_API_KEY`. The job fails before the review starts if the variable has any other value, if the credential it names is missing, or if both are set. To switch, set the variable, add the new secret and delete the old one. The summary comment names the one that was used. The `@claude` job makes the same check, and it runs with the repo's Claude Code hooks off.
 
 ## Useful tasks
 
