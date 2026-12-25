@@ -239,22 +239,28 @@ class LeagueHistoryRoutesSpec : FunSpec({
         }
     }
 
-    test("a score pairing a season with another season's tournament counts in neither") {
+    test("a score on another season's tournament leaves its own season's totals alone") {
         val earlier = season2025()
         val later = season2026()
-        val strays = earlier.scores.map { it.copy(tournamentId = later.tournaments.first().id) }
-        val seedWithStrays: ApiFixture.() -> Unit = {
+        val loser = earlier.teams.single { it.ownerName == "CAL" }
+        val pick = earlier.rosters.single { it.teamId == loser.id && it.draftRound == SIDE_BET_ROUND }
+        val stray =
+            earlier.scores.first().copy(
+                id = FantasyScoreId(UUID.randomUUID()),
+                teamId = loser.id,
+                golferId = pick.golferId,
+                tournamentId = later.tournaments.first().id,
+            )
+        val seedWithStray: ApiFixture.() -> Unit = {
             seededWith(earlier, later)()
-            seedScores(*(earlier.scores + later.scores + strays).toTypedArray())
+            seedScores(*(earlier.scores + later.scores + stray).toTypedArray())
         }
 
-        apiTest(seedWithStrays) { client ->
-            client.history().seasons.forEach { season ->
-                val rankings: Rankings = client.get("/api/v1/seasons/${season.seasonId.value}/rankings").body()
+        apiTest(seedWithStray) { client ->
+            val totals = client.history().seasons.single { it.seasonYear == 2025 }.standings
 
-                season.money() shouldContainExactly
-                    rankings.teams.map { money(it.teamName, it.subtotal, it.sideBets, it.totalCash) }
-            }
+            totals.map { it.ownerName to it.totalCash.toInt() } shouldContainExactly
+                listOf("BOB" to 36, "ANN" to 9, "CAL" to -45)
         }
     }
 
