@@ -271,6 +271,9 @@ context = json.load(open(args[0]))
 job = workflow["jobs"][args[1]]
 if command == "runs":
     sys.exit(0 if job_runs(args[1], context) else 1)
+if command == "step-env":
+    print(interpolate(step(job, args[2])["env"][args[3]], context))
+    sys.exit(0)
 if command == "group":
     print(interpolate(job["concurrency"]["group"], context))
     sys.exit(0)
@@ -283,7 +286,7 @@ query() {
     python3 "${work}/workflow.py" "${workflow}" "$@"
 }
 
-# event <name> <event_name> <action> <label|""> <pr number> <run id> [actor] [author]
+# event <name> <event_name> <action> <label|""> <pr number> <run id> [actor] [author] [head repository]
 event() {
     jq -n \
         --arg event_name "$2" \
@@ -293,11 +296,13 @@ event() {
         --argjson run_id "$6" \
         --arg actor "${7:-octocat}" \
         --arg author "${8:-octocat}" \
+        --arg head_repo "${9:-owner/repo}" \
         '{github: {
             event_name: $event_name,
+            repository: "owner/repo",
             actor: $actor,
             run_id: $run_id,
-            event: ({action: $action, pull_request: {number: $number, user: {login: $author}}}
+            event: ({action: $action, pull_request: {number: $number, user: {login: $author}, head: {repo: {full_name: $head_repo}}}}
                 + (if $label == "" then {} else {label: {name: $label}} end))
         }}' >"${work}/$1.json"
 }
@@ -351,6 +356,7 @@ event other_label pull_request labeled bug 7 105
 event other_pr pull_request opened "" 8 106
 event bot_acted pull_request opened "" 9 107 'dependabot[bot]' octocat
 event bot_authored pull_request reopened "" 9 109 octocat 'dependabot[bot]'
+event from_fork pull_request opened "" 9 110 octocat octocat octocat/repo
 event comment issue_comment created "" 7 108
 
 expect 0 "opening a pull request starts a review" query runs "${work}/opened.json" pr-review
@@ -361,6 +367,8 @@ expect 1 "adding any other label starts no review" query runs "${work}/other_lab
 expect 1 "an event Dependabot triggers starts no review" query runs "${work}/bot_acted.json" pr-review
 expect 1 "a Dependabot pull request is not reviewed when someone else triggers the event" \
     query runs "${work}/bot_authored.json" pr-review
+expect 1 "a pull request from a fork, which gets no credential, starts no review" \
+    query runs "${work}/from_fork.json" pr-review
 expect 1 "a pull request comment starts no automated review" query runs "${work}/comment.json" pr-review
 
 triggers=$(query get on.pull_request.types)
@@ -482,6 +490,90 @@ expect 0 "the review log step reads the action execution file" \
 # shellcheck disable=SC2016
 expect 0 "the mention log step reads the action execution file" \
     test "$(query get jobs.claude-mention.steps | jq -r '.[] | select(.name == "Log the serving model") | .env.EXECUTION_FILE')" = '${{ steps.claude.outputs.execution_file }}'
+
+# runs_before <job> <step name>: the step always runs, and comes before the agent
+runs_before() {
+    query get "jobs.$1.steps" | jq -e --arg step "$2" '
+        (map(.name == $step) | index(true)) as $at
+        | $at != null and $at < (map(.id == "claude") | index(true))
+        and (.[$at] | has("if") or has("continue-on-error") | not)' >/dev/null
+}
+
+# The agent's own process holds the credential. The deny rule shuts /proc to its
+# file tools, and the scrub shuts it to the Bash commands it starts.
+scrub_settings() {
+    query get "$1" | jq -c '[.. | objects | .CLAUDE_CODE_SUBPROCESS_ENV_SCRUB? // empty]'
+}
+expect 0 "the review's Bash commands run without credentials and in their own PID namespace" \
+    test "$(query get jobs.pr-review.env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB)" = 1
+expect 0 "no step of the review overrides that" test "$(scrub_settings jobs.pr-review)" = '["1"]'
+expect 0 "an @claude session can still edit files, which the scrub would refuse" \
+    test "$(scrub_settings env)$(scrub_settings jobs.claude-mention)" = '[][]'
+expect 0 "an @claude session cannot run a program it wrote through a repo hook" \
+    is_true "$(query get jobs.claude-mention.steps | jq '.[] | select(.id == "claude") | .with.settings // "{}" | fromjson | .disableAllHooks')"
+expect 0 "the review starts only after the isolation is proven" \
+    runs_before pr-review "Isolate the agent's subprocesses"
+expect 0 "the isolation step runs the isolation check" \
+    test "$(step_value pr-review "Isolate the agent's subprocesses" run)" = .github/scripts/isolate-review-subprocesses.sh
+
+# The first checkout names no ref, so it takes the merge commit.
+guards_precede_head_checkout() {
+    query get jobs.pr-review.steps | jq -e '
+        (map((.uses // "") | startswith("actions/checkout@")) | indices(true)) as $checkouts
+        | (map(.name == "Isolate the agent\u0027s subprocesses") | index(true)) as $isolate
+        | (map(.name == "Check the review credentials") | index(true)) as $guard
+        | ($checkouts | length) == 2 and (.[$checkouts[0]].with | has("ref") | not)
+        and $checkouts[0] < $guard and $guard < $isolate and $isolate < $checkouts[1]' >/dev/null
+}
+expect 0 "a head older than the guard scripts can still be reviewed" guards_precede_head_checkout
+
+# auth_state <name> <secret API key> <secret token> <environment API key>
+auth_state() {
+    jq -n --arg key "$2" --arg token "$3" --arg env_key "$4" \
+        '{secrets: ({ANTHROPIC_API_KEY: $key, CLAUDE_CODE_OAUTH_TOKEN: $token} | with_entries(select(.value != ""))),
+          env: (if $env_key == "" then {} else {ANTHROPIC_API_KEY: $env_key} end)}' >"${work}/$1.json"
+}
+auth_state token_only "" a-token ""
+auth_state key_only a-key "" ""
+auth_state both a-key a-token ""
+auth_state key_in_env "" a-token a-key
+auth_state neither "" "" ""
+
+# guarded <context> <job>: "<has API key> <has token>" as the guard step gets them
+guarded() {
+    local key
+    for key in HAS_API_KEY HAS_OAUTH_TOKEN; do
+        query step-env "${work}/$1.json" "$2" "Check the review credentials" "${key}"
+    done | paste -sd ' '
+}
+
+for job in pr-review claude-mention; do
+    agent=$(query get "jobs.${job}.steps" | jq '.[] | select(.id == "claude")')
+    expect 0 "${job}: the agent's file tools are denied all of /proc" \
+        has_line "$(jq -r .with.claude_args <<<"${agent}")" '--disallowedTools "Read(//proc/**)"'
+    expect 0 "${job}: the agent starts only after the credentials are checked" \
+        runs_before "${job}" "Check the review credentials"
+    expect 0 "${job}: the credential check runs the guard" \
+        test "$(step_value "${job}" "Check the review credentials" run)" = .github/scripts/review-auth-guard.sh
+
+    expect 0 "${job}: the guard sees a lone subscription token" test "$(guarded token_only "${job}")" = "false true"
+    expect 0 "${job}: the guard sees a lone API key" test "$(guarded key_only "${job}")" = "true false"
+    expect 0 "${job}: the guard sees both credentials" test "$(guarded both "${job}")" = "true true"
+    expect 0 "${job}: the guard sees an API key set in the environment" \
+        test "$(guarded key_in_env "${job}")" = "true true"
+    expect 0 "${job}: the guard sees that no credential is set" test "$(guarded neither "${job}")" = "false false"
+    # shellcheck disable=SC2016 # workflow expressions, not shell ones
+    expect 0 "${job}: the guard reads the REVIEW_AUTH repository variable" \
+        test "$(step_value "${job}" "Check the review credentials" env | jq -r .REVIEW_AUTH)" = '${{ vars.REVIEW_AUTH }}'
+    # shellcheck disable=SC2016
+    expect 0 "${job}: the action gets the API key the guard checked" \
+        test "$(jq -r .with.anthropic_api_key <<<"${agent}")" = '${{ secrets.ANTHROPIC_API_KEY }}'
+done
+# shellcheck disable=SC2016 # a workflow expression, not a shell one
+expect 0 "the summary comment names the auth path the guard found" \
+    has_text "${prompt}" 'End it with this line, copied exactly: `Auth path: ${{ steps.auth.outputs.auth_path }}`'
+expect 0 "the guard step's output is readable as steps.auth" \
+    test "$(step_value pr-review "Check the review credentials" id)" = auth
 
 # The action refuses a bot it does not allow, so "an app token" sends a worker
 # down a path that fails.
