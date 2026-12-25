@@ -239,6 +239,25 @@ class LeagueHistoryRoutesSpec : FunSpec({
         }
     }
 
+    test("a score pairing a season with another season's tournament counts in neither") {
+        val earlier = season2025()
+        val later = season2026()
+        val strays = earlier.scores.map { it.copy(tournamentId = later.tournaments.first().id) }
+        val seedWithStrays: ApiFixture.() -> Unit = {
+            seededWith(earlier, later)()
+            seedScores(*(earlier.scores + later.scores + strays).toTypedArray())
+        }
+
+        apiTest(seedWithStrays) { client ->
+            client.history().seasons.forEach { season ->
+                val rankings: Rankings = client.get("/api/v1/seasons/${season.seasonId.value}/rankings").body()
+
+                season.money() shouldContainExactly
+                    rankings.teams.map { money(it.teamName, it.subtotal, it.sideBets, it.totalCash) }
+            }
+        }
+    }
+
     test("the all-time table sums each owner's seasons, best total first") {
         apiTest(seededWith(season2025(), season2026())) { client ->
             val owners = client.history().owners

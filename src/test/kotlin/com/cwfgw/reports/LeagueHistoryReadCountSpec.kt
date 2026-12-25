@@ -23,6 +23,7 @@ import com.cwfgw.tournaments.TournamentStatus
 import com.cwfgw.tournaments.UpdateTournamentRequest
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import org.jooq.ExecuteContext
 import org.jooq.ExecuteListener
@@ -112,6 +113,7 @@ class LeagueHistoryReadCountSpec : FunSpec({
 
         short.history.winnings() shouldContainExactly listOf(2026 to 18)
         long.history.winnings() shouldContainExactly listOf(2026 to 26, 2025 to 25, 2024 to 24, 2023 to 23)
+        short.statements shouldBeGreaterThan 0
         long.statements shouldBe short.statements
     }
 })

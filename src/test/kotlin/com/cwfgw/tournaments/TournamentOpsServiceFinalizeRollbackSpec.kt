@@ -315,8 +315,9 @@ private class ThrowingOnUpsertScoreScoringRepository(
     ): List<FantasyScore> = delegate.getScoresBySeason(seasonId, tournamentIds)
 
     context(ctx: TransactionContext)
-    override fun getScoresBySeasons(seasonIds: Collection<SeasonId>): Map<SeasonId, List<FantasyScore>> =
-        delegate.getScoresBySeasons(seasonIds)
+    override fun getScoresBySeasons(
+        tournamentIds: Map<SeasonId, Collection<TournamentId>>,
+    ): Map<SeasonId, List<FantasyScore>> = delegate.getScoresBySeasons(tournamentIds)
 
     context(ctx: WriteTransactionContext)
     override fun upsertScore(record: UpsertScore): Nothing =

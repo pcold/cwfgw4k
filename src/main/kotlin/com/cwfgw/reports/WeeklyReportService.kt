@@ -286,7 +286,10 @@ class WeeklyReportService(
             val rules = seasonRepository.getRulesBySeasons(finished.keys)
             val teams = teamRepository.findBySeasons(finished.keys)
             val rosters = teamRepository.findRostersBySeasons(finished.keys)
-            val scores = scoringRepository.getScoresBySeasons(finished.keys)
+            val scores =
+                scoringRepository.getScoresBySeasons(
+                    finished.mapValues { (_, tournaments) -> tournaments.map { it.id } },
+                )
             val histories =
                 seasons.filter { it.id in finished }.map { season ->
                     val seasonTeams = teams[season.id].orEmpty()

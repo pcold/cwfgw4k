@@ -53,8 +53,11 @@ class FakeScoringRepository(
     }
 
     context(ctx: TransactionContext)
-    override fun getScoresBySeasons(seasonIds: Collection<SeasonId>): Map<SeasonId, List<FantasyScore>> =
-        seasonIds.associateWith { getScoresBySeason(it, tournamentIds = null) }.filterValues { it.isNotEmpty() }
+    override fun getScoresBySeasons(
+        tournamentIds: Map<SeasonId, Collection<TournamentId>>,
+    ): Map<SeasonId, List<FantasyScore>> =
+        tournamentIds.mapValues { (seasonId, played) -> getScoresBySeason(seasonId, played) }
+            .filterValues { it.isNotEmpty() }
 
     context(ctx: WriteTransactionContext)
     override fun upsertScore(record: UpsertScore): FantasyScore {
