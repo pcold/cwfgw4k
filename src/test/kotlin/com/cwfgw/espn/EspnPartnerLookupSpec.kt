@@ -200,6 +200,23 @@ class EspnPartnerLookupSpec : FunSpec({
         requests.get() shouldBe 1
     }
 
+    test("a lookup that hangs for one event does not hold up another event's") {
+        val oneEventHangs =
+            MockEngine { request ->
+                if (request.url.parameters["event"] != ZURICH_ESPN_ID) awaitCancellation()
+                respond(RecordedZurich().leaderboardWith())
+            }
+        val event = surnameOnlyZurich()
+        val lookup = EspnPartnerLookup(HttpClient(oneEventHangs), "https://leaderboard.test")
+
+        val hanging =
+            async(start = CoroutineStart.UNDISPATCHED) { lookup.identifyPartners(event.copy(espnId = "401811944")) }
+        lookup.identifyPartners(event).slots(YU_KIM) shouldBe listOf("Kevin Yu", "Tom Kim")
+
+        hanging.isActive shouldBe true
+        hanging.cancel()
+    }
+
     test("a leaderboard that hangs costs one load the timeout and the next load nothing") {
         val requests = AtomicInteger()
         val hanging =

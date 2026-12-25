@@ -455,7 +455,7 @@ scoreboard's.
   team that ESPN adds or renames is looked up on the next scoreboard load.
 - **Stale names.** The roster outranks the team name. ESPN reuses team ids, and in 2025 its scoreboard still showed an
   earlier pairing's name on 14 of the 80 teams, while the rosters matched the published results.
-- **Failure.** The lookup never fails the scoreboard load, and never holds it for more than 3 seconds per team event. A
+- **Failure.** The lookup never fails the scoreboard load, and gives up on an event after 3 seconds. A
   team it could not identify keeps the partners last known for it, or else its surname rows, which match by surname as
   before. The leaderboard is not asked again for 5 minutes, so a finalize in that time can still use surname rows after
   ESPN recovers. It says so in `surnameMatchedPartners`.

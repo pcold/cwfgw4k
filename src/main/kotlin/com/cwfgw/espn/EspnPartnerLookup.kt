@@ -14,6 +14,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
@@ -27,7 +28,7 @@ private val log = KotlinLogging.logger {}
 const val ESPN_DEFAULT_LEADERBOARD_URL: String =
     "https://site.web.api.espn.com/apis/site/v2/sports/golf/leaderboard"
 
-/** A page load waits this long at most for each team event. ESPN answers in about a second. */
+/** Holds up a page load, so it is short. ESPN answers in about a second. */
 internal val PARTNER_LOOKUP_TIMEOUT: Duration = 3.seconds
 
 /** Picks up a partner replaced before play, since ESPN can keep the old team name; long enough to span a round. */
@@ -47,8 +48,8 @@ internal class EspnPartnerLookup(
     private val partnersByEvent: Cache<String, KnownPartners> =
         Caffeine.newBuilder().maximumSize(MAX_CACHED_EVENTS).build()
 
-    /** One load at a time: two dates of one event can overlap, and a late failure would undo what the other found. */
-    private val loading = Mutex()
+    /** By event: two dates of one event can load at once, and a late failure would undo what the other found. */
+    private val loading = ConcurrentHashMap<String, Mutex>()
 
     /** Never throws for a leaderboard failure: a team ESPN can't identify keeps its surname rows. */
     suspend fun identifyPartners(event: EspnTournament): EspnTournament {
@@ -56,7 +57,8 @@ internal class EspnPartnerLookup(
         if (teams.isEmpty()) return event
         val known =
             currentPartners(event.espnId, teams)
-                ?: loading.withLock { currentPartners(event.espnId, teams) ?: load(event.espnId, teams) }
+                ?: loading.computeIfAbsent(event.espnId) { Mutex() }
+                    .withLock { currentPartners(event.espnId, teams) ?: load(event.espnId, teams) }
         val athleteBySlot =
             teams.flatMap { team -> team.slotIds.zip(known.athletesByTeam[team].orEmpty()) }.toMap()
         return event.copy(competitors = event.competitors.map { row -> row.identifiedAs(athleteBySlot[row.espnId]) })
@@ -150,7 +152,7 @@ private fun List<EspnAthlete>.inSlotOrder(surnames: List<String>): List<EspnAthl
         order.zip(surnames).count { (athlete, surname) -> surnameKey(athlete.name) == surnameKey(surname) }
     }
 
-/** Reads a null as the field's default, so one bad entry costs only its own team. */
+/** Reads a null field as its default, so one costs only its own team. */
 private val leaderboardJson: Json = Json(espnJson) { coerceInputValues = true }
 
 /** By team id. */
