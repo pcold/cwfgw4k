@@ -152,7 +152,7 @@ private fun List<EspnAthlete>.inSlotOrder(surnames: List<String>): List<EspnAthl
         order.zip(surnames).count { (athlete, surname) -> surnameKey(athlete.name) == surnameKey(surname) }
     }
 
-/** Reads a null field as its default, so one costs only its own team. */
+/** Reads a null athlete or name in a roster as its default, so it costs only its own team. */
 private val leaderboardJson: Json = Json(espnJson) { coerceInputValues = true }
 
 /** By team id. */
