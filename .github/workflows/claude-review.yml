@@ -14,9 +14,6 @@ env:
   # actor cursor[bot]. One login; a wildcard would let any App start a run.
   # A bot listed here can also decline a finding in an earlier thread.
   ALLOWED_BOTS: cursor
-  # Read(//proc/**) in claude_args covers the file tools and the file commands
-  # Claude Code recognizes in Bash. This covers any other command a session runs.
-  CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
 
 jobs:
   # Automation mode: a prompt is supplied, so the action runs without an
@@ -25,12 +22,12 @@ jobs:
   # token adds triggers nothing; one any other app adds fails the run.
   pr-review:
     name: Automated PR review
-    # Skip Dependabot PRs: they run with a restricted token that can't read the
-    # CLAUDE_CODE_OAUTH_TOKEN secret (the review would fail), and dependency
-    # bumps are reviewed by the maintainer, not the bot.
+    # Skip Dependabot and fork PRs: neither run can read the review credential
+    # (the review would fail), and dependency bumps are reviewed by the
+    # maintainer, not the bot.
     # The author as well as the actor. A later push is a different account, and
     # the action then fails instead of reviewing.
-    if: ${{ github.event_name == 'pull_request' && (github.event.action == 'opened' || github.event.action == 'reopened' || (github.event.action == 'labeled' && github.event.label.name == 're-review')) && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]' }}
+    if: ${{ github.event_name == 'pull_request' && (github.event.action == 'opened' || github.event.action == 'reopened' || (github.event.action == 'labeled' && github.event.label.name == 're-review')) && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -47,15 +44,16 @@ jobs:
     concurrency:
       group: claude-review-${{ github.event.pull_request.number }}-${{ (github.event.action == 'opened' || github.event.action == 'reopened' || (github.event.action == 'labeled' && github.event.label.name == 're-review')) && 'review' || github.run_id }}
       cancel-in-progress: true
+    env:
+      # Read(//proc/**) in claude_args covers the file tools and the file commands
+      # Claude Code recognizes in Bash; this covers every other Bash command. Not
+      # for claude-mention: it turns off acceptEdits and breaks git add -A.
+      CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
     steps:
+      # The merge commit, because a head older than the next two scripts lacks them.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
-          # Not the default merge ref: the build below stamps the graph with the
-          # workspace HEAD, and the action then checks out the PR head. A mismatch
-          # makes the graph tools report a stale graph for the whole review.
-          ref: ${{ github.event.pull_request.head.sha }}
       # The key the action would pick up from the environment counts too.
       - name: Check the review credentials
         id: auth
@@ -66,6 +64,14 @@ jobs:
         run: .github/scripts/review-auth-guard.sh
       - name: Isolate the agent's subprocesses
         run: .github/scripts/isolate-review-subprocesses.sh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          # Not the default merge ref: the build below stamps the graph with the
+          # workspace HEAD, and the action then checks out the PR head. A mismatch
+          # makes the graph tools report a stale graph for the whole review.
+          ref: ${{ github.event.pull_request.head.sha }}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       # Fresh build every run — .code-review-graph/ is gitignored and a full
       # build takes about two seconds locally, so per-PR caching isn't worth
@@ -165,8 +171,8 @@ jobs:
         env:
           EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
         run: .github/scripts/log-review-model.sh
-      # The action's skips (a fork, an edit to this file) leave the job green and
-      # this output unset; review-head-check.sh counts a review by this step.
+      # The action's skip (an edit to this file) leaves the job green and this
+      # output unset; review-head-check.sh counts a review by this step.
       - name: Mark the head as reviewed
         if: ${{ steps.claude.outputs.conclusion == 'success' }}
         run: "true"
@@ -251,8 +257,6 @@ jobs:
           HAS_API_KEY: ${{ (secrets.ANTHROPIC_API_KEY || env.ANTHROPIC_API_KEY) != '' }}
           HAS_OAUTH_TOKEN: ${{ (secrets.CLAUDE_CODE_OAUTH_TOKEN || env.CLAUDE_CODE_OAUTH_TOKEN) != '' }}
         run: .github/scripts/review-auth-guard.sh
-      - name: Isolate the agent's subprocesses
-        run: .github/scripts/isolate-review-subprocesses.sh
       - id: claude
         uses: anthropics/claude-code-action@d5bb3f4e60fb9de377ffdd760488cd5aaa44232a # Claude Code 2.1.357
         with:

@@ -286,7 +286,7 @@ query() {
     python3 "${work}/workflow.py" "${workflow}" "$@"
 }
 
-# event <name> <event_name> <action> <label|""> <pr number> <run id> [actor] [author]
+# event <name> <event_name> <action> <label|""> <pr number> <run id> [actor] [author] [head repository]
 event() {
     jq -n \
         --arg event_name "$2" \
@@ -296,11 +296,13 @@ event() {
         --argjson run_id "$6" \
         --arg actor "${7:-octocat}" \
         --arg author "${8:-octocat}" \
+        --arg head_repo "${9:-owner/repo}" \
         '{github: {
             event_name: $event_name,
+            repository: "owner/repo",
             actor: $actor,
             run_id: $run_id,
-            event: ({action: $action, pull_request: {number: $number, user: {login: $author}}}
+            event: ({action: $action, pull_request: {number: $number, user: {login: $author}, head: {repo: {full_name: $head_repo}}}}
                 + (if $label == "" then {} else {label: {name: $label}} end))
         }}' >"${work}/$1.json"
 }
@@ -354,6 +356,7 @@ event other_label pull_request labeled bug 7 105
 event other_pr pull_request opened "" 8 106
 event bot_acted pull_request opened "" 9 107 'dependabot[bot]' octocat
 event bot_authored pull_request reopened "" 9 109 octocat 'dependabot[bot]'
+event from_fork pull_request opened "" 9 110 octocat octocat octocat/repo
 event comment issue_comment created "" 7 108
 
 expect 0 "opening a pull request starts a review" query runs "${work}/opened.json" pr-review
@@ -364,6 +367,8 @@ expect 1 "adding any other label starts no review" query runs "${work}/other_lab
 expect 1 "an event Dependabot triggers starts no review" query runs "${work}/bot_acted.json" pr-review
 expect 1 "a Dependabot pull request is not reviewed when someone else triggers the event" \
     query runs "${work}/bot_authored.json" pr-review
+expect 1 "a pull request from a fork, which gets no credential, starts no review" \
+    query runs "${work}/from_fork.json" pr-review
 expect 1 "a pull request comment starts no automated review" query runs "${work}/comment.json" pr-review
 
 triggers=$(query get on.pull_request.types)
@@ -486,10 +491,39 @@ expect 0 "the review log step reads the action execution file" \
 expect 0 "the mention log step reads the action execution file" \
     test "$(query get jobs.claude-mention.steps | jq -r '.[] | select(.name == "Log the serving model") | .env.EXECUTION_FILE')" = '${{ steps.claude.outputs.execution_file }}'
 
+# runs_before <job> <step name>: the step always runs, and comes before the agent
+runs_before() {
+    query get "jobs.$1.steps" | jq -e --arg step "$2" '
+        (map(.name == $step) | index(true)) as $at
+        | $at != null and $at < (map(.id == "claude") | index(true))
+        and (.[$at] | has("if") or has("continue-on-error") | not)' >/dev/null
+}
+
 # The agent's own process holds the credential. The deny rule shuts /proc to its
-# file tools, and the scrub shuts it to the commands it starts.
-expect 0 "commands an agent starts run without credentials and in their own PID namespace" \
-    test "$(query get env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB)" = 1
+# file tools, and the scrub shuts it to the Bash commands it starts.
+scrub_settings() {
+    query get "$1" | jq -c '[.. | objects | .CLAUDE_CODE_SUBPROCESS_ENV_SCRUB? // empty]'
+}
+expect 0 "the review's Bash commands run without credentials and in their own PID namespace" \
+    test "$(query get jobs.pr-review.env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB)" = 1
+expect 0 "no step of the review overrides that" test "$(scrub_settings jobs.pr-review)" = '["1"]'
+expect 0 "an @claude session can still edit files, which the scrub would refuse" \
+    test "$(scrub_settings env)$(scrub_settings jobs.claude-mention)" = '[][]'
+expect 0 "the review starts only after the isolation is proven" \
+    runs_before pr-review "Isolate the agent's subprocesses"
+expect 0 "the isolation step runs the isolation check" \
+    test "$(step_value pr-review "Isolate the agent's subprocesses" run)" = .github/scripts/isolate-review-subprocesses.sh
+
+# The first checkout names no ref, so it takes the merge commit.
+guards_precede_head_checkout() {
+    query get jobs.pr-review.steps | jq -e '
+        (map((.uses // "") | startswith("actions/checkout@")) | indices(true)) as $checkouts
+        | (map(.name == "Isolate the agent\u0027s subprocesses") | index(true)) as $isolate
+        | (map(.name == "Check the review credentials") | index(true)) as $guard
+        | ($checkouts | length) == 2 and (.[$checkouts[0]].with | has("ref") | not)
+        and $checkouts[0] < $guard and $guard < $isolate and $isolate < $checkouts[1]' >/dev/null
+}
+expect 0 "a head older than the guard scripts can still be reviewed" guards_precede_head_checkout
 
 # auth_state <name> <secret API key> <secret token> <environment API key>
 auth_state() {
@@ -511,14 +545,6 @@ guarded() {
     done | paste -sd ' '
 }
 
-# runs_before <job> <step name>: the step always runs, and comes before the agent
-runs_before() {
-    query get "jobs.$1.steps" | jq -e --arg step "$2" '
-        (map(.name == $step) | index(true)) as $at
-        | $at != null and $at < (map(.id == "claude") | index(true))
-        and (.[$at] | has("if") or has("continue-on-error") | not)' >/dev/null
-}
-
 for job in pr-review claude-mention; do
     agent=$(query get "jobs.${job}.steps" | jq '.[] | select(.id == "claude")')
     expect 0 "${job}: the agent's file tools are denied all of /proc" \
@@ -527,10 +553,6 @@ for job in pr-review claude-mention; do
         runs_before "${job}" "Check the review credentials"
     expect 0 "${job}: the credential check runs the guard" \
         test "$(step_value "${job}" "Check the review credentials" run)" = .github/scripts/review-auth-guard.sh
-    expect 0 "${job}: the agent starts only after the isolation is proven" \
-        runs_before "${job}" "Isolate the agent's subprocesses"
-    expect 0 "${job}: the isolation step runs the isolation check" \
-        test "$(step_value "${job}" "Isolate the agent's subprocesses" run)" = .github/scripts/isolate-review-subprocesses.sh
 
     expect 0 "${job}: the guard sees a lone subscription token" test "$(guarded token_only "${job}")" = "false true"
     expect 0 "${job}: the guard sees a lone API key" test "$(guarded key_only "${job}")" = "true false"

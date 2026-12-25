@@ -85,8 +85,8 @@ reviewed_step=$(sed -n "s/^reviewed_step_name='\(.*\)'$/\1/p" "${check}")
 
 # runs_on <sha> <outcome>...: "reviewed" is a green job in which Claude ran;
 # "skipped-by-action" is a green job in which the action skipped Claude, as it
-# does on a fork; "failed-after-review" is a red job in which Claude ran;
-# anything else is the job's own conclusion.
+# does on an edit to the workflow; "failed-after-review" is a red job in which
+# Claude ran; anything else is the job's own conclusion.
 runs_on() {
     local sha="$1" outcome conclusion step job_id runs='[]' n=0
     shift

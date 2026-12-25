@@ -11,8 +11,7 @@ if ! command -v bwrap >/dev/null || ! command -v socat >/dev/null; then
     sudo apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends bubblewrap socat >/dev/null
 fi
 
-# Ubuntu 24.04 blocks unprivileged user namespaces, which bubblewrap needs.
-# Older kernels have no such setting.
+# Ubuntu 24.04 and later block the unprivileged user namespaces bubblewrap needs.
 if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
     sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
 fi
