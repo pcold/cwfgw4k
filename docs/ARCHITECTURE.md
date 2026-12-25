@@ -455,10 +455,10 @@ scoreboard's.
   team that ESPN adds or renames is looked up on the next scoreboard load.
 - **Stale names.** The roster outranks the team name. ESPN reuses team ids, and in 2025 its scoreboard still showed an
   earlier pairing's name on 14 of the 80 teams, while the rosters matched the published results.
-- **Failure.** The lookup never fails the scoreboard load, and never holds it for more than 3 seconds. A team it could
-  not identify keeps the partners last known for it, or else its surname rows, which match by surname as before. The
-  leaderboard is not asked again for 5 minutes, so a finalize in that time can still use surname rows after ESPN
-  recovers. It says so in `surnameMatchedPartners`.
+- **Failure.** The lookup never fails the scoreboard load, and never holds it for more than 3 seconds per team event. A
+  team it could not identify keeps the partners last known for it, or else its surname rows, which match by surname as
+  before. The leaderboard is not asked again for 5 minutes, so a finalize in that time can still use surname rows after
+  ESPN recovers. It says so in `surnameMatchedPartners`.
 - **Manual links.** A partner's link is stored under its slot, `team:<id>:<n>`, in the order of the team's name,
   whether or not ESPN identified the partner. The roster is put in that order by surname. Two partners who share a
   surname keep the roster's order, and trade places when a link names the golfer the other slot matches by id or

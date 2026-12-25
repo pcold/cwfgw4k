@@ -16,6 +16,10 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import java.net.ConnectException
 import java.util.concurrent.atomic.AtomicInteger
@@ -108,6 +112,8 @@ class EspnPartnerLookupSpec : FunSpec({
         "names one partner twice" to rosterOf(KEVIN_YU, KEVIN_YU),
         "names a partner without an id" to rosterOf(KEVIN_YU, TOM_KIM.copy(espnId = "")),
         "has an entry without its athlete" to """[{"playerId": 1}, {"playerId": 2}]""",
+        "has a null athlete" to """[{"athlete": null}, {"athlete": null}]""",
+        "is null" to "null",
     ).forEach { (problem, roster) ->
         test("a team whose roster $problem falls back alone") {
             val zurich = RecordedZurich()
@@ -173,6 +179,25 @@ class EspnPartnerLookupSpec : FunSpec({
         lookup.roster.set(rosterOf(KEVIN_YU, TOM_HOGE))
 
         lookup.slots(surnames = listOf("Yu", "Hoge")) shouldBe listOf("Kevin Yu", "Tom Hoge")
+    }
+
+    test("loads of one event that overlap share one request, so neither can undo what the other found") {
+        val requests = AtomicInteger()
+        val answer = CompletableDeferred<Unit>()
+        val slow =
+            MockEngine {
+                requests.incrementAndGet()
+                answer.await()
+                respond(RecordedZurich().leaderboardWith())
+            }
+        val event = surnameOnlyZurich()
+        val lookup = EspnPartnerLookup(HttpClient(slow), "https://leaderboard.test")
+
+        val loads = List(2) { async(start = CoroutineStart.UNDISPATCHED) { lookup.identifyPartners(event) } }
+        answer.complete(Unit)
+
+        loads.awaitAll().forEach { it.slots(YU_KIM) shouldBe listOf("Kevin Yu", "Tom Kim") }
+        requests.get() shouldBe 1
     }
 
     test("a leaderboard that hangs costs one load the timeout and the next load nothing") {
