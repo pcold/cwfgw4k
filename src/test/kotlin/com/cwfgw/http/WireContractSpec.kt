@@ -46,11 +46,6 @@ private val SCAN_FLOOR =
 private val NON_WIRE_TYPES =
     setOf(
         // ESPN's own JSON, read from ESPN and never written to a client.
-        "com.cwfgw.espn.CoreAthleteJson",
-        "com.cwfgw.espn.CoreCompetitorJson",
-        "com.cwfgw.espn.CoreCompetitorsJson",
-        "com.cwfgw.espn.CoreRosterEntryJson",
-        "com.cwfgw.espn.CoreRosterJson",
         "com.cwfgw.espn.EspnCalendarJson",
         "com.cwfgw.espn.EspnCompetitionJson",
         "com.cwfgw.espn.EspnCompetitorJson",
@@ -66,6 +61,12 @@ private val NON_WIRE_TYPES =
         "com.cwfgw.espn.EspnStatJson",
         "com.cwfgw.espn.EspnStatusJson",
         "com.cwfgw.espn.EspnStatusType",
+        "com.cwfgw.espn.LeaderboardAthleteJson",
+        "com.cwfgw.espn.LeaderboardCompetitionJson",
+        "com.cwfgw.espn.LeaderboardEventJson",
+        "com.cwfgw.espn.LeaderboardJson",
+        "com.cwfgw.espn.LeaderboardRosterEntryJson",
+        "com.cwfgw.espn.LeaderboardTeamJson",
         // A log line on stdout, for Cloud Logging.
         "com.cwfgw.logging.CloudLogEntry",
         // A stored scorecard's JSONB column, rebuilt into RoundScorecard before any client sees it.
