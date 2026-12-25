@@ -509,6 +509,8 @@ expect 0 "the review's Bash commands run without credentials and in their own PI
 expect 0 "no step of the review overrides that" test "$(scrub_settings jobs.pr-review)" = '["1"]'
 expect 0 "an @claude session can still edit files, which the scrub would refuse" \
     test "$(scrub_settings env)$(scrub_settings jobs.claude-mention)" = '[][]'
+expect 0 "an @claude session cannot run a program it wrote through a repo hook" \
+    is_true "$(query get jobs.claude-mention.steps | jq '.[] | select(.id == "claude") | .with.settings // "{}" | fromjson | .disableAllHooks')"
 expect 0 "the review starts only after the isolation is proven" \
     runs_before pr-review "Isolate the agent's subprocesses"
 expect 0 "the isolation step runs the isolation check" \
