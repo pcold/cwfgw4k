@@ -124,15 +124,14 @@ function MarkLegend(): ReactElement {
 interface LeaderboardScorecardProps {
   /** In round order. */
   scorecards: readonly RoundScorecard[];
-  id: string;
 }
 
-export default function LeaderboardScorecard({ scorecards, id }: LeaderboardScorecardProps): ReactElement {
+export default function LeaderboardScorecard({ scorecards }: LeaderboardScorecardProps): ReactElement {
   const [pickedRound, setPickedRound] = useState<number | null>(null);
   const shown = scorecards.find((scorecard) => scorecard.round === pickedRound) ?? scorecards.at(-1);
 
   return (
-    <div id={id} className="@container space-y-2 px-3 pb-3">
+    <div className="@container space-y-2">
       {scorecards.length > 1 && shown ? (
         <ChipStrip
           groupLabel="Round"

@@ -15,7 +15,7 @@ import PhoneFilter from '@/shared/components/PhoneFilter';
 import { TAP_TARGET_CLASS, type SelectOption } from '@/shared/components/formControls';
 import { COLUMN_HEADER_CLASS } from '@/shared/components/columnHeader';
 import { isMyTeam } from '@/features/myTeam/myTeamModel';
-import LeaderboardScorecard from './LeaderboardScorecard';
+import RowScorecard, { type ScorecardSource } from './RowScorecard';
 import {
   formatScoreToPar,
   formatThru,
@@ -301,6 +301,7 @@ interface LeaderboardListProps {
   /** @see LeaderboardCard */
   openPlayer: string | null;
   onToggle: (player: string) => void;
+  scorecardSource: ScorecardSource;
 }
 
 interface LeaderboardFigureProps {
@@ -326,7 +327,8 @@ const EXPANDABLE_TABLE_ROW_CLASS = `h-11 ${EXPANDABLE_ROW_CLASS}`;
 
 interface ScorecardRow {
   player: string;
-  open: boolean;
+  /** Null while the row is closed. */
+  openKey: string | null;
   /** Null for a row with no scorecard to open. */
   toggle: (() => void) | null;
   scorecardId: string;
@@ -338,11 +340,11 @@ function scorecardRow(
   scorecardId: string,
 ): ScorecardRow {
   const player = playerNames(entry);
-  const expandable = entry.scorecards.length > 0;
+  const { scorecardKey } = entry;
   return {
     player,
-    open: expandable && openPlayer === player,
-    toggle: expandable ? () => onToggle(player) : null,
+    openKey: openPlayer === player ? scorecardKey : null,
+    toggle: scorecardKey === null ? null : () => onToggle(player),
     scorecardId,
   };
 }
@@ -350,22 +352,29 @@ function scorecardRow(
 // No click handler of its own: its click bubbles to the row's, so the row and the name toggle once either way.
 function PlayerName({ row }: { row: ScorecardRow }): ReactNode {
   if (row.toggle === null) return <div className="truncate text-ink">{row.player}</div>;
+  const open = row.openKey !== null;
   return (
     <button
       type="button"
-      aria-expanded={row.open}
-      aria-controls={row.open ? row.scorecardId : undefined}
+      aria-expanded={open}
+      aria-controls={open ? row.scorecardId : undefined}
       className="flex max-w-full items-baseline gap-1.5 bg-transparent border-0 p-0 text-left text-ink cursor-pointer"
     >
       <span className="truncate">{row.player}</span>
       <span aria-hidden="true" className="shrink-0 text-xs text-ink-muted">
-        {row.open ? '▾' : '▸'}
+        {open ? '▾' : '▸'}
       </span>
     </button>
   );
 }
 
-function LeaderboardRows({ entries, listKey, myTeamName, ...toggling }: LeaderboardListProps): ReactNode {
+function LeaderboardRows({
+  entries,
+  listKey,
+  myTeamName,
+  scorecardSource,
+  ...toggling
+}: LeaderboardListProps): ReactNode {
   const idPrefix = useId();
   if (entries.length === 0)
     return <p className="px-3 py-6 text-center text-sm text-ink-soft italic">{FILTERED_EMPTY}</p>;
@@ -400,7 +409,9 @@ function LeaderboardRows({ entries, listKey, myTeamName, ...toggling }: Leaderbo
                 {thru ? <div className="mt-1 text-xs text-ink-muted">{thru}</div> : null}
               </div>
             </div>
-            {row.open ? <LeaderboardScorecard scorecards={entry.scorecards} id={row.scorecardId} /> : null}
+            {row.openKey === null ? null : (
+              <RowScorecard source={scorecardSource} scorecardKey={row.openKey} id={row.scorecardId} />
+            )}
           </m.li>
         );
       })}
@@ -424,6 +435,7 @@ function LeaderboardTable({
   teamFilter,
   onTeamFilterChange,
   teamOptions,
+  scorecardSource,
   ...toggling
 }: LeaderboardTableProps): ReactNode {
   const idPrefix = useId();
@@ -467,7 +479,7 @@ function LeaderboardTable({
                   <m.tr
                     {...glideAt(index)}
                     onClick={row.toggle ?? undefined}
-                    className={`${row.toggle ? EXPANDABLE_TABLE_ROW_CLASS : ''} ${row.open ? 'border-b-0' : ''}`}
+                    className={`${row.toggle ? EXPANDABLE_TABLE_ROW_CLASS : ''} ${row.openKey === null ? '' : 'border-b-0'}`}
                   >
                     <td className="pl-3 pr-2 py-2 text-ink-muted tabular-nums">
                       <LeaderboardPosition entry={entry} listKey={listKey} />
@@ -495,13 +507,13 @@ function LeaderboardTable({
                       {entry.totalStrokes ?? '—'}
                     </td>
                   </m.tr>
-                  {row.open ? (
+                  {row.openKey === null ? null : (
                     <tr>
                       <td colSpan={columnCount} className="p-0">
-                        <LeaderboardScorecard scorecards={entry.scorecards} id={row.scorecardId} />
+                        <RowScorecard source={scorecardSource} scorecardKey={row.openKey} id={row.scorecardId} />
                       </td>
                     </tr>
-                  ) : null}
+                  )}
                 </Fragment>
               );
             })
@@ -528,11 +540,18 @@ interface LeaderboardCardProps {
   myTeamName: string | null;
   /** @see LiveOverlayQuery.selectionKey */
   selectionKey: string;
+  scorecardSource: ScorecardSource;
 }
 
 // The open player is held with the selection it was opened under: the minute refresh keeps the selection, so it stays
 // open, and a new tournament or season starts closed.
-function LeaderboardCard({ leaderboard, tournamentName, myTeamName, selectionKey }: LeaderboardCardProps): ReactNode {
+function LeaderboardCard({
+  leaderboard,
+  tournamentName,
+  myTeamName,
+  selectionKey,
+  scorecardSource,
+}: LeaderboardCardProps): ReactNode {
   const [teamFilter, setTeamFilter] = useState<string>(ALL);
   const [expanded, setExpanded] = useState<{ selectionKey: string; player: string } | null>(null);
   const openPlayer = expanded?.selectionKey === selectionKey ? expanded.player : null;
@@ -566,6 +585,7 @@ function LeaderboardCard({ leaderboard, tournamentName, myTeamName, selectionKey
           myTeamName={myTeamName}
           openPlayer={openPlayer}
           onToggle={onToggle}
+          scorecardSource={scorecardSource}
         />
       </div>
       <LeaderboardTable
@@ -578,6 +598,7 @@ function LeaderboardCard({ leaderboard, tournamentName, myTeamName, selectionKey
         teamOptions={[{ value: ALL, label: 'Team' }, ...teamChoices]}
         openPlayer={openPlayer}
         onToggle={onToggle}
+        scorecardSource={scorecardSource}
       />
     </div>
   );
@@ -591,9 +612,17 @@ interface Props {
   onGolferClick?: (golferId: string) => void;
   /** @see LiveOverlayQuery.selectionKey */
   selectionKey: string;
+  scorecardSource: ScorecardSource;
 }
 
-function ScoreboardView({ report, myTeamName, finalizeSlot, onGolferClick, selectionKey }: Props): ReactNode {
+function ScoreboardView({
+  report,
+  myTeamName,
+  finalizeSlot,
+  onGolferClick,
+  selectionKey,
+  scorecardSource,
+}: Props): ReactNode {
   const teams = scoreboardTeams(report);
   const { tournament, weeklyTotals, liveLeaderboard: leaderboard } = report;
   const phase = scoreboardPhase(report);
@@ -644,6 +673,7 @@ function ScoreboardView({ report, myTeamName, finalizeSlot, onGolferClick, selec
             tournamentName={tournament.name}
             myTeamName={myTeamName}
             selectionKey={selectionKey}
+            scorecardSource={scorecardSource}
           />
         ) : null}
       </div>

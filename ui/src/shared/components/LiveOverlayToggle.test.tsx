@@ -53,19 +53,22 @@ const fetchSelection = vi.fn<(live: boolean) => Promise<SelectionReport>>();
 
 function Probe(): ReactNode {
   const [week, setWeek] = useState(1);
-  const { overlay, selectionKey } = useLiveOverlayQuery((live) => ['probe', week, live], fetchSelection);
+  const { overlay, live, selectionKey } = useLiveOverlayQuery((live) => ['probe', week, live], fetchSelection);
   return (
     <>
       <LiveOverlayCheckbox id="live" state={overlay} />
       <button type="button" onClick={() => setWeek(week + 1)}>
         Next week
       </button>
+      <output aria-label="Read">{live ? 'live' : 'stored'}</output>
       <output aria-label="Selection key">{selectionKey}</output>
     </>
   );
 }
 
 const shownSelectionKey = (): string => screen.getByRole('status', { name: 'Selection key' }).textContent;
+
+const shownRead = (): string => screen.getByRole('status', { name: 'Read' }).textContent;
 
 const liveFetches = (): number => fetchSelection.mock.calls.filter(([live]) => live).length;
 
@@ -123,6 +126,18 @@ describe('useLiveOverlayQuery', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Live overlay' }));
     await vi.advanceTimersByTimeAsync(LIVE_REFRESH_INTERVAL_MS * 3);
     expect(liveFetches()).toBe(1);
+  });
+
+  it('says whether the query it returns asked for the overlay', async () => {
+    fetchSelection.mockResolvedValue({ liveEligible: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderWithProviders(<Probe />);
+    expect(shownRead()).toBe('stored');
+
+    await waitFor(() => expect(shownRead()).toBe('live'));
+
+    await user.click(screen.getByRole('checkbox', { name: 'Live overlay' }));
+    expect(shownRead()).toBe('stored');
   });
 
   describe('selectionKey', () => {

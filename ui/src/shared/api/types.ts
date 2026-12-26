@@ -105,8 +105,8 @@ export interface LiveLeaderboardEntry {
   players: LeaderboardPlayer[];
   roundScores: number[];
   totalStrokes: number | null;
-  /** Empty for a round ESPN sent without its holes, and on a stored row imported before scorecards were saved. */
-  scorecards: RoundScorecard[];
+  /** Names the row's card to `api.scorecards`; null when there is none to open. Opaque: never parse it. */
+  scorecardKey: string | null;
   /** Null on every row but a live one, and there where the golfer has no current round to show. */
   currentRound: RoundProgress | null;
   rostered: boolean;

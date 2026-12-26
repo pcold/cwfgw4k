@@ -287,6 +287,14 @@ describe('api client', () => {
     expect(fetchMock).toHaveBeenLastCalledWith('/api/v1/seasons/sn-1/report/tn-1?live=true');
   });
 
+  it('scorecards() escapes the key, and appends live=true only when requested', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(mockJson([])));
+    await api.scorecards('sn-1', 'tn-1', 'g-1', false);
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/v1/seasons/sn-1/report/tn-1/scorecards/g-1');
+    await api.scorecards('sn-1', 'tn-1', 'team:131/0', true);
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/v1/seasons/sn-1/report/tn-1/scorecards/team%3A131%2F0?live=true');
+  });
+
   it('golferHistory() fetches the golfer-history endpoint', async () => {
     fetchMock.mockResolvedValueOnce(mockJson({}));
     await api.golferHistory('sn-1', 'g-1');

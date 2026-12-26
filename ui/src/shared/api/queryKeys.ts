@@ -109,6 +109,17 @@ export const queryKeys = {
       tournamentId,
       live,
     ],
+    /**
+     * `reportUpdatedAt` is the report's `dataUpdatedAt`, so a card is read again when its row is, and never on a
+     * clock of its own that would let the two disagree.
+     */
+    scorecard: (
+      seasonId: string,
+      tournamentId: string,
+      live: boolean,
+      scorecardKey: string,
+      reportUpdatedAt: number,
+    ): QueryKey => [...queryKeys.report.detail(seasonId, tournamentId, live), scorecardKey, reportUpdatedAt],
   },
 
   /**

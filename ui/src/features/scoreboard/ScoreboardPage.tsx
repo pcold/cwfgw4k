@@ -56,6 +56,7 @@ function ScoreboardPage(): ReactNode {
   const {
     query: reportQuery,
     overlay: liveOverlay,
+    live,
     selectionKey,
   } = useLiveOverlayQuery(
     (live) => queryKeys.report.detail(seasonId, tournamentId, live),
@@ -143,7 +144,7 @@ function ScoreboardPage(): ReactNode {
           if (loadedTournaments.length === 0) {
             return <p className="text-ink-muted">No tournaments scheduled for this season.</p>;
           }
-          if (tournamentId === null) {
+          if (seasonId === null || tournamentId === null) {
             return (
               <QueryState query={currentQuery} label="current tournament">
                 {() => null}
@@ -163,6 +164,7 @@ function ScoreboardPage(): ReactNode {
                     finalizeSlot={buildFinalizeSlot(report)}
                     onGolferClick={setHistoryGolferId}
                     selectionKey={selectionKey}
+                    scorecardSource={{ seasonId, tournamentId, live, reportUpdatedAt: reportQuery.dataUpdatedAt }}
                   />
                 )}
               </QueryState>

@@ -1,17 +1,41 @@
 import { useState, type ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReportCell, ReportTeamColumn, ReportTournamentInfo, WeeklyReport } from '@/shared/api/types';
+import type { api } from '@/shared/api/client';
+import type {
+  ReportCell,
+  ReportTeamColumn,
+  ReportTournamentInfo,
+  RoundScorecard,
+  WeeklyReport,
+} from '@/shared/api/types';
 import { nth } from '@/shared/test/nth';
 import { makeLeaderboardEntry, makeRoundScorecard, makeWonLostTotals } from '@/shared/test/fixtures';
 import { TAP_TARGET_CLASS } from '@/shared/components/formControls';
 import { expectSharedColumnHeads } from '@/shared/test/columnHeads';
 import { renderWithProviders } from '@/shared/test/renderWithProviders';
 import { elapseFrames, freezeMotionClock, isGliding, stackByTreeIndex } from '@/shared/test/glide';
+import type { ScorecardSource } from './RowScorecard';
 import ScoreboardView from './ScoreboardView';
 
+const scorecardsMock = vi.fn<typeof api.scorecards>();
+
+vi.mock('@/shared/api/client', () => ({
+  api: {
+    scorecards: (seasonId: string, tournamentId: string, scorecardKey: string, live: boolean) =>
+      scorecardsMock(seasonId, tournamentId, scorecardKey, live),
+  },
+  ApiError: class ApiError extends Error {},
+}));
+
 const SELECTION_KEY = 'selection';
+const SCORECARD_SOURCE: ScorecardSource = {
+  seasonId: 'sn-1',
+  tournamentId: 'tn-1',
+  live: false,
+  reportUpdatedAt: 1,
+};
 
 function row(overrides: Partial<ReportCell> = {}): ReportCell {
   return {
@@ -216,13 +240,31 @@ interface RefetchingProps {
 
 /** The leaderboard's filter outlives a refetch, so a team it names can drop out of the rows. */
 function Refetching({ first, second, secondSelectionKey = SELECTION_KEY }: RefetchingProps): ReactNode {
-  const [current, setCurrent] = useState({ report: first, selectionKey: SELECTION_KEY });
+  const [current, setCurrent] = useState({
+    report: first,
+    selectionKey: SELECTION_KEY,
+    scorecardSource: SCORECARD_SOURCE,
+  });
   return (
     <>
-      <button type="button" onClick={() => setCurrent({ report: second, selectionKey: secondSelectionKey })}>
+      <button
+        type="button"
+        onClick={() =>
+          setCurrent({
+            report: second,
+            selectionKey: secondSelectionKey,
+            scorecardSource: { ...SCORECARD_SOURCE, reportUpdatedAt: SCORECARD_SOURCE.reportUpdatedAt + 1 },
+          })
+        }
+      >
         Refetch
       </button>
-      <ScoreboardView selectionKey={current.selectionKey} myTeamName={null} report={current.report} />
+      <ScoreboardView
+        selectionKey={current.selectionKey}
+        scorecardSource={current.scorecardSource}
+        myTeamName={null}
+        report={current.report}
+      />
     </>
   );
 }
@@ -250,7 +292,12 @@ function closest(element: HTMLElement, selector: string): HTMLElement {
 describe('ScoreboardView', () => {
   it('shows the "Results finalized" banner for completed tournaments', () => {
     renderWithProviders(
-      <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={report()} />,
+      <ScoreboardView
+        selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
+        myTeamName={null}
+        report={report()}
+      />,
       NO_PROVIDERS,
     );
     expect(screen.getByText(/Results finalized/i)).toBeInTheDocument();
@@ -260,6 +307,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({
           tournament: { ...report().tournament, status: 'in_progress' },
@@ -274,6 +322,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({
           tournament: { ...report().tournament, status: 'in_progress' },
@@ -293,6 +342,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({
           tournament: { ...report().tournament, status: 'in_progress' },
@@ -308,6 +358,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report()}
         finalizeSlot={<button type="button">Manage player links</button>}
@@ -322,6 +373,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({
           teams: [
@@ -352,6 +404,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({ liveLeaderboard: [tiger, phil] })}
       />,
@@ -377,6 +430,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({ liveLeaderboard: [phil, tiger] })}
       />,
@@ -392,6 +446,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({ liveLeaderboard: [lateWave] })}
       />,
@@ -405,7 +460,12 @@ describe('ScoreboardView', () => {
   it('prints round scores and the stroke total, and a dash for a round not yet played', () => {
     const leader = makeLeaderboardEntry({ scoreToPar: null, roundScores: [64, 68], totalStrokes: 132 });
     renderWithProviders(
-      <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={report({ liveLeaderboard: [leader] })} />,
+      <ScoreboardView
+        selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
+        myTeamName={null}
+        report={report({ liveLeaderboard: [leader] })}
+      />,
       NO_PROVIDERS,
     );
     const leaderboard = leaderboardTable();
@@ -417,6 +477,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({
           teams: [team({ weeklyTotal: 25 })],
@@ -436,6 +497,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({
           teams: [
@@ -457,6 +519,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({
           teams: [
@@ -481,6 +544,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({
           teams: [
@@ -498,7 +562,12 @@ describe('ScoreboardView', () => {
 
   it('hides the leaderboard section when the server sent no rows, whatever the cells hold', () => {
     renderWithProviders(
-      <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={report({ liveLeaderboard: [] })} />,
+      <ScoreboardView
+        selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
+        myTeamName={null}
+        report={report({ liveLeaderboard: [] })}
+      />,
       NO_PROVIDERS,
     );
     expect(screen.queryByRole('heading', { name: /Leaderboard/i })).not.toBeInTheDocument();
@@ -510,6 +579,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({ liveLeaderboard: [tiger, rory, phil] })}
       />,
@@ -529,6 +599,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({ liveLeaderboard: [tiger, phil] })}
       />,
@@ -547,6 +618,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({ liveLeaderboard: [tiger, rory] })}
       />,
@@ -560,6 +632,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({
           teams: [
@@ -588,6 +661,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({
           teams: [
@@ -627,7 +701,13 @@ describe('ScoreboardView', () => {
 
   it('sets the golfer line in the team cell, under the team name', () => {
     renderWithProviders(
-      <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={report()} onGolferClick={vi.fn()} />,
+      <ScoreboardView
+        selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
+        myTeamName={null}
+        report={report()}
+        onGolferClick={vi.fn()}
+      />,
       NO_PROVIDERS,
     );
 
@@ -641,6 +721,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({ teams: [team({ cells: [] })] })}
       />,
@@ -657,6 +738,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({ liveLeaderboard: [tiger, rory] })}
       />,
@@ -675,6 +757,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({ liveLeaderboard: [mcIlroyAndLowry] })}
       />,
@@ -692,6 +775,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({ liveLeaderboard: [mcIlroyAndLowry] })}
       />,
@@ -707,6 +791,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName="birdies"
         report={report({ liveLeaderboard: [tiger, rory] })}
       />,
@@ -724,7 +809,12 @@ describe('ScoreboardView', () => {
   it('gives a golfer split across teams a chip for every team', () => {
     const rahm = makeLeaderboardEntry({ players: [{ name: 'Rahm', teamNames: ['Aces', 'Birdies'] }] });
     renderWithProviders(
-      <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={report({ liveLeaderboard: [rahm] })} />,
+      <ScoreboardView
+        selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
+        myTeamName={null}
+        report={report({ liveLeaderboard: [rahm] })}
+      />,
       NO_PROVIDERS,
     );
 
@@ -737,6 +827,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({ liveLeaderboard: [mcIlroyAndLowry, phil] })}
       />,
@@ -754,6 +845,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({ liveLeaderboard: [tiger, phil] })}
       />,
@@ -770,7 +862,12 @@ describe('ScoreboardView', () => {
   it('sets Score and Tot in semibold and the rounds in muted ink', () => {
     const leader = makeLeaderboardEntry({ scoreToPar: -8, roundScores: [64, 68, 70, 66], totalStrokes: 268 });
     renderWithProviders(
-      <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={report({ liveLeaderboard: [leader] })} />,
+      <ScoreboardView
+        selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
+        myTeamName={null}
+        report={report({ liveLeaderboard: [leader] })}
+      />,
       NO_PROVIDERS,
     );
 
@@ -784,6 +881,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({ liveLeaderboard: roundUnderWay })}
       />,
@@ -803,7 +901,12 @@ describe('ScoreboardView', () => {
 
   it('leaves the Thru column out when no golfer has a round under way', () => {
     renderWithProviders(
-      <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={report({ liveLeaderboard: [tiger] })} />,
+      <ScoreboardView
+        selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
+        myTeamName={null}
+        report={report({ liveLeaderboard: [tiger] })}
+      />,
       NO_PROVIDERS,
     );
 
@@ -812,7 +915,12 @@ describe('ScoreboardView', () => {
 
   it('opens the leaderboard card with a header band naming the tournament', () => {
     renderWithProviders(
-      <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={report({ liveLeaderboard: [tiger] })} />,
+      <ScoreboardView
+        selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
+        myTeamName={null}
+        report={report({ liveLeaderboard: [tiger] })}
+      />,
       NO_PROVIDERS,
     );
 
@@ -827,6 +935,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={{ ...unnamed, tournament: { ...unnamed.tournament, name: null } }}
       />,
@@ -839,7 +948,12 @@ describe('ScoreboardView', () => {
 
   it('sets the teams beside the leaderboard card from xl, the teams first', () => {
     renderWithProviders(
-      <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={report({ liveLeaderboard: [tiger] })} />,
+      <ScoreboardView
+        selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
+        myTeamName={null}
+        report={report({ liveLeaderboard: [tiger] })}
+      />,
       NO_PROVIDERS,
     );
 
@@ -852,7 +966,12 @@ describe('ScoreboardView', () => {
 
   it('sets each team as a white card between its position and money boxes, with no row hover', () => {
     renderWithProviders(
-      <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={report()} />,
+      <ScoreboardView
+        selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
+        myTeamName={null}
+        report={report()}
+      />,
       NO_PROVIDERS,
     );
 
@@ -868,6 +987,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({
           teams: [
@@ -893,6 +1013,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({
           teams: [
@@ -917,6 +1038,7 @@ describe('ScoreboardView', () => {
     renderWithProviders(
       <ScoreboardView
         selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
         myTeamName={null}
         report={report({ weeklyTotals: { won: 0, lost: -66, net: -66 } })}
       />,
@@ -929,7 +1051,12 @@ describe('ScoreboardView', () => {
 
   it('sets every column head in the shared column-header type', () => {
     renderWithProviders(
-      <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={report({ liveLeaderboard: [tiger] })} />,
+      <ScoreboardView
+        selectionKey={SELECTION_KEY}
+        scorecardSource={SCORECARD_SOURCE}
+        myTeamName={null}
+        report={report({ liveLeaderboard: [tiger] })}
+      />,
       NO_PROVIDERS,
     );
     expectSharedColumnHeads(2);
@@ -955,7 +1082,12 @@ describe('ScoreboardView', () => {
 
     it.each(phases)('tags its card and its table row and no other, %s', (_phase, scoreboard) => {
       renderWithProviders(
-        <ScoreboardView selectionKey={SELECTION_KEY} myTeamName="birdies" report={scoreboard} />,
+        <ScoreboardView
+          selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
+          myTeamName="birdies"
+          report={scoreboard}
+        />,
         NO_PROVIDERS,
       );
 
@@ -967,7 +1099,12 @@ describe('ScoreboardView', () => {
     // Styling alone, so the classes are what there is to assert.
     it.each(phases)('rings its row in gold and fills its card and team cell pale gold, %s', (_phase, scoreboard) => {
       renderWithProviders(
-        <ScoreboardView selectionKey={SELECTION_KEY} myTeamName="Birdies" report={scoreboard} />,
+        <ScoreboardView
+          selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
+          myTeamName="Birdies"
+          report={scoreboard}
+        />,
         NO_PROVIDERS,
       );
 
@@ -980,7 +1117,12 @@ describe('ScoreboardView', () => {
 
     it.each(phases)('marks nothing when no team is chosen, %s', (_phase, scoreboard) => {
       renderWithProviders(
-        <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={scoreboard} />,
+        <ScoreboardView
+          selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
+          myTeamName={null}
+          report={scoreboard}
+        />,
         NO_PROVIDERS,
       );
 
@@ -998,7 +1140,12 @@ describe('ScoreboardView', () => {
 
     it('shows the cards below sm and the team table from sm up', () => {
       renderWithProviders(
-        <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={report()} />,
+        <ScoreboardView
+          selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
+          myTeamName={null}
+          report={report()}
+        />,
         NO_PROVIDERS,
       );
 
@@ -1010,6 +1157,7 @@ describe('ScoreboardView', () => {
       renderWithProviders(
         <ScoreboardView
           selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
           myTeamName={null}
           report={report({ teams: threeTeams, weeklyStandings: ['t-3', 't-1', 't-2'] })}
         />,
@@ -1029,7 +1177,12 @@ describe('ScoreboardView', () => {
 
     it('boxes the first position in gold and every other in navy', () => {
       renderWithProviders(
-        <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={report({ teams: threeTeams })} />,
+        <ScoreboardView
+          selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
+          myTeamName={null}
+          report={report({ teams: threeTeams })}
+        />,
         NO_PROVIDERS,
       );
 
@@ -1046,6 +1199,7 @@ describe('ScoreboardView', () => {
       renderWithProviders(
         <ScoreboardView
           selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
           myTeamName={null}
           report={report({
             teams: [
@@ -1087,6 +1241,7 @@ describe('ScoreboardView', () => {
       renderWithProviders(
         <ScoreboardView
           selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
           myTeamName={null}
           report={report({ teams: [team({ cells: [] })] })}
         />,
@@ -1099,7 +1254,12 @@ describe('ScoreboardView', () => {
 
     it('fills each Weekly +/- box with the tone its cents print', () => {
       renderWithProviders(
-        <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={report({ teams: threeTeams })} />,
+        <ScoreboardView
+          selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
+          myTeamName={null}
+          report={report({ teams: threeTeams })}
+        />,
         NO_PROVIDERS,
       );
 
@@ -1122,7 +1282,12 @@ describe('ScoreboardView', () => {
 
     it('shows the rows and their team filter below sm and the table from sm up', () => {
       renderWithProviders(
-        <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={report({ liveLeaderboard: [tiger] })} />,
+        <ScoreboardView
+          selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
+          myTeamName={null}
+          report={report({ liveLeaderboard: [tiger] })}
+        />,
         NO_PROVIDERS,
       );
 
@@ -1137,6 +1302,7 @@ describe('ScoreboardView', () => {
       renderWithProviders(
         <ScoreboardView
           selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
           myTeamName={null}
           report={report({ liveLeaderboard: [tiger, rory, unplacedLate, unplacedLater] })}
         />,
@@ -1154,7 +1320,12 @@ describe('ScoreboardView', () => {
 
     it('sets the position muted in a fixed column, the name truncating, and the score semibold', () => {
       renderWithProviders(
-        <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={report({ liveLeaderboard: [tiger] })} />,
+        <ScoreboardView
+          selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
+          myTeamName={null}
+          report={report({ liveLeaderboard: [tiger] })}
+        />,
         NO_PROVIDERS,
       );
 
@@ -1171,6 +1342,7 @@ describe('ScoreboardView', () => {
       renderWithProviders(
         <ScoreboardView
           selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
           myTeamName={null}
           report={report({ liveLeaderboard: roundUnderWay })}
         />,
@@ -1186,6 +1358,7 @@ describe('ScoreboardView', () => {
       renderWithProviders(
         <ScoreboardView
           selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
           myTeamName={null}
           report={report({ liveLeaderboard: [mcIlroyAndLowry, rahm] })}
         />,
@@ -1203,6 +1376,7 @@ describe('ScoreboardView', () => {
       renderWithProviders(
         <ScoreboardView
           selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
           myTeamName={null}
           report={report({ liveLeaderboard: [leader] })}
         />,
@@ -1218,6 +1392,7 @@ describe('ScoreboardView', () => {
       renderWithProviders(
         <ScoreboardView
           selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
           myTeamName={null}
           report={report({ liveLeaderboard: [unplacedLate] })}
         />,
@@ -1233,6 +1408,7 @@ describe('ScoreboardView', () => {
       renderWithProviders(
         <ScoreboardView
           selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
           myTeamName={null}
           report={report({ liveLeaderboard: [tiger, rory, phil] })}
         />,
@@ -1248,6 +1424,7 @@ describe('ScoreboardView', () => {
       renderWithProviders(
         <ScoreboardView
           selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
           myTeamName={null}
           report={report({ liveLeaderboard: [tiger, rory, phil] })}
         />,
@@ -1266,6 +1443,7 @@ describe('ScoreboardView', () => {
       renderWithProviders(
         <ScoreboardView
           selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
           myTeamName={null}
           report={report({ liveLeaderboard: [tiger, mcIlroyAndLowry, rory, phil] })}
         />,
@@ -1284,6 +1462,7 @@ describe('ScoreboardView', () => {
       renderWithProviders(
         <ScoreboardView
           selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
           myTeamName={null}
           report={report({ liveLeaderboard: [tiger, rory] })}
         />,
@@ -1341,7 +1520,12 @@ describe('ScoreboardView', () => {
 
     it("lists each team's golfers in the field in draft order after a count, with no finish or money", () => {
       renderWithProviders(
-        <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={preStart(fieldTeams)} />,
+        <ScoreboardView
+          selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
+          myTeamName={null}
+          report={preStart(fieldTeams)}
+        />,
         NO_PROVIDERS,
       );
 
@@ -1353,7 +1537,12 @@ describe('ScoreboardView', () => {
 
     it('says a team with nobody in the field has 0 playing and nothing else', () => {
       renderWithProviders(
-        <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={preStart(fieldTeams)} />,
+        <ScoreboardView
+          selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
+          myTeamName={null}
+          report={preStart(fieldTeams)}
+        />,
         NO_PROVIDERS,
       );
 
@@ -1363,7 +1552,12 @@ describe('ScoreboardView', () => {
 
     it('shows the cards below sm and the table from sm up, as the paid list does', () => {
       renderWithProviders(
-        <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={preStart(fieldTeams)} />,
+        <ScoreboardView
+          selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
+          myTeamName={null}
+          report={preStart(fieldTeams)}
+        />,
         NO_PROVIDERS,
       );
 
@@ -1373,7 +1567,12 @@ describe('ScoreboardView', () => {
 
     it('sets no money box on a card and no money column in the table', () => {
       renderWithProviders(
-        <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={preStart(fieldTeams)} />,
+        <ScoreboardView
+          selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
+          myTeamName={null}
+          report={preStart(fieldTeams)}
+        />,
         NO_PROVIDERS,
       );
 
@@ -1393,6 +1592,7 @@ describe('ScoreboardView', () => {
       renderWithProviders(
         <ScoreboardView
           selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
           myTeamName={null}
           report={preStart(fieldTeams)}
           onGolferClick={onGolferClick}
@@ -1410,7 +1610,12 @@ describe('ScoreboardView', () => {
 
     it('prints the names as plain text when no onGolferClick is provided', () => {
       renderWithProviders(
-        <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={preStart(fieldTeams)} />,
+        <ScoreboardView
+          selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
+          myTeamName={null}
+          report={preStart(fieldTeams)}
+        />,
         NO_PROVIDERS,
       );
 
@@ -1435,6 +1640,7 @@ describe('ScoreboardView', () => {
       renderWithProviders(
         <ScoreboardView
           selectionKey={SELECTION_KEY}
+          scorecardSource={SCORECARD_SOURCE}
           myTeamName={null}
           report={report({
             teams: [team({ teamName: 'Aces', cells })],
@@ -1452,8 +1658,14 @@ describe('ScoreboardView', () => {
   });
 
   describe("a leaderboard row's scorecard", () => {
-    const cardedTiger = { ...tiger, scorecards: [makeRoundScorecard(1, [3, 4])] };
-    const cardedRory = { ...rory, scorecards: [makeRoundScorecard(1, [5])] };
+    const cardedTiger = { ...tiger, scorecardKey: 'tiger-key' };
+    const cardedRory = { ...rory, scorecardKey: 'rory-key' };
+    const tigerCard = [makeRoundScorecard(1, [3, 4])];
+
+    beforeEach(() => {
+      scorecardsMock.mockReset();
+      scorecardsMock.mockResolvedValue(tigerCard);
+    });
 
     function nameButtons(playerName: string): HTMLElement[] {
       return [
@@ -1468,9 +1680,17 @@ describe('ScoreboardView', () => {
       return scorecard;
     }
 
-    function renderLeaderboard(liveLeaderboard: WeeklyReport['liveLeaderboard']): void {
+    function renderLeaderboard(
+      liveLeaderboard: WeeklyReport['liveLeaderboard'],
+      scorecardSource: ScorecardSource = SCORECARD_SOURCE,
+    ): void {
       renderWithProviders(
-        <ScoreboardView selectionKey={SELECTION_KEY} myTeamName={null} report={report({ liveLeaderboard })} />,
+        <ScoreboardView
+          selectionKey={SELECTION_KEY}
+          scorecardSource={scorecardSource}
+          myTeamName={null}
+          report={report({ liveLeaderboard })}
+        />,
         NO_PROVIDERS,
       );
     }
@@ -1482,7 +1702,9 @@ describe('ScoreboardView', () => {
 
       for (const button of nameButtons('Tiger')) {
         expect(button).toHaveAttribute('aria-expanded', 'true');
-        expect(within(controlled(button)).getByRole('table', { name: 'Round 1, front nine' })).toBeInTheDocument();
+        expect(
+          await within(controlled(button)).findByRole('table', { name: 'Round 1, front nine' }),
+        ).toBeInTheDocument();
       }
       expect(within(phoneLeaderboard()).getByRole('table', { name: 'Round 1, front nine' })).toBeInTheDocument();
       expect(within(leaderboardTable()).getByRole('table', { name: 'Round 1, front nine' })).toBeInTheDocument();
@@ -1494,6 +1716,55 @@ describe('ScoreboardView', () => {
         expect(button).not.toHaveAttribute('aria-controls');
       }
       expect(screen.queryByRole('table', { name: 'Round 1, front nine' })).not.toBeInTheDocument();
+    });
+
+    it("reads no card until a row is opened, then that row's one, once for the phone and the table", async () => {
+      renderLeaderboard([cardedTiger, cardedRory]);
+      expect(scorecardsMock).not.toHaveBeenCalled();
+
+      await userEvent.click(nth(nameButtons('Rory'), 0));
+      await screen.findAllByRole('table', { name: 'Round 1, front nine' });
+
+      expect(scorecardsMock.mock.calls).toEqual([['sn-1', 'tn-1', 'rory-key', false]]);
+    });
+
+    it('asks for the live card when the report was read live', async () => {
+      renderLeaderboard([cardedTiger], { ...SCORECARD_SOURCE, live: true });
+
+      await userEvent.click(nth(nameButtons('Tiger'), 0));
+
+      expect(scorecardsMock.mock.calls).toEqual([['sn-1', 'tn-1', 'tiger-key', true]]);
+    });
+
+    it('says the card is loading under the opened row', async () => {
+      scorecardsMock.mockReturnValue(new Promise(() => undefined));
+      renderLeaderboard([cardedTiger]);
+
+      await userEvent.click(nth(nameButtons('Tiger'), 0));
+
+      for (const button of nameButtons('Tiger')) {
+        expect(controlled(button)).toHaveTextContent(/loading scorecard/i);
+      }
+    });
+
+    it('says so under the row when the card fails to load', async () => {
+      scorecardsMock.mockRejectedValue(new Error('no answer'));
+      renderLeaderboard([cardedTiger]);
+
+      await userEvent.click(nth(nameButtons('Tiger'), 0));
+
+      for (const button of nameButtons('Tiger')) {
+        expect(await within(controlled(button)).findByText(/no answer/)).toBeInTheDocument();
+      }
+    });
+
+    it('says so when the card is gone by the time the row opens', async () => {
+      scorecardsMock.mockResolvedValue([]);
+      renderLeaderboard([cardedTiger]);
+
+      await userEvent.click(nth(nameButtons('Tiger'), 0));
+
+      expect(await screen.findAllByText('No scorecard for this player.')).toHaveLength(2);
     });
 
     it('opens and closes from a tap anywhere on the row, on the phone and in the table', async () => {
@@ -1545,6 +1816,28 @@ describe('ScoreboardView', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Refetch' }));
 
       expect(nth(nameButtons('Tiger'), 0)).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('reads the open card again with a refresh, keeping the old one up until the new one lands', async () => {
+      const leaderboard = report({ liveLeaderboard: [cardedTiger] });
+      renderWithProviders(<Refetching first={leaderboard} second={leaderboard} />, NO_PROVIDERS);
+      await userEvent.click(nth(nameButtons('Tiger'), 0));
+      await screen.findAllByRole('table', { name: 'Round 1, front nine' });
+      let landRefreshedCard: (scorecards: RoundScorecard[]) => void = () => undefined;
+      scorecardsMock.mockReturnValue(
+        new Promise((resolve) => {
+          landRefreshedCard = resolve;
+        }),
+      );
+
+      await userEvent.click(screen.getByRole('button', { name: 'Refetch' }));
+
+      expect(scorecardsMock).toHaveBeenCalledTimes(2);
+      expect(screen.getAllByRole('table', { name: 'Round 1, front nine' })).toHaveLength(2);
+
+      landRefreshedCard([...tigerCard, makeRoundScorecard(2, [4])]);
+
+      expect(await screen.findAllByRole('table', { name: 'Round 2, front nine' })).toHaveLength(2);
     });
 
     it('starts closed for a new selection, even with the same player on it', async () => {

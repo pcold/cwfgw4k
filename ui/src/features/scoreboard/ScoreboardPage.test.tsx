@@ -8,7 +8,7 @@ import OpenQuery from '@/shared/test/OpenQuery';
 import { nth } from '@/shared/test/nth';
 import { pageTitleRow } from '@/shared/test/pageTitleRow';
 import { renderWithProviders } from '@/shared/test/renderWithProviders';
-import { makeWonLostTotals } from '@/shared/test/fixtures';
+import { makeLeaderboardEntry, makeRoundScorecard, makeWonLostTotals } from '@/shared/test/fixtures';
 import type {
   EspnImportWarnings,
   FinalizedTournament,
@@ -29,6 +29,7 @@ const seasonReportMock = vi.fn<typeof api.seasonReport>();
 const tournamentsMock = vi.fn<typeof api.tournaments>();
 const currentTournamentMock = vi.fn<typeof api.currentTournament>();
 const tournamentReportMock = vi.fn<typeof api.tournamentReport>();
+const scorecardsMock = vi.fn<typeof api.scorecards>();
 const authMeMock = vi.fn<typeof api.authMe>();
 const finalizeMock = vi.fn<typeof api.finalizeTournament>();
 const importWarningsMock = vi.fn<typeof api.importWarnings>();
@@ -52,6 +53,8 @@ vi.mock('@/shared/api/client', () => ({
     currentTournament: (id: string) => currentTournamentMock(id),
     tournamentReport: (seasonId: string, tournamentId: string, live: boolean) =>
       tournamentReportMock(seasonId, tournamentId, live),
+    scorecards: (seasonId: string, tournamentId: string, scorecardKey: string, live: boolean) =>
+      scorecardsMock(seasonId, tournamentId, scorecardKey, live),
     authMe: () => authMeMock(),
     logout: () => Promise.resolve(),
     finalizeTournament: (id: string) => finalizeMock(id),
@@ -224,6 +227,7 @@ describe('ScoreboardPage', () => {
     tournamentsMock.mockReset();
     currentTournamentMock.mockReset();
     tournamentReportMock.mockReset();
+    scorecardsMock.mockReset();
     authMeMock.mockReset();
     finalizeMock.mockReset();
     importWarningsMock.mockReset();
@@ -959,6 +963,30 @@ describe('ScoreboardPage', () => {
     const subtitle = await screen.findByText('Current Open · Week 9');
     expect(within(pageTitleRow(subtitle)).getByText('Live')).toHaveClass('bg-primary');
     expect(screen.queryByText('Final')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { event: 'a finalized', tournament: completedTournament, live: false },
+    { event: 'a live', tournament: activeTournament, live: true },
+  ])("opens a row's scorecard on $event tournament, read as its report was", async ({ tournament, live }) => {
+    leaguesMock.mockResolvedValue([league]);
+    seasonsMock.mockResolvedValue([season]);
+    tournamentsMock.mockResolvedValue([tournament]);
+    currentTournamentMock.mockResolvedValue({ type: 'unfinalized', tournamentId: tournament.id });
+    tournamentReportMock.mockResolvedValue({
+      ...buildReport(tournament.name),
+      live,
+      liveEligible: live,
+      liveLeaderboard: [makeLeaderboardEntry({ players: [{ name: 'Tiger', teamNames: [] }], scorecardKey: 'g-1' })],
+    });
+    scorecardsMock.mockResolvedValue([makeRoundScorecard(1, [3, 4])]);
+
+    renderWithProviders(<ScoreboardPage />, { withAuthProvider: true, withMyTeamProvider: true });
+    if (live) await screen.findByText('Live');
+    await userEvent.click(nth(await screen.findAllByRole('button', { name: 'Tiger' }), 0));
+
+    expect(await screen.findAllByRole('table', { name: 'Round 1, front nine' })).toHaveLength(2);
+    expect(scorecardsMock.mock.calls).toEqual([['sn-1', tournament.id, 'g-1', live]]);
   });
 
   describe("the visitor's own team", () => {
