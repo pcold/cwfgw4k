@@ -151,8 +151,8 @@ A `Refused` carries a stable code the UI branches on: `tournament_out_of_order`,
 ### Logging and compression
 
 Each request logs one line, `cwfgw4k.request method= route= status= duration_ms=`. The route is normalized so
-it groups: UUID segments become `:id`, numeric segments `:n`, and anything under `/assets/` collapses to
-`/assets/*` (`http/RequestLogging.kt`). Other structured lines share the `cwfgw4k.<area>` prefix
+it groups: UUID segments become `:id`, numeric segments `:n`, a scorecard key `:key`, and anything under
+`/assets/` collapses to `/assets/*` (`http/RequestLogging.kt`). Other structured lines share the `cwfgw4k.<area>` prefix
 (`cwfgw4k.db.pool`, `cwfgw4k.cache`, `cwfgw4k.espn`).
 
 Responses outside `/api` that are `text/*`, JavaScript or SVG are gzip/deflate-compressed above 1 KiB. API
