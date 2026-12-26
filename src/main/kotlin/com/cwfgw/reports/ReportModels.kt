@@ -98,7 +98,8 @@ data class LeaderboardPlayer(
 
 /**
  * Opaque to a client, which only hands it back to fetch the card. A golfer's id where the competitor alone matched
- * one, so a row keeps its key once its live event is finalized; otherwise the team's pair key or ESPN's competitor id.
+ * one; otherwise the team's pair key or ESPN's competitor id. A live row's key still finds its card after finalize,
+ * though a team's row may then carry its other partner's.
  */
 @Serializable
 @JvmInline
