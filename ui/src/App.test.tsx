@@ -422,6 +422,7 @@ describe('App tournament report', () => {
     vi.mocked(api.seasons).mockResolvedValue([]);
     vi.mocked(api.tournaments).mockResolvedValue([]);
     vi.mocked(api.currentTournament).mockReturnValue(new Promise(() => {}));
+    vi.mocked(api.tournamentReport).mockResolvedValue(null);
   });
 
   // Each text is the page's own and drawn from the report, so finding it means that page holds one.
@@ -448,7 +449,7 @@ describe('App tournament report', () => {
     expect(vi.mocked(api.tournamentReport).mock.calls).toEqual([[season.id, tournament.id, false]]);
   });
 
-  it('shows the finalized result on all three pages, two of them opened before the finalize', async () => {
+  it('shows the finalized result on all three pages, each opened before the finalize', async () => {
     vi.mocked(api.authMe).mockResolvedValue(makeUser());
     vi.mocked(api.finalizeTournament).mockResolvedValue({
       tournament: { ...tournament, status: 'completed' },
