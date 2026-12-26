@@ -27,14 +27,14 @@ export default function RowScorecard({ source, scorecardKey, id }: RowScorecardP
   const query = useQuery({
     queryKey: queryKeys.report.scorecard(seasonId, tournamentId, live, scorecardKey, reportUpdatedAt),
     queryFn: () => api.scorecards(seasonId, tournamentId, scorecardKey, live),
-    // The report's refresh is the only clock, so a row reopened between two keeps the card it had.
+    // Only the report's refresh makes a card stale, so a row reopened soon after keeps its card.
     staleTime: Infinity,
     placeholderData: keepPreviousData,
   });
   return (
     <div id={id} className="px-3 pb-3">
       <QueryState query={query} label="scorecard">
-        {/* A row with a key had a card, so an empty answer is passing: ESPN is down, or finalize has just run. */}
+        {/* A row with a key had a card, so an empty answer is passing: ESPN is down, or its key has changed. */}
         {(scorecards) =>
           scorecards.length === 0 ? (
             <p className="text-ink-muted">This scorecard is not available right now.</p>

@@ -142,7 +142,7 @@ class LiveOverlayService(
 
     /**
      * A separate read from the report's, so a card can be a refresh ahead of the row it was opened from, or behind it
-     * when another instance answers. Requests no finalize: the report read it follows has done that.
+     * when another instance answers. Requests no finalize: that is left to the report's reads.
      */
     internal suspend fun overlayScorecards(
         previewCtx: LivePreviewContext,
@@ -545,7 +545,7 @@ internal fun buildLiveLeaderboard(leaderboard: List<PreviewLeaderboardEntry>): L
 
 /**
  * By ESPN competitor id. Two team partners sent by surname alone can match one golfer, whose id then names neither
- * row's card. Such a row takes its pair key, since a partner's own ESPN id is never stored.
+ * row's card. Such a row takes its pair key, since a surname-only partner's ESPN id is never stored.
  */
 private fun List<PreviewLeaderboardEntry>.scorecardKeys(): Map<String, ScorecardKey> {
     val competitorsByGolfer = groupingBy { it.golferId }.eachCount()

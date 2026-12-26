@@ -167,7 +167,7 @@ class WeeklyReportService(
 
     /**
      * The card behind [LiveLeaderboardEntry.scorecardKey], in round order. [live] must be what the row's report was
-     * read with, since a live row's card is not stored until its event is finalized. A key no row has reads as no card.
+     * read with, since a live row's card is not stored until its event is finalized. An unknown key reads as no card.
      */
     suspend fun getScorecards(
         seasonId: SeasonId,
