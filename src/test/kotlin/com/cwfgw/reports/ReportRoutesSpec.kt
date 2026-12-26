@@ -938,8 +938,10 @@ class ReportRoutesSpec : FunSpec({
         }
     }
 
-    test("GET /api/v1/seasons/{id}/report/{tid}/scorecards/{key}?live=true sends a live competitor's card by ESPN id") {
-        val unmatched = espnLeader(SCHEFFLER).copy(espnId = "team:401:0", scorecards = birdieOn(hole = 1))
+    test("GET /api/v1/seasons/{id}/report/{tid}/scorecards/{key}?live=true sends a live team's card by pair key") {
+        val unmatched =
+            espnLeader(SCHEFFLER)
+                .copy(espnId = "team:401:0", pairKey = "team:401", scorecards = birdieOn(hole = 1))
         val field = listOf(espnMasters(field = listOf(unmatched)))
         val configure =
             reportFixture(
@@ -950,10 +952,10 @@ class ReportRoutesSpec : FunSpec({
             val url = "/api/v1/seasons/${SEASON_ID.value}/report/${MASTERS_ID.value}"
 
             wireLeaderboard(client.get("$url?live=true").bodyAsText()).single()["scorecardKey"] shouldBe
-                JsonPrimitive("team:401:0")
-            client.get("$url/scorecards/team%3A401%3A0?live=true").body<List<RoundScorecard>>() shouldBe
+                JsonPrimitive("team:401")
+            client.get("$url/scorecards/team%3A401?live=true").body<List<RoundScorecard>>() shouldBe
                 birdieOn(hole = 1)
-            client.get("$url/scorecards/team%3A401%3A0").body<List<RoundScorecard>>().shouldBeEmpty()
+            client.get("$url/scorecards/team%3A401").body<List<RoundScorecard>>().shouldBeEmpty()
         }
     }
 

@@ -15,7 +15,7 @@ private val SCORECARD_KEY_SEGMENT = Regex("(?<=/scorecards/)[^/]+")
 
 /**
  * Keeps the `route` label of the Cloud Logging metrics in `ops/` bounded, so a route with a new kind of id in its
- * path needs a rule here. A scorecard key needs its own, since a team partner's ESPN id (`team:401:0`) is neither a
+ * path needs a rule here. A scorecard key needs its own, since a team's pair key (`team:401`) is neither a
  * UUID nor a number, and a Vite asset name changes with every deploy.
  */
 fun normalizeRoute(path: String): String =
