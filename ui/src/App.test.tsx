@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { api } from '@/shared/api/client';
-import type { League, RosterTeam, Season } from '@/shared/api/types';
+import type { League, RosterTeam, Season, WeeklyReport } from '@/shared/api/types';
+import { makeTournament, makeUser, makeWonLostTotals } from '@/shared/test/fixtures';
 import { pageTitleRow } from '@/shared/test/pageTitleRow';
 import { renderWithProviders } from '@/shared/test/renderWithProviders';
 import { TAP_TARGET_CLASS } from '@/shared/components/formControls';
@@ -47,7 +48,10 @@ vi.mock('@/shared/api/client', () => ({
     rosters: vi.fn().mockResolvedValue([]),
     seasonRules: vi.fn().mockReturnValue(new Promise(() => {})),
     tournaments: vi.fn().mockResolvedValue([]),
+    currentTournament: vi.fn().mockReturnValue(new Promise(() => {})),
     tournamentReport: vi.fn().mockResolvedValue(null),
+    importWarnings: vi.fn().mockResolvedValue([]),
+    finalizeTournament: vi.fn(),
   },
   ApiError: class ApiError extends Error {},
 }));
@@ -367,5 +371,103 @@ describe('App my team', () => {
       });
     });
     expect(within(mainNavigation()).queryByRole('button', { name: /^My team/ })).toBeNull();
+  });
+});
+
+describe('App tournament report', () => {
+  const tournament = makeTournament({ status: 'in_progress' });
+
+  function reportWithStatus(status: 'in_progress' | 'completed'): WeeklyReport {
+    return {
+      scope: 'tournament',
+      tournament: {
+        name: tournament.name,
+        startDate: tournament.startDate,
+        endDate: tournament.endDate,
+        status,
+        payoutMultiplier: 1,
+        week: tournament.week,
+      },
+      teams: [],
+      undraftedTopTens: [],
+      sideBetRules: null,
+      sideBetDetail: [],
+      standingsOrder: [],
+      live: false,
+      liveEligible: false,
+      awaitingTeeOff: false,
+      finalizable: status === 'in_progress',
+      liveLeaderboard: [],
+      cashTotals: makeWonLostTotals(),
+      sideBetTotals: makeWonLostTotals(),
+      weeklyTotals: makeWonLostTotals(),
+      weeklyStandings: [],
+      sideBetStandings: [],
+    };
+  }
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    vi.mocked(api.leagues).mockResolvedValue([league]);
+    vi.mocked(api.seasons).mockResolvedValue([season]);
+    vi.mocked(api.tournaments).mockResolvedValue([tournament]);
+    vi.mocked(api.currentTournament).mockResolvedValue({ type: 'unfinalized', tournamentId: tournament.id });
+    vi.mocked(api.tournamentReport).mockClear().mockResolvedValue(reportWithStatus('in_progress'));
+  });
+
+  afterEach(() => {
+    window.localStorage.clear();
+    vi.mocked(api.authMe).mockResolvedValue(null);
+    vi.mocked(api.leagues).mockResolvedValue([]);
+    vi.mocked(api.seasons).mockResolvedValue([]);
+    vi.mocked(api.tournaments).mockResolvedValue([]);
+    vi.mocked(api.currentTournament).mockReturnValue(new Promise(() => {}));
+  });
+
+  // Each text is the page's own and drawn from the report, so finding it means that page holds one.
+  const SCOREBOARD = { navLabel: 'Scoreboard', reportText: 'Sample Open · Week 10' };
+  const WEEKLY_REPORT = { navLabel: 'Report', reportText: 'Sample Open · 2026-03-01 – 2026-03-04' };
+  const LATE_ROW_BETS = { navLabel: 'Bets', reportText: 'This season has no late row bets.' };
+
+  async function openPage(
+    user: ReturnType<typeof userEvent.setup>,
+    { navLabel, reportText }: typeof SCOREBOARD,
+  ): Promise<void> {
+    await user.click(within(mainNavigation()).getByRole('link', { name: navLabel }));
+    expect(await screen.findByText(reportText)).toBeInTheDocument();
+  }
+
+  it('is requested once by a visitor who moves from the scoreboard to the weekly report and the bets', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<App />, { withLeagueSeasonProvider: false });
+
+    await openPage(user, SCOREBOARD);
+    await openPage(user, WEEKLY_REPORT);
+    await openPage(user, LATE_ROW_BETS);
+
+    expect(vi.mocked(api.tournamentReport).mock.calls).toEqual([[season.id, tournament.id, false]]);
+  });
+
+  it('shows the finalized result on all three pages, two of them opened before the finalize', async () => {
+    vi.mocked(api.authMe).mockResolvedValue(makeUser());
+    vi.mocked(api.finalizeTournament).mockResolvedValue({
+      tournament: { ...tournament, status: 'completed' },
+      importWarnings: [],
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<App />, { withLeagueSeasonProvider: false });
+    await openPage(user, WEEKLY_REPORT);
+    await openPage(user, LATE_ROW_BETS);
+    await openPage(user, SCOREBOARD);
+    expect(screen.queryByText('Final')).toBeNull();
+
+    vi.mocked(api.tournamentReport).mockResolvedValue(reportWithStatus('completed'));
+    await user.click(await screen.findByRole('button', { name: 'Finalize Results' }));
+
+    expect(await screen.findByText('Final')).toBeInTheDocument();
+    await openPage(user, WEEKLY_REPORT);
+    expect(await screen.findByText('Final')).toBeInTheDocument();
+    await openPage(user, LATE_ROW_BETS);
+    expect(await screen.findByText('Final')).toBeInTheDocument();
   });
 });

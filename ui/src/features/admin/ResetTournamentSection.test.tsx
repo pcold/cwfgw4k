@@ -24,10 +24,9 @@ vi.mock('@/shared/api/client', () => ({
   ApiError: class ApiError extends Error {},
 }));
 
-// Each key is the one its page holds: ScoreboardPage, WeeklyReportPage (and LateRowBetsPage),
+// Each key is the one its page holds: WeeklyReportPage (and ScoreboardPage and LateRowBetsPage),
 // RankingsPage, PlayerRankingsPage, GolferHistoryModal, ScoreboardPage.
 const OPEN_WHEN_A_RESET_LANDS: [string, QueryKey][] = [
-  ['tournamentReport', queryKeys.tournamentReport.detail('sn-1', 'tn-1', false)],
   ['report', queryKeys.report.detail('sn-1', 'tn-1', false)],
   ['rankings', queryKeys.rankings.detail('sn-1', false, 'tn-1')],
   ['playerRankings', queryKeys.playerRankings.detail('sn-1', 'tn-1', false)],
