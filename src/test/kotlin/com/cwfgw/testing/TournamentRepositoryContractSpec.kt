@@ -301,13 +301,30 @@ private val tournamentResultContract: List<ContractCase<TournamentRepository>> =
             val result = tx.update { repository.upsertResult(tournament.id, carding) }
             tx.update { repository.upsertResult(tournament.id, NewTournamentResult(uncarded, position = 2)) }
 
-            tx.get { repository.getScorecards(tournament.id) } shouldBe
-                mapOf(carded to birdieOnOne, uncarded to emptyList())
+            tx.get { repository.getScorecards(tournament.id, carded) } shouldBe birdieOnOne
+            tx.get { repository.getScorecards(tournament.id, uncarded) }.shouldBeEmpty()
             tx.get { repository.getResults(tournament.id) }.first() shouldBe result
             tx.update { repository.upsertResult(tournament.id, carding.copy(scorecards = doubleOnEighteen)) }
-            val replaced = tx.get { repository.getScorecards(tournament.id) }.getValue(carded)
+            val replaced = tx.get { repository.getScorecards(tournament.id, carded) }
             replaced shouldBe doubleOnEighteen
             replaced.single().total shouldBe 7
+        },
+        ContractCase("scorecards are kept per tournament, and an uncarded golfer is not listed as having any") {
+            val seasonId = seeds.season()
+            val (carded, uncarded, noResult) = List(3) { seeds.golfer() }
+            val tournament = tx.update { repository.create(masters(seasonId)) }
+            val other = tx.update { repository.create(masters(seasonId).copy(pgaTournamentId = "evt-402")) }
+            val birdieOnOne =
+                listOfNotNull(RoundScorecard.of(1, listOf(HoleScore(hole = 1, par = 4, strokes = 3))) { 4 })
+            val carding = NewTournamentResult(carded, position = 1, scorecards = birdieOnOne)
+            tx.update { repository.upsertResult(tournament.id, carding) }
+            tx.update { repository.upsertResult(tournament.id, NewTournamentResult(uncarded, position = 2)) }
+            tx.update { repository.upsertResult(other.id, NewTournamentResult(carded, position = 1)) }
+
+            tx.get { repository.findGolfersWithScorecards(tournament.id) } shouldBe setOf(carded)
+            tx.get { repository.findGolfersWithScorecards(other.id) }.shouldBeEmpty()
+            tx.get { repository.getScorecards(other.id, carded) }.shouldBeEmpty()
+            tx.get { repository.getScorecards(tournament.id, noResult) }.shouldBeEmpty()
         },
         ContractCase("results order by position with the unplaced last, ties by id as Postgres orders uuid") {
             val seasonId = seeds.season()

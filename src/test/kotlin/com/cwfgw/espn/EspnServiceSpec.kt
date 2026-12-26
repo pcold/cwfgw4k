@@ -193,8 +193,8 @@ class EspnServiceSpec : FunSpec({
 
         fixture.persistImport(event)
 
-        with(noopTransactionContext) { fixture.tournamentRepo.getScorecards(TOURNAMENT_ID) } shouldBe
-            mapOf(rory.id to roundOne)
+        with(noopTransactionContext) { fixture.tournamentRepo.getScorecards(TOURNAMENT_ID, rory.id) } shouldBe
+            roundOne
     }
 
     test("persistImportIn auto-creates an unknown golfer and links the ESPN id as pga_player_id") {

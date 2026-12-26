@@ -100,9 +100,19 @@ interface TournamentRepository {
     context(ctx: TransactionContext)
     fun getResultsByTournaments(ids: Collection<TournamentId>): List<TournamentResult>
 
-    /** The holes [getResults] and [getResultsByTournaments] leave out. */
+    /**
+     * The holes [getResults] and [getResultsByTournaments] leave out. Empty alike for a golfer with no result and for
+     * one imported before scorecards were saved.
+     */
     context(ctx: TransactionContext)
-    fun getScorecards(tournamentId: TournamentId): Map<GolferId, List<RoundScorecard>>
+    fun getScorecards(
+        tournamentId: TournamentId,
+        golferId: GolferId,
+    ): List<RoundScorecard>
+
+    /** The golfers [getScorecards] has holes for, without reading the holes. */
+    context(ctx: TransactionContext)
+    fun findGolfersWithScorecards(tournamentId: TournamentId): Set<GolferId>
 
     /**
      * Placed finishes at or above [positionAtMost] only, ordered by tournament id. The tie count is taken over the
@@ -138,8 +148,10 @@ fun TournamentRepository(): TournamentRepository = JooqTournamentRepository()
 
 internal val UNIQUE_PGA_TOURNAMENT_ID: String = TOURNAMENTS_PGA_TOURNAMENT_ID_KEY.name
 
-/** Without scorecards: a season's results would carry roughly 10MB of holes, which only one leaderboard reads. */
+/** Without scorecards: a season's results would carry roughly 10MB of holes, which only an opened row reads. */
 private val RESULT_FIELDS = TOURNAMENT_RESULTS.fields().filterNot { it == TOURNAMENT_RESULTS.SCORECARDS }
+
+private val NO_SCORECARDS: JSONB = JSONB.jsonb(encodeScorecards(emptyList()))
 
 private val SCHEDULE_ORDER =
     listOf(
@@ -318,14 +330,27 @@ private class JooqTournamentRepository : TournamentRepository {
     }
 
     context(ctx: TransactionContext)
-    override fun getScorecards(tournamentId: TournamentId): Map<GolferId, List<RoundScorecard>> =
-        ctx.dsl.select(TOURNAMENT_RESULTS.GOLFER_ID, TOURNAMENT_RESULTS.SCORECARDS)
+    override fun getScorecards(
+        tournamentId: TournamentId,
+        golferId: GolferId,
+    ): List<RoundScorecard> =
+        ctx.dsl.select(TOURNAMENT_RESULTS.SCORECARDS)
             .from(TOURNAMENT_RESULTS)
             .where(TOURNAMENT_RESULTS.TOURNAMENT_ID.eq(tournamentId.value))
+            .and(TOURNAMENT_RESULTS.GOLFER_ID.eq(golferId.value))
+            .fetchOneInto(TOURNAMENT_RESULTS)
+            ?.let { record -> decodeScorecards(record.required(TOURNAMENT_RESULTS.SCORECARDS).data()) }
+            .orEmpty()
+
+    context(ctx: TransactionContext)
+    override fun findGolfersWithScorecards(tournamentId: TournamentId): Set<GolferId> =
+        ctx.dsl.select(TOURNAMENT_RESULTS.GOLFER_ID)
+            .from(TOURNAMENT_RESULTS)
+            .where(TOURNAMENT_RESULTS.TOURNAMENT_ID.eq(tournamentId.value))
+            .and(TOURNAMENT_RESULTS.SCORECARDS.ne(NO_SCORECARDS))
             .fetchInto(TOURNAMENT_RESULTS)
-            .associate { record ->
-                GolferId(record.golferId) to decodeScorecards(record.required(TOURNAMENT_RESULTS.SCORECARDS).data())
-            }
+            .map { record -> GolferId(record.golferId) }
+            .toSet()
 
     context(ctx: TransactionContext)
     override fun findResultsForGolfer(

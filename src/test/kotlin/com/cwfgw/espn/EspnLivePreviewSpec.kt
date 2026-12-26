@@ -472,6 +472,7 @@ class EspnLivePreviewSpec : FunSpec({
         val unplacedField =
             listOf(
                 PreviewLeaderboardEntry(
+                    espnId = "p1",
                     "Scottie Scheffler",
                     position = null,
                     scoreToPar = null,
@@ -479,13 +480,14 @@ class EspnLivePreviewSpec : FunSpec({
                     golferId = SCOTTIE_ID,
                 ),
                 PreviewLeaderboardEntry(
+                    espnId = "p2",
                     "Rory McIlroy",
                     position = null,
                     scoreToPar = null,
                     emptyList(),
                     golferId = RORY_ID,
                 ),
-                PreviewLeaderboardEntry("Undrafted", position = null, scoreToPar = null, emptyList()),
+                PreviewLeaderboardEntry(espnId = "p3", "Undrafted", position = null, scoreToPar = null, emptyList()),
             )
         fixture.previewFor(tournament()) shouldBe
             Result.Err(

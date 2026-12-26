@@ -962,6 +962,7 @@ private fun buildLivePreviewLeaderboard(
 
     fun entry(competitor: EspnCompetitor, golfer: Golfer?, position: Int?, scoreToPar: Int?) =
         PreviewLeaderboardEntry(
+            espnId = competitor.espnId,
             name = competitor.name,
             golferId = golfer?.id,
             position = position,

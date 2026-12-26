@@ -14,6 +14,7 @@ import com.cwfgw.seasons.SeasonId
 import com.cwfgw.seasons.SeasonRules
 import com.cwfgw.teams.RosterEntry
 import com.cwfgw.teams.TeamId
+import com.cwfgw.tournaments.RoundScorecard
 import com.cwfgw.tournaments.Tournament
 import com.cwfgw.tournaments.TournamentId
 import com.cwfgw.tournaments.TournamentStatus
@@ -138,6 +139,28 @@ class LiveOverlayService(
             }
         }
     }
+
+    /**
+     * Reads the leaderboard [overlayReport] shows, so a row's card is the one its figures came from. Requests no
+     * finalize: the report read it follows has done that.
+     */
+    internal suspend fun overlayScorecards(
+        previewCtx: LivePreviewContext,
+        stored: List<RoundScorecard>,
+        tournament: Tournament,
+        key: ScorecardKey,
+    ): List<RoundScorecard> =
+        when (val preview = espnService.previewForTournament(previewCtx, tournament)) {
+            is Result.Ok -> preview.value.leaderboard.scorecardsOf(key)
+            is Result.Err -> {
+                logIfUnavailable(preview.error, "scorecard live overlay ${tournament.id}")
+                when (val error = preview.error) {
+                    is LivePreviewError.NotStarted ->
+                        if (error.field.isEmpty()) stored else error.field.scorecardsOf(key)
+                    LivePreviewError.NoMatchingEvent, is LivePreviewError.EspnUnavailable -> stored
+                }
+            }
+        }
 
     private suspend fun fetchPreviewOrLog(
         previewCtx: LivePreviewContext,
@@ -513,10 +536,16 @@ internal fun buildLiveLeaderboard(leaderboard: List<PreviewLeaderboardEntry>): L
                 players = slot.members.map { LeaderboardPlayer(name = it.name, teamNames = it.teamNames) },
                 roundScores = slot.lead.roundScores,
                 totalStrokes = slot.lead.totalStrokes,
-                scorecards = slot.lead.scorecards,
+                scorecardKey = slot.lead.scorecardKey.takeIf { slot.lead.scorecards.isNotEmpty() },
                 currentRound = slot.lead.currentRound,
             )
         }
+
+private val PreviewLeaderboardEntry.scorecardKey: ScorecardKey
+    get() = golferId?.let(::ScorecardKey) ?: ScorecardKey(espnId)
+
+private fun List<PreviewLeaderboardEntry>.scorecardsOf(key: ScorecardKey): List<RoundScorecard> =
+    firstOrNull { it.scorecardKey == key }?.scorecards.orEmpty()
 
 internal fun buildUndraftedFromLeaderboard(
     liveData: EspnLivePreview,

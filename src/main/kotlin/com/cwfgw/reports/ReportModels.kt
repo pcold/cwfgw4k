@@ -3,10 +3,10 @@
 package com.cwfgw.reports
 
 import com.cwfgw.golfers.GolferId
+import com.cwfgw.golfers.toGolferId
 import com.cwfgw.serialization.BigDecimalSerializer
 import com.cwfgw.teams.TeamId
 import com.cwfgw.tournaments.RoundProgress
-import com.cwfgw.tournaments.RoundScorecard
 import com.cwfgw.tournaments.TournamentStatus
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
@@ -97,6 +97,20 @@ data class LeaderboardPlayer(
 )
 
 /**
+ * Opaque to a client, which only hands it back to fetch the card. A golfer's id where the competitor matched one, so a
+ * row keeps its key once its live event is finalized; ESPN's competitor id where it matched none.
+ */
+@Serializable
+@JvmInline
+value class ScorecardKey(
+    val value: String,
+) {
+    constructor(golferId: GolferId) : this(golferId.value.toString())
+
+    val golferId: GolferId? get() = value.toGolferId()
+}
+
+/**
  * One competitor slot, not one golfer: a team event's partners are a single row of two [players] sharing its
  * position, score and rounds. [position] and [scoreToPar] are null for a slot yet to tee off, listed after every
  * placed one. [rostered] is a body property so it cannot disagree with [players], and reaches the wire only because
@@ -111,8 +125,11 @@ data class LiveLeaderboardEntry(
     val roundScores: List<Int> = emptyList(),
     /** Sum of [roundScores] when at least one round has been played; null otherwise. */
     val totalStrokes: Int? = null,
-    /** Empty for a round ESPN sent without its holes, and on a stored row imported before scorecards were saved. */
-    val scorecards: List<RoundScorecard> = emptyList(),
+    /**
+     * Null when there is no card to open: ESPN sent no holes, or the stored row was imported before scorecards were
+     * saved.
+     */
+    val scorecardKey: ScorecardKey? = null,
     /** Null on every row but a live one, and there as [RoundProgress] says. */
     val currentRound: RoundProgress? = null,
 ) {

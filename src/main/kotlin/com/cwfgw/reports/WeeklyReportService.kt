@@ -115,7 +115,7 @@ class WeeklyReportService(
             val rules = seasonRepository.getRules(seasonId) ?: SeasonRules.defaults()
             val teams = teamRepository.findBySeason(seasonId)
             val results = tournamentRepository.getResults(tournamentId)
-            val scorecardsByGolfer = tournamentRepository.getScorecards(tournamentId)
+            val golfersWithScorecards = tournamentRepository.findGolfersWithScorecards(tournamentId)
             val allGolfers = golferRepository.findAll(search = null)
             val scores = scoringRepository.getScores(seasonId, tournamentId)
             val throughTournaments = filterThroughTournament(findCompletedIn(seasonId), tournament)
@@ -127,7 +127,7 @@ class WeeklyReportService(
                     teams = teams,
                     tournament = tournament,
                     results = results,
-                    scorecardsByGolfer = scorecardsByGolfer,
+                    golfersWithScorecards = golfersWithScorecards,
                     allGolfers = allGolfers,
                     scores = scores,
                     throughTournaments = throughTournaments,
@@ -164,6 +164,54 @@ class WeeklyReportService(
             previewCtx = liveOverlayService.loadLivePreviewContextIn(seasonId, priorLive + selected),
         )
     }
+
+    /**
+     * The card behind [LiveLeaderboardEntry.scorecardKey], in round order. [live] must be what the row's report was
+     * read with, since a live row's card is not stored until its event is finalized. A key no row has reads as no card.
+     */
+    suspend fun getScorecards(
+        seasonId: SeasonId,
+        tournamentId: TournamentId,
+        key: ScorecardKey,
+        live: Boolean = false,
+    ): Result<List<RoundScorecard>, ReportError> {
+        val today = LocalDate.now(ESPN_SCHEDULE_ZONE)
+        val prepared =
+            gatherScorecards(seasonId, tournamentId, key, live = live, today = today)
+                .getOrElse { return Result.Err(it) }
+        val previewCtx = prepared.previewCtx ?: return Result.Ok(prepared.stored)
+        return Result.Ok(
+            liveOverlayService.overlayScorecards(previewCtx, prepared.stored, prepared.tournament, key),
+        )
+    }
+
+    private suspend fun gatherScorecards(
+        seasonId: SeasonId,
+        tournamentId: TournamentId,
+        key: ScorecardKey,
+        live: Boolean,
+        today: LocalDate,
+    ): Result<ScorecardsPrepared, ReportError> =
+        tx.read {
+            seasonRepository.findById(seasonId)
+                ?: return@read Result.Err(ReportError.SeasonNotFound(seasonId))
+            val tournament =
+                tournamentRepository.findById(tournamentId)
+                    ?: return@read Result.Err(ReportError.TournamentNotFound(tournamentId))
+            val overlays = live && tournament.isLiveOverlayCandidate(today)
+            Result.Ok(
+                ScorecardsPrepared(
+                    stored = key.golferId?.let { tournamentRepository.getScorecards(tournamentId, it) }.orEmpty(),
+                    tournament = tournament,
+                    previewCtx =
+                        if (overlays) {
+                            liveOverlayService.loadLivePreviewContextIn(seasonId, listOf(tournament))
+                        } else {
+                            null
+                        },
+                ),
+            )
+        }
 
     /**
      * Season-aggregate report: same wire shape as [getReport] but every
@@ -558,6 +606,12 @@ private data class PreparedOverlay(
     val previewCtx: LivePreviewContext,
 )
 
+private data class ScorecardsPrepared(
+    val stored: List<RoundScorecard>,
+    val tournament: Tournament,
+    val previewCtx: LivePreviewContext?,
+)
+
 private data class RankingsPrepared(
     val baseRankings: Rankings,
     val overlay: PreparedOverlay?,
@@ -584,7 +638,7 @@ internal data class WeeklyReportInputs(
     val teams: List<Team>,
     val tournament: Tournament,
     val results: List<TournamentResult>,
-    val scorecardsByGolfer: Map<GolferId, List<RoundScorecard>>,
+    val golfersWithScorecards: Set<GolferId>,
     val allGolfers: List<Golfer>,
     val scores: List<FantasyScore>,
     val throughTournaments: List<Tournament>,
@@ -627,7 +681,7 @@ internal fun assembleWeeklyReport(inputs: WeeklyReportInputs): WeeklyReport {
     val leaderboard =
         buildPersistedLeaderboard(
             results = inputs.results,
-            scorecardsByGolfer = inputs.scorecardsByGolfer,
+            golfersWithScorecards = inputs.golfersWithScorecards,
             golfersById = derived.golfersById,
             teamsByGolfer = teamNamesByGolfer(inputs.allRosters, inputs.teams),
         )
@@ -656,7 +710,7 @@ private fun teamNamesByGolfer(
 
 internal fun buildPersistedLeaderboard(
     results: List<TournamentResult>,
-    scorecardsByGolfer: Map<GolferId, List<RoundScorecard>>,
+    golfersWithScorecards: Set<GolferId>,
     golfersById: Map<GolferId, Golfer>,
     teamsByGolfer: Map<GolferId, List<String>>,
 ): List<LiveLeaderboardEntry> =
@@ -678,7 +732,7 @@ internal fun buildPersistedLeaderboard(
                     },
                 roundScores = listOfNotNull(lead.round1, lead.round2, lead.round3, lead.round4),
                 totalStrokes = lead.totalStrokes,
-                scorecards = scorecardsByGolfer[lead.golferId].orEmpty(),
+                scorecardKey = lead.golferId.takeIf { it in golfersWithScorecards }?.let(::ScorecardKey),
             )
         }
 
