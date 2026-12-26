@@ -422,7 +422,7 @@ describe('App tournament report', () => {
     vi.mocked(api.seasons).mockResolvedValue([]);
     vi.mocked(api.tournaments).mockResolvedValue([]);
     vi.mocked(api.currentTournament).mockReturnValue(new Promise(() => {}));
-    vi.mocked(api.tournamentReport).mockResolvedValue(null);
+    vi.mocked(api.tournamentReport).mockReturnValue(new Promise(() => {}));
   });
 
   // Each text is the page's own and drawn from the report, so finding it means that page holds one.
