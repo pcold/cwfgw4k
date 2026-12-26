@@ -141,8 +141,8 @@ class LiveOverlayService(
     }
 
     /**
-     * A later read than the report's, so a card can be up to one refresh ahead of the row it was opened from. Requests
-     * no finalize: the report read it follows has done that.
+     * A separate read from the report's, so a card can be a refresh ahead of the row it was opened from, or behind it
+     * when another instance answers. Requests no finalize: the report read it follows has done that.
      */
     internal suspend fun overlayScorecards(
         previewCtx: LivePreviewContext,
