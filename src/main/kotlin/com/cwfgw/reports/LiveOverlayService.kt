@@ -14,6 +14,7 @@ import com.cwfgw.seasons.SeasonId
 import com.cwfgw.seasons.SeasonRules
 import com.cwfgw.teams.RosterEntry
 import com.cwfgw.teams.TeamId
+import com.cwfgw.tournaments.RoundScorecard
 import com.cwfgw.tournaments.Tournament
 import com.cwfgw.tournaments.TournamentId
 import com.cwfgw.tournaments.TournamentStatus
@@ -138,6 +139,28 @@ class LiveOverlayService(
             }
         }
     }
+
+    /**
+     * A separate read from the report's, so a card can be a refresh ahead of the row it was opened from, or behind it
+     * when another instance answers. Requests no finalize: that is left to the report's reads.
+     */
+    internal suspend fun overlayScorecards(
+        previewCtx: LivePreviewContext,
+        stored: List<RoundScorecard>,
+        tournament: Tournament,
+        key: ScorecardKey,
+    ): List<RoundScorecard> =
+        when (val preview = espnService.previewForTournament(previewCtx, tournament)) {
+            is Result.Ok -> preview.value.leaderboard.scorecardsOf(key)
+            is Result.Err -> {
+                logIfUnavailable(preview.error, "scorecard live overlay ${tournament.id}")
+                when (val error = preview.error) {
+                    is LivePreviewError.NotStarted ->
+                        if (error.field.isEmpty()) stored else error.field.scorecardsOf(key)
+                    LivePreviewError.NoMatchingEvent, is LivePreviewError.EspnUnavailable -> stored
+                }
+            }
+        }
 
     private suspend fun fetchPreviewOrLog(
         previewCtx: LivePreviewContext,
@@ -502,8 +525,9 @@ private fun overlayTeamCells(
     )
 }
 
-internal fun buildLiveLeaderboard(leaderboard: List<PreviewLeaderboardEntry>): List<LiveLeaderboardEntry> =
-    leaderboard
+internal fun buildLiveLeaderboard(leaderboard: List<PreviewLeaderboardEntry>): List<LiveLeaderboardEntry> {
+    val scorecardKeys = leaderboard.scorecardKeys()
+    return leaderboard
         .sortedWith(compareBy(nullsLast()) { it.position })
         .inCompetitorSlots(PreviewLeaderboardEntry::pairKey)
         .map { slot ->
@@ -513,10 +537,28 @@ internal fun buildLiveLeaderboard(leaderboard: List<PreviewLeaderboardEntry>): L
                 players = slot.members.map { LeaderboardPlayer(name = it.name, teamNames = it.teamNames) },
                 roundScores = slot.lead.roundScores,
                 totalStrokes = slot.lead.totalStrokes,
-                scorecards = slot.lead.scorecards,
+                scorecardKey = scorecardKeys[slot.lead.espnId].takeIf { slot.lead.scorecards.isNotEmpty() },
                 currentRound = slot.lead.currentRound,
             )
         }
+}
+
+/**
+ * By ESPN competitor id. Two team partners sent by surname alone can match one golfer, whose id then names neither
+ * row's card. Such a row takes its pair key, since a surname-only partner's ESPN id is never stored.
+ */
+private fun List<PreviewLeaderboardEntry>.scorecardKeys(): Map<String, ScorecardKey> {
+    val competitorsByGolfer = groupingBy { it.golferId }.eachCount()
+    return associate { entry ->
+        val ownGolferId = entry.golferId?.takeIf { competitorsByGolfer[it] == 1 }
+        entry.espnId to (ownGolferId?.let(::ScorecardKey) ?: ScorecardKey(entry.pairKey ?: entry.espnId))
+    }
+}
+
+private fun List<PreviewLeaderboardEntry>.scorecardsOf(key: ScorecardKey): List<RoundScorecard> {
+    val scorecardKeys = scorecardKeys()
+    return firstOrNull { scorecardKeys[it.espnId] == key }?.scorecards.orEmpty()
+}
 
 internal fun buildUndraftedFromLeaderboard(
     liveData: EspnLivePreview,

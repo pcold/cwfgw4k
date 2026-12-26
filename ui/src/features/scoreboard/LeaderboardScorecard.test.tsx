@@ -26,7 +26,7 @@ function rowOf(table: HTMLElement, label: string): string[] {
 describe('LeaderboardScorecard', () => {
   it('heads each nine with its hole numbers and sums, and sets par then strokes under them', () => {
     renderWithProviders(
-      <LeaderboardScorecard id="card" scorecards={[makeRoundScorecard(1, [...PARS_ON_NINE, ...PARS_ON_NINE])]} />,
+      <LeaderboardScorecard scorecards={[makeRoundScorecard(1, [...PARS_ON_NINE, ...PARS_ON_NINE])]} />,
       NO_PROVIDERS,
     );
 
@@ -50,7 +50,7 @@ describe('LeaderboardScorecard', () => {
 
   it('leaves a par sum blank when the server sends none', () => {
     const scorecard = { ...makeRoundScorecard(1, [4]), backPar: null, totalPar: null };
-    renderWithProviders(<LeaderboardScorecard id="card" scorecards={[scorecard]} />, NO_PROVIDERS);
+    renderWithProviders(<LeaderboardScorecard scorecards={[scorecard]} />, NO_PROVIDERS);
 
     expect(rowOf(nine(1, 'front'), 'Par').at(-1)).toBe('36');
     expect(rowOf(nine(1, 'back'), 'Par').slice(-2)).toEqual(['', '']);
@@ -58,7 +58,7 @@ describe('LeaderboardScorecard', () => {
 
   it('marks a hole by its score to par, outlining one off and filling two or more, round under and square over', () => {
     renderWithProviders(
-      <LeaderboardScorecard id="card" scorecards={[makeRoundScorecard(1, [2, 3, 4, 5, 6, 7])]} />,
+      <LeaderboardScorecard scorecards={[makeRoundScorecard(1, [2, 3, 4, 5, 6, 7])]} />,
       NO_PROVIDERS,
     );
 
@@ -79,7 +79,7 @@ describe('LeaderboardScorecard', () => {
   });
 
   it('leaves an unplayed hole and a nine not yet begun blank', () => {
-    renderWithProviders(<LeaderboardScorecard id="card" scorecards={[makeRoundScorecard(1, [4, 4])]} />, NO_PROVIDERS);
+    renderWithProviders(<LeaderboardScorecard scorecards={[makeRoundScorecard(1, [4, 4])]} />, NO_PROVIDERS);
 
     expect(rowOf(nine(1, 'front'), 'Score')).toEqual(['4', '4', '', '', '', '', '', '', '', '8']);
     expect(rowOf(nine(1, 'back'), 'Score')).toEqual(['', '', '', '', '', '', '', '', '', '', '8']);
@@ -87,7 +87,7 @@ describe('LeaderboardScorecard', () => {
 
   it('opens on the latest round and shows the round picked', async () => {
     renderWithProviders(
-      <LeaderboardScorecard id="card" scorecards={[makeRoundScorecard(1, [3]), makeRoundScorecard(2, [5])]} />,
+      <LeaderboardScorecard scorecards={[makeRoundScorecard(1, [3]), makeRoundScorecard(2, [5])]} />,
       NO_PROVIDERS,
     );
     const picker = screen.getByRole('group', { name: 'Round' });
@@ -102,23 +102,22 @@ describe('LeaderboardScorecard', () => {
   });
 
   it('offers no round picker for a single round', () => {
-    renderWithProviders(<LeaderboardScorecard id="card" scorecards={[makeRoundScorecard(1, [4])]} />, NO_PROVIDERS);
+    renderWithProviders(<LeaderboardScorecard scorecards={[makeRoundScorecard(1, [4])]} />, NO_PROVIDERS);
 
     expect(screen.queryByRole('group', { name: 'Round' })).not.toBeInTheDocument();
   });
 
   it('stacks the back nine under the front until its own card is wide enough for both on one line', () => {
-    renderWithProviders(<LeaderboardScorecard id="card" scorecards={[makeRoundScorecard(1, [4])]} />, NO_PROVIDERS);
+    renderWithProviders(<LeaderboardScorecard scorecards={[makeRoundScorecard(1, [4])]} />, NO_PROVIDERS);
 
     const nines = nine(1, 'front').parentElement;
     expect(nines).toHaveClass('flex-col', '@min-[36rem]:flex-row');
     expect(nines?.parentElement).toHaveClass('overflow-x-auto');
     expect(nines?.parentElement?.parentElement).toHaveClass('@container');
-    expect(nines?.parentElement?.parentElement).toHaveAttribute('id', 'card');
   });
 
   it('keys the marks in a legend', () => {
-    renderWithProviders(<LeaderboardScorecard id="card" scorecards={[makeRoundScorecard(1, [4])]} />, NO_PROVIDERS);
+    renderWithProviders(<LeaderboardScorecard scorecards={[makeRoundScorecard(1, [4])]} />, NO_PROVIDERS);
 
     const legend = screen.getByRole('list', { name: 'Score marks' });
     expect(

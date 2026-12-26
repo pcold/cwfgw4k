@@ -11,22 +11,20 @@ import org.slf4j.event.Level
 private val UUID_SEGMENT =
     Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 private val NUMERIC_SEGMENT = Regex("(?<=/)\\d+(?=/|$)")
+private val SCORECARD_KEY_SEGMENT = Regex("(?<=/scorecards/)[^/]+")
 
 /**
- * Collapse per-request variation in the path so the `route` label in the
- * Cloud Logging log-based metric stays bounded.
- *
- *  - Vite hashed asset paths under /assets/ collapse to a single bucket — without
- *    this, every deploy's new bundle hash would be a fresh label value.
- *  - UUID segments collapse to :id.
- *  - Pure numeric segments collapse to :n. Lookbehind/lookahead on the slashes
- *    keeps the separator intact so consecutive numeric segments each match on
- *    their own instead of the first one gobbling the slash.
+ * Keeps the `route` label of the Cloud Logging metrics in `ops/` bounded, so a route with a new kind of id in its
+ * path needs a rule here. A scorecard key needs its own, since a team's pair key (`team:401`) is neither a
+ * UUID nor a number, and a Vite asset name changes with every deploy.
  */
 fun normalizeRoute(path: String): String =
     when {
         path.startsWith("/assets/") -> "/assets/*"
-        else -> NUMERIC_SEGMENT.replace(UUID_SEGMENT.replace(path, ":id"), ":n")
+        else ->
+            path.replace(SCORECARD_KEY_SEGMENT, ":key")
+                .replace(UUID_SEGMENT, ":id")
+                .replace(NUMERIC_SEGMENT, ":n")
     }
 
 /**

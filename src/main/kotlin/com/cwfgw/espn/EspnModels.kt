@@ -140,6 +140,8 @@ data class PreviewGolferScore(
  * golfer, since one can be split across teams; [rostered] is derived from it so the two cannot disagree.
  */
 data class PreviewLeaderboardEntry(
+    /** @see EspnCompetitor.espnId */
+    val espnId: String,
     val name: String,
     val position: Int?,
     val scoreToPar: Int?,

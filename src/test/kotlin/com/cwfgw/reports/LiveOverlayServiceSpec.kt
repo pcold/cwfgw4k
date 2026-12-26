@@ -84,6 +84,7 @@ private fun leaderboardEntry(
     golferId: GolferId? = null,
 ): PreviewLeaderboardEntry =
     PreviewLeaderboardEntry(
+        espnId = "espn-$name",
         name = name,
         golferId = golferId,
         position = position,

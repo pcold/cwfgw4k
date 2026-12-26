@@ -226,9 +226,9 @@ class ClaimedConstraintSpec : FunSpec({
     }
 })
 
-private const val BASELINE_ID_COUNT = 77
+private const val BASELINE_ID_COUNT = 76
 
-private const val BASELINE_ID_SHA256 = "fdd1af54ae6b69cdd845d6ef500ea3d3422b15055b0876e145d977a3b119ed6c"
+private const val BASELINE_ID_SHA256 = "2eb0c8eae33ca7d387807f7854aecaab6a90aec87a026baa437252b4088f8203"
 
 private val POOL_FIELDS = setOf("active=", "idle=", "waiting=", "total=")
 

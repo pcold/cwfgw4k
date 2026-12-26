@@ -52,6 +52,10 @@ private data class LiveCapablePath(
 private val LIVE_CAPABLE_PATHS =
     listOf(
         LiveCapablePath("report/{tid}", path = "report/${MASTERS_ID.value}"),
+        LiveCapablePath(
+            "report/{tid}/scorecards/{key}",
+            path = "report/${MASTERS_ID.value}/scorecards/${UUID(0L, 1L)}",
+        ),
         LiveCapablePath("rankings?through={tid}", path = "rankings?through=${MASTERS_ID.value}"),
         LiveCapablePath("player-rankings?through={tid}", path = "player-rankings?through=${MASTERS_ID.value}"),
     )

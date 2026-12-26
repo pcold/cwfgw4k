@@ -283,8 +283,8 @@ gcloud monitoring policies list --project=cwfgw4k --format='table(displayName,na
 
 The `route` label is normalized by the top-level `normalizeRoute` in
 `http/RequestLogging.kt`:
-UUIDs become `:id`, pure-numeric segments become `:n`, and Vite hashed assets
-under `/assets/` collapse to one bucket. That keeps cardinality bounded across
+UUIDs become `:id`, pure-numeric segments become `:n`, a scorecard key becomes
+`:key`, and Vite hashed assets under `/assets/` collapse to one bucket. That keeps cardinality bounded across
 deploys.
 
 ## Load testing against an ephemeral staging clone

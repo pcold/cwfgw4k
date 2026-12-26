@@ -34,7 +34,9 @@ import com.cwfgw.testing.noopTransactionContext
 import com.cwfgw.testing.seedCache
 import com.cwfgw.tournaments.ESPN_SCHEDULE_ZONE
 import com.cwfgw.tournaments.FakeTournamentRepository
+import com.cwfgw.tournaments.HoleScore
 import com.cwfgw.tournaments.NewTournamentResult
+import com.cwfgw.tournaments.RoundScorecard
 import com.cwfgw.tournaments.Tournament
 import com.cwfgw.tournaments.TournamentId
 import com.cwfgw.tournaments.TournamentResult
@@ -90,6 +92,7 @@ private val XANDER_ID = GolferId(UUID.fromString("00000000-0000-0000-0000-000000
 private val LIVE_CAPABLE_PATHS =
     listOf(
         "report/{tid}" to "report/${MASTERS_ID.value}",
+        "report/{tid}/scorecards/{key}" to "report/${MASTERS_ID.value}/scorecards/${SCOTTIE_ID.value}",
         "rankings?through={tid}" to "rankings?through=${MASTERS_ID.value}",
         "player-rankings?through={tid}" to "player-rankings?through=${MASTERS_ID.value}",
     )
@@ -215,6 +218,7 @@ private fun reportFixture(
     initialRosters: List<RosterEntry> = emptyList(),
     initialResults: List<TournamentResult> = emptyList(),
     initialScores: List<FantasyScore> = emptyList(),
+    storedScorecards: Map<GolferId, List<RoundScorecard>> = emptyMap(),
     espn: EspnClient = FakeEspnClient(),
     reportTx: Transactor = FakeTransactor(),
 ): ApiFixture.() -> Unit =
@@ -233,7 +237,11 @@ private fun reportFixture(
         initialResults.forEach { result ->
             runBlocking {
                 with(noopTransactionContext) {
-                    tournamentRepo.upsertResult(result.tournamentId, asUpsertRequest(result))
+                    val scorecards = storedScorecards[result.golferId].orEmpty()
+                    tournamentRepo.upsertResult(
+                        result.tournamentId,
+                        asUpsertRequest(result).copy(scorecards = scorecards),
+                    )
                 }
             }
         }
@@ -379,6 +387,9 @@ private fun espnLeader(golfer: Golfer): EspnCompetitor =
         isTeamPartner = false,
         pairKey = null,
     )
+
+private fun birdieOn(hole: Int): List<RoundScorecard> =
+    listOfNotNull(RoundScorecard.of(round = 1, played = listOf(HoleScore(hole, par = 4, strokes = 3))) { 4 })
 
 /** As ESPN lists a competitor before his tee time: level par, no linescores. */
 private fun notTeedOff(
@@ -686,7 +697,7 @@ class ReportRoutesSpec : FunSpec({
                         "players",
                         "roundScores",
                         "totalStrokes",
-                        "scorecards",
+                        "scorecardKey",
                         "currentRound",
                         "rostered",
                     ),
@@ -898,6 +909,67 @@ class ReportRoutesSpec : FunSpec({
             eventually(5.seconds) { rows.storedKeys().shouldBeEmpty() }
             val refetched: WeeklyReport = client.get(url).body()
             refetched.tournament.status shouldBe TournamentStatus.Completed
+        }
+    }
+
+    // ----- GET /api/v1/seasons/{id}/report/{tournamentId}/scorecards/{scorecardKey} -----
+
+    test("GET /api/v1/seasons/{id}/report/{tid}/scorecards/{key} sends the stored card of the row the key is from") {
+        val configure =
+            reportFixture(
+                initialTournaments = listOf(tournamentRow(MASTERS_ID, "The Masters", "2026-04-09")),
+                initialGolfers = MASTERS_GOLFERS,
+                initialResults =
+                    listOf(
+                        resultRow(MASTERS_ID, SCOTTIE_ID, position = 1),
+                        resultRow(MASTERS_ID, RORY_ID, position = 2),
+                        resultRow(MASTERS_ID, XANDER_ID, position = 3),
+                    ),
+                storedScorecards = mapOf(SCOTTIE_ID to birdieOn(hole = 1), RORY_ID to birdieOn(hole = 2)),
+            )
+        apiTest(configure) { client ->
+            val url = "/api/v1/seasons/${SEASON_ID.value}/report/${MASTERS_ID.value}"
+            val keys = wireLeaderboard(client.get(url).bodyAsText()).map { it.getValue("scorecardKey") }
+
+            keys shouldContainExactly
+                listOf(JsonPrimitive("${SCOTTIE_ID.value}"), JsonPrimitive("${RORY_ID.value}"), JsonNull)
+            keys.take(2).map { client.get("$url/scorecards/${it.jsonPrimitive.content}").body<List<RoundScorecard>>() }
+                .shouldContainExactly(birdieOn(hole = 1), birdieOn(hole = 2))
+        }
+    }
+
+    test("GET /api/v1/seasons/{id}/report/{tid}/scorecards/{key}?live=true sends a live team's card by pair key") {
+        val unmatched =
+            espnLeader(SCHEFFLER)
+                .copy(espnId = "team:401:0", pairKey = "team:401", scorecards = birdieOn(hole = 1))
+        val field = listOf(espnMasters(field = listOf(unmatched)))
+        val configure =
+            reportFixture(
+                initialTournaments = listOf(MASTERS_IN_PLAY),
+                espn = FakeEspnClient(tournamentsByDate = mapOf(MASTERS_IN_PLAY.startDate to field)),
+            )
+        apiTest(configure) { client ->
+            val url = "/api/v1/seasons/${SEASON_ID.value}/report/${MASTERS_ID.value}"
+
+            wireLeaderboard(client.get("$url?live=true").bodyAsText()).single()["scorecardKey"] shouldBe
+                JsonPrimitive("team:401")
+            client.get("$url/scorecards/team%3A401?live=true").body<List<RoundScorecard>>() shouldBe
+                birdieOn(hole = 1)
+            client.get("$url/scorecards/team%3A401").body<List<RoundScorecard>>().shouldBeEmpty()
+        }
+    }
+
+    test("GET /api/v1/seasons/{id}/report/{non-uuid}/scorecards/{key} returns 400") {
+        apiTest(reportFixture()) { client ->
+            client.get("/api/v1/seasons/${SEASON_ID.value}/report/not-a-uuid/scorecards/9478").status shouldBe
+                HttpStatusCode.BadRequest
+        }
+    }
+
+    test("GET /api/v1/seasons/{id}/report/{unknown}/scorecards/{key} returns 404") {
+        apiTest(reportFixture()) { client ->
+            client.get("/api/v1/seasons/${SEASON_ID.value}/report/${MASTERS_ID.value}/scorecards/9478").status shouldBe
+                HttpStatusCode.NotFound
         }
     }
 

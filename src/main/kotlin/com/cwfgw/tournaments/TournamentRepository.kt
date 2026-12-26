@@ -14,6 +14,7 @@ import com.cwfgw.jooq.tables.references.SEASONS
 import com.cwfgw.jooq.tables.references.TOURNAMENTS
 import com.cwfgw.jooq.tables.references.TOURNAMENT_RESULTS
 import com.cwfgw.seasons.SeasonId
+import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.JSONB
 import org.jooq.Table
@@ -102,7 +103,21 @@ interface TournamentRepository {
 
     /** The holes [getResults] and [getResultsByTournaments] leave out. */
     context(ctx: TransactionContext)
-    fun getScorecards(tournamentId: TournamentId): Map<GolferId, List<RoundScorecard>>
+    fun getScorecards(
+        tournamentId: TournamentId,
+        golferId: GolferId,
+    ): List<RoundScorecard>
+
+    /** One partner's, since both are stored with the same card. */
+    context(ctx: TransactionContext)
+    fun getPairScorecards(
+        tournamentId: TournamentId,
+        pairKey: String,
+    ): List<RoundScorecard>
+
+    /** The golfers [getScorecards] has holes for, without fetching the holes. */
+    context(ctx: TransactionContext)
+    fun findGolfersWithScorecards(tournamentId: TournamentId): Set<GolferId>
 
     /**
      * Placed finishes at or above [positionAtMost] only, ordered by tournament id. The tie count is taken over the
@@ -138,8 +153,10 @@ fun TournamentRepository(): TournamentRepository = JooqTournamentRepository()
 
 internal val UNIQUE_PGA_TOURNAMENT_ID: String = TOURNAMENTS_PGA_TOURNAMENT_ID_KEY.name
 
-/** Without scorecards: a season's results would carry roughly 10MB of holes, which only one leaderboard reads. */
+/** Without scorecards: a season's results would carry roughly 10MB of holes, which only an opened row reads. */
 private val RESULT_FIELDS = TOURNAMENT_RESULTS.fields().filterNot { it == TOURNAMENT_RESULTS.SCORECARDS }
+
+private val NO_SCORECARDS: JSONB = JSONB.jsonb(encodeScorecards(emptyList()))
 
 private val SCHEDULE_ORDER =
     listOf(
@@ -318,14 +335,37 @@ private class JooqTournamentRepository : TournamentRepository {
     }
 
     context(ctx: TransactionContext)
-    override fun getScorecards(tournamentId: TournamentId): Map<GolferId, List<RoundScorecard>> =
-        ctx.dsl.select(TOURNAMENT_RESULTS.GOLFER_ID, TOURNAMENT_RESULTS.SCORECARDS)
+    override fun getScorecards(
+        tournamentId: TournamentId,
+        golferId: GolferId,
+    ): List<RoundScorecard> = firstScorecards(tournamentId, TOURNAMENT_RESULTS.GOLFER_ID.eq(golferId.value))
+
+    context(ctx: TransactionContext)
+    override fun getPairScorecards(
+        tournamentId: TournamentId,
+        pairKey: String,
+    ): List<RoundScorecard> = firstScorecards(tournamentId, TOURNAMENT_RESULTS.PAIR_KEY.eq(pairKey))
+
+    context(ctx: TransactionContext)
+    private fun firstScorecards(tournamentId: TournamentId, owner: Condition): List<RoundScorecard> =
+        ctx.dsl.select(TOURNAMENT_RESULTS.SCORECARDS)
             .from(TOURNAMENT_RESULTS)
             .where(TOURNAMENT_RESULTS.TOURNAMENT_ID.eq(tournamentId.value))
+            .and(owner)
+            .limit(1)
+            .fetchOneInto(TOURNAMENT_RESULTS)
+            ?.let { record -> decodeScorecards(record.required(TOURNAMENT_RESULTS.SCORECARDS).data()) }
+            .orEmpty()
+
+    context(ctx: TransactionContext)
+    override fun findGolfersWithScorecards(tournamentId: TournamentId): Set<GolferId> =
+        ctx.dsl.select(TOURNAMENT_RESULTS.GOLFER_ID)
+            .from(TOURNAMENT_RESULTS)
+            .where(TOURNAMENT_RESULTS.TOURNAMENT_ID.eq(tournamentId.value))
+            .and(TOURNAMENT_RESULTS.SCORECARDS.ne(NO_SCORECARDS))
             .fetchInto(TOURNAMENT_RESULTS)
-            .associate { record ->
-                GolferId(record.golferId) to decodeScorecards(record.required(TOURNAMENT_RESULTS.SCORECARDS).data())
-            }
+            .map { record -> GolferId(record.golferId) }
+            .toSet()
 
     context(ctx: TransactionContext)
     override fun findResultsForGolfer(

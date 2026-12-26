@@ -26,6 +26,7 @@ fun Route.reportRoutes(
     route("/seasons/{id}") {
         get("/report") { getSeasonReport(service, cache) }
         get("/report/{tournamentId}") { getReport(service, cache) }
+        get("/report/{tournamentId}/scorecards/{scorecardKey}") { getScorecards(service, cache) }
         get("/rankings") { getRankings(service, cache) }
         get("/player-rankings") { getPlayerRankings(service, cache) }
         get("/golfer/{golferId}/history") { getGolferHistory(service, cache) }
@@ -38,6 +39,9 @@ private fun RoutingContext.seasonId(): SeasonId =
 
 private fun RoutingContext.tournamentId(): TournamentId =
     call.parameters["tournamentId"]?.toTournamentId() ?: throw DomainError.Validation("invalid tournament id")
+
+private fun RoutingContext.scorecardKey(): ScorecardKey =
+    call.parameters["scorecardKey"]?.let(::ScorecardKey) ?: throw DomainError.Validation("invalid scorecard key")
 
 private fun RoutingContext.golferId(): GolferId =
     call.parameters["golferId"]?.toGolferId() ?: throw DomainError.Validation("invalid golfer id")
@@ -60,6 +64,16 @@ private suspend fun RoutingContext.getReport(
     val sid = seasonId()
     val tid = tournamentId()
     respondReport(service, sid, cache) { live -> service.getReport(sid, tid, live = live).orThrow() }
+}
+
+private suspend fun RoutingContext.getScorecards(
+    service: WeeklyReportService,
+    cache: RequestCache,
+) {
+    val sid = seasonId()
+    val tid = tournamentId()
+    val key = scorecardKey()
+    respondReport(service, sid, cache) { live -> service.getScorecards(sid, tid, key, live = live).orThrow() }
 }
 
 private suspend fun RoutingContext.getRankings(

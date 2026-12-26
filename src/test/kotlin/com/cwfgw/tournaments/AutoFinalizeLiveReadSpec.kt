@@ -335,10 +335,11 @@ private val ANY_ID = UUID(0L, 0L)
 private suspend fun Transactor.outcomeOf(event: Tournament): Outcome =
     read {
         val tournaments = TournamentRepository()
+        val results = tournaments.getResults(event.id)
         Outcome(
             tournament = checkNotNull(tournaments.findById(event.id)),
-            results = tournaments.getResults(event.id).map { it.copy(id = TournamentResultId(ANY_ID)) },
-            scorecards = tournaments.getScorecards(event.id),
+            results = results.map { it.copy(id = TournamentResultId(ANY_ID)) },
+            scorecards = results.associate { it.golferId to tournaments.getScorecards(event.id, it.golferId) },
             scores =
                 ScoringRepository().getScores(event.seasonId, event.id)
                     .map { it.copy(id = FantasyScoreId(ANY_ID), calculatedAt = Instant.EPOCH) },

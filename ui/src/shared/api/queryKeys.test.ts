@@ -28,7 +28,12 @@ const KEY_CHAINS: Record<keyof typeof queryKeys, readonly QueryKey[]> = {
     queryKeys.golferHistory.detail('sn-1', 'g-1'),
   ],
   leagueHistory: [queryKeys.leagueHistory.root, queryKeys.leagueHistory.byLeague('lg-1')],
-  report: [queryKeys.report.root, queryKeys.report.bySeason('sn-1'), queryKeys.report.detail('sn-1', 'tn-1', true)],
+  report: [
+    queryKeys.report.root,
+    queryKeys.report.bySeason('sn-1'),
+    queryKeys.report.detail('sn-1', 'tn-1', true),
+    queryKeys.report.scorecard('sn-1', 'tn-1', true, 'g-1', 1),
+  ],
   rankings: [
     queryKeys.rankings.root,
     queryKeys.rankings.bySeason('sn-1'),
@@ -59,7 +64,12 @@ it('pins the value of every key, root first', () => {
     golfers: [['golfers'], ['golfers', 'all']],
     golferHistory: [['golferHistory'], ['golferHistory', 'sn-1'], ['golferHistory', 'sn-1', 'g-1']],
     leagueHistory: [['leagueHistory'], ['leagueHistory', 'lg-1']],
-    report: [['report'], ['report', 'sn-1'], ['report', 'sn-1', 'tn-1', true]],
+    report: [
+      ['report'],
+      ['report', 'sn-1'],
+      ['report', 'sn-1', 'tn-1', true],
+      ['report', 'sn-1', 'tn-1', true, 'g-1', 1],
+    ],
     rankings: [['rankings'], ['rankings', 'sn-1'], ['rankings', 'sn-1', true, 'tn-1']],
     playerRankings: [['player-rankings'], ['player-rankings', 'sn-1'], ['player-rankings', 'sn-1', null, true]],
   });

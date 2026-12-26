@@ -365,7 +365,7 @@ export interface WireContract extends Record<string, true> {
     | 'players'
     | 'roundScores'
     | 'totalStrokes'
-    | 'scorecards'
+    | 'scorecardKey'
     | 'currentRound'
     | 'rostered'
   >;

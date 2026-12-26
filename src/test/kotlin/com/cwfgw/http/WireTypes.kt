@@ -28,6 +28,7 @@ import com.cwfgw.tournamentLinks.TournamentPlayerOverride
 import com.cwfgw.tournamentLinks.UpsertTournamentPlayerOverrideRequest
 import com.cwfgw.tournaments.CurrentTournament
 import com.cwfgw.tournaments.FinalizedTournament
+import com.cwfgw.tournaments.RoundScorecard
 import com.cwfgw.tournaments.Tournament
 import com.cwfgw.tournaments.UpdateTournamentRequest
 import com.cwfgw.users.LoginRequest
@@ -61,6 +62,7 @@ internal val RESPONDED_TYPES: List<SerialDescriptor> =
         serializer<RosterPreviewResult>(),
         serializer<RosterUploadResult>(),
         serializer<RosterViewTeam>(),
+        serializer<RoundScorecard>(),
         serializer<Season>(),
         serializer<SeasonImportResult>(),
         serializer<SeasonRules>(),

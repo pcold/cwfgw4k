@@ -28,6 +28,13 @@ class RequestLoggingSpec : FunSpec({
         normalizeRoute("/a/1/2/3") shouldBe "/a/:n/:n/:n"
     }
 
+    test("normalizeRoute collapses a scorecard key to :key whether it is a golfer's id or either form of ESPN's") {
+        val keys = listOf("00000000-0000-0000-0000-000000000001", "9478", "team:401", "team%3A401")
+
+        keys.map { key -> normalizeRoute("/api/v1/seasons/1/report/2/scorecards/$key") }.toSet() shouldBe
+            setOf("/api/v1/seasons/:n/report/:n/scorecards/:key")
+    }
+
     test("normalizeRoute buckets /assets/* regardless of suffix") {
         normalizeRoute("/assets/index-abc123.js") shouldBe "/assets/*"
         normalizeRoute("/assets/vendor.d41d8cd9.css") shouldBe "/assets/*"

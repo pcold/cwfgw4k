@@ -43,6 +43,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -515,6 +516,32 @@ private suspend fun Fixture.roundOneCells(live: Boolean = false): List<ReportCel
 
 private suspend fun Fixture.mastersReport(): WeeklyReport =
     service.getReport(SEASON_ID, MASTERS_ID).orFail()
+
+/** The opening score is what tells one competitor's card from another's. */
+private fun cardWithOpeningScore(strokes: Int): List<RoundScorecard> =
+    listOfNotNull(
+        RoundScorecard.of(round = 1, played = listOf(HoleScore(hole = 1, par = 4, strokes = strokes))) { 4 },
+    )
+
+private fun Fixture.storeScorecards(
+    golfer: Golfer,
+    scorecards: List<RoundScorecard>,
+    pairKey: String? = null,
+) {
+    with(noopTransactionContext) {
+        tournamentRepo.upsertResult(
+            MASTERS_ID,
+            NewTournamentResult(golferId = golfer.id, position = 1, scorecards = scorecards, pairKey = pairKey),
+        )
+    }
+}
+
+/** What opening each leaderboard row shows, by its first player; null for a row with no card to open. */
+private suspend fun Fixture.cardsByRow(live: Boolean): Map<String, List<RoundScorecard>?> =
+    service.getReport(SEASON_ID, MASTERS_ID, live = live).orFail().liveLeaderboard.associate { row ->
+        row.players.first().name to
+            row.scorecardKey?.let { service.getScorecards(SEASON_ID, MASTERS_ID, it, live = live).orFail() }
+    }
 
 private fun asUpsertRequest(r: TournamentResult): NewTournamentResult =
     NewTournamentResult(
@@ -1337,28 +1364,17 @@ class WeeklyReportServiceSpec : FunSpec({
         leader.players shouldContainExactly listOf(LeaderboardPlayer("Scottie Scheffler", listOf("BROWN")))
         leader.roundScores shouldContainExactly listOf(68, 70, 69, 69)
         leader.totalStrokes shouldBe 276
-        leader.scorecards.shouldBeEmpty()
+        leader.scorecardKey.shouldBeNull()
         leader.rostered shouldBe true
     }
 
-    test("getReport (non-live) sends each persisted leaderboard row the scorecards its import saved") {
+    test("getScorecards reads the card an import saved, by the key its leaderboard row carries") {
         val masters = tournamentFixture(MASTERS_ID, "The Masters", "2026-04-09")
         val winner = golferFixture("d01", "Scottie", "Scheffler")
-        val roundOne =
-            listOfNotNull(
-                RoundScorecard.of(round = 1, played = listOf(HoleScore(hole = 1, par = 4, strokes = 3))) { 4 },
-            )
         val fixture = Fixture(initialTournaments = listOf(masters), initialGolfers = listOf(winner))
-        with(noopTransactionContext) {
-            fixture.tournamentRepo.upsertResult(
-                MASTERS_ID,
-                NewTournamentResult(golferId = winner.id, position = 1, scorecards = roundOne),
-            )
-        }
+        fixture.storeScorecards(winner, cardWithOpeningScore(3))
 
-        val report = fixture.service.getReport(SEASON_ID, MASTERS_ID).orFail()
-
-        report.liveLeaderboard.single().scorecards shouldBe roundOne
+        fixture.cardsByRow(live = false) shouldBe mapOf("Scottie Scheffler" to cardWithOpeningScore(3))
     }
 
     test("getReport lists every team rostering a split golfer on the persisted leaderboard") {
@@ -1653,20 +1669,181 @@ class WeeklyReportServiceSpec : FunSpec({
         report.liveLeaderboard.forEach { it.rostered shouldBe false }
     }
 
-    test("getReport with live=true sends each leaderboard row the scorecards ESPN gave its competitor") {
-        val roundOne =
-            listOfNotNull(
-                RoundScorecard.of(round = 1, played = listOf(HoleScore(hole = 1, par = 4, strokes = 3))) { 4 },
-            )
+    test("getScorecards with live=true reads each row's own card, whether or not its competitor matched a golfer") {
+        val scottie = golferFixture("201", "Scottie", "Scheffler").copy(pgaPlayerId = "p1")
         val fixture =
             liveFieldFixture(
-                field = listOf(espnRow(espnId = "p1", name = "Leader", position = 1).copy(scorecards = roundOne)),
+                field =
+                    listOf(
+                        espnRow("p1", "Scottie Scheffler", position = 1).copy(scorecards = cardWithOpeningScore(3)),
+                        espnRow("p2", "Unknown Qualifier", position = 2).copy(scorecards = cardWithOpeningScore(5)),
+                        espnRow("p3", "No Holes Sent", position = 3),
+                    ),
+                picks = listOf(TEAM_A to scottie),
+            )
+
+        fixture.cardsByRow(live = true) shouldBe
+            mapOf(
+                "Scottie Scheffler" to cardWithOpeningScore(3),
+                "Unknown Qualifier" to cardWithOpeningScore(5),
+                "No Holes Sent" to null,
+            )
+    }
+
+    test("getScorecards with live=true reads a team row's one card for both partners") {
+        val fixture =
+            liveFieldFixture(
+                field =
+                    listOf("Rory McIlroy" to "team:401:0", "Shane Lowry" to "team:401:1").map { (name, espnId) ->
+                        espnRow(espnId, name, position = 1, pairKey = "team:401")
+                            .copy(scorecards = cardWithOpeningScore(3))
+                    },
                 picks = emptyList(),
             )
 
-        val report = fixture.service.getReport(SEASON_ID, MASTERS_ID, live = true).orFail()
+        fixture.cardsByRow(live = true) shouldBe mapOf("Rory McIlroy" to cardWithOpeningScore(3))
+    }
 
-        report.liveLeaderboard.single().scorecards shouldBe roundOne
+    test("a matched golfer's row keeps its scorecard key after finalize, and then reads the stored card") {
+        val scottie = golferFixture("201", "Scottie", "Scheffler").copy(pgaPlayerId = "p1")
+        val fixture =
+            liveFieldFixture(
+                field =
+                    listOf(espnRow("p1", "Scottie Scheffler", position = 1).copy(scorecards = cardWithOpeningScore(3))),
+                picks = listOf(TEAM_A to scottie),
+            )
+        val liveRow = fixture.service.getReport(SEASON_ID, MASTERS_ID, live = true).orFail().liveLeaderboard.single()
+
+        fixture.storeScorecards(scottie, cardWithOpeningScore(4))
+
+        fixture.mastersReport().liveLeaderboard.single().scorecardKey shouldBe liveRow.scorecardKey
+        fixture.cardsByRow(live = false) shouldBe mapOf("Scottie Scheffler" to cardWithOpeningScore(4))
+        fixture.cardsByRow(live = true) shouldBe mapOf("Scottie Scheffler" to cardWithOpeningScore(3))
+    }
+
+    test("two live team rows whose surname-only partners match one golfer each open their own card") {
+        val smith = golferFixture("201", "Jordan", "Smith")
+        val fixture =
+            liveFieldFixture(
+                field =
+                    listOf(
+                        espnRow("team:401:0", "Smith", position = 1, pairKey = "team:401")
+                            .copy(scorecards = cardWithOpeningScore(3)),
+                        espnRow("team:401:1", "Brown", position = 1, pairKey = "team:401"),
+                        espnRow("team:402:0", "Smith", position = 2, pairKey = "team:402")
+                            .copy(scorecards = cardWithOpeningScore(5)),
+                        espnRow("team:402:1", "Green", position = 2, pairKey = "team:402"),
+                    ),
+                picks = listOf(TEAM_A to smith),
+            )
+
+        val rows = fixture.service.getReport(SEASON_ID, MASTERS_ID, live = true).orFail().liveLeaderboard
+
+        rows.map { row ->
+            fixture.service.getScorecards(SEASON_ID, MASTERS_ID, row.scorecardKey.shouldNotBeNull(), live = true)
+                .orFail()
+        } shouldBe listOf(cardWithOpeningScore(3), cardWithOpeningScore(5))
+    }
+
+    test("a row that matched no golfer reads its stored card once finalize has created one") {
+        val qualifier = golferFixture("201", "New", "Qualifier").copy(pgaPlayerId = "777")
+        val masters = tournamentFixture(MASTERS_ID, "The Masters", "2026-04-09")
+        val fixture = Fixture(initialTournaments = listOf(masters), initialGolfers = listOf(qualifier))
+        fixture.storeScorecards(qualifier, cardWithOpeningScore(3))
+
+        fixture.service.getScorecards(SEASON_ID, MASTERS_ID, ScorecardKey("777"), live = true).orFail() shouldBe
+            cardWithOpeningScore(3)
+    }
+
+    test("a live team row that matched no golfer reads its team's stored card once finalize has run") {
+        val live =
+            liveFieldFixture(
+                field =
+                    listOf("Smith", "Brown").mapIndexed { index, surname ->
+                        espnRow("team:401:$index", surname, position = 1, pairKey = "team:401")
+                            .copy(scorecards = cardWithOpeningScore(3))
+                    },
+                picks = emptyList(),
+            )
+        val key =
+            live.service.getReport(SEASON_ID, MASTERS_ID, live = true).orFail()
+                .liveLeaderboard.single().scorecardKey.shouldNotBeNull()
+        val (smith, rival) = listOf(golferFixture("201", "", "Smith"), golferFixture("202", "", "Rival"))
+        val finalized =
+            Fixture(
+                initialTournaments = listOf(tournamentFixture(MASTERS_ID, "The Masters", "2026-04-09")),
+                initialGolfers = listOf(rival, smith),
+            )
+        finalized.storeScorecards(rival, cardWithOpeningScore(5), pairKey = "team:402")
+        finalized.storeScorecards(smith, cardWithOpeningScore(3), pairKey = "team:401")
+
+        finalized.service.getScorecards(SEASON_ID, MASTERS_ID, key, live = true).orFail() shouldBe
+            cardWithOpeningScore(3)
+    }
+
+    test("getScorecards with live=true reads the stored card when ESPN has no such event") {
+        val winner = golferFixture("d01", "Scottie", "Scheffler")
+        val inPlay = tournamentFixture(MASTERS_ID, "The Masters", "2026-04-09", status = TournamentStatus.InProgress)
+        val fixture = Fixture(initialTournaments = listOf(inPlay), initialGolfers = listOf(winner))
+        fixture.storeScorecards(winner, cardWithOpeningScore(3))
+
+        fixture.cardsByRow(live = true) shouldBe mapOf("Scottie Scheffler" to cardWithOpeningScore(3))
+        fixture.espnClient.fetchCalls.shouldNotBeEmpty()
+    }
+
+    test("getScorecards with live=true before anyone tees off reads the field's cards, not a stored one") {
+        val scottie = golferFixture("201", "Scottie", "Scheffler").copy(pgaPlayerId = "p1")
+        val fixture =
+            liveFieldFixture(
+                field = listOf(notTeedOffRow("p1", "Scottie Scheffler")),
+                picks = listOf(TEAM_A to scottie),
+            )
+        fixture.storeScorecards(scottie, cardWithOpeningScore(3))
+
+        fixture.service.getScorecards(SEASON_ID, MASTERS_ID, ScorecardKey(scottie.id), live = true)
+            .orFail()
+            .shouldBeEmpty()
+    }
+
+    test("getScorecards with live=true reads the stored card when the event has no field yet") {
+        val scottie = golferFixture("201", "Scottie", "Scheffler")
+        val fixture = liveFieldFixture(field = emptyList(), picks = listOf(TEAM_A to scottie))
+        fixture.storeScorecards(scottie, cardWithOpeningScore(3))
+
+        fixture.cardsByRow(live = true) shouldBe mapOf("Scottie Scheffler" to cardWithOpeningScore(3))
+    }
+
+    test("getScorecards with live=true on a completed tournament reads the stored card without asking ESPN") {
+        val masters = tournamentFixture(MASTERS_ID, "The Masters", "2026-04-09").copy(pgaTournamentId = "espn-masters")
+        val winner = golferFixture("d01", "Scottie", "Scheffler")
+        val fixture = Fixture(initialTournaments = listOf(masters), initialGolfers = listOf(winner))
+        fixture.storeScorecards(winner, cardWithOpeningScore(3))
+
+        fixture.cardsByRow(live = true) shouldBe mapOf("Scottie Scheffler" to cardWithOpeningScore(3))
+        fixture.espnClient.fetchCalls.shouldBeEmpty()
+    }
+
+    test("getScorecards reads a key that names no competitor as no card, live or not") {
+        val fixture =
+            liveFieldFixture(
+                field = listOf(espnRow("p1", "Leader", position = 1).copy(scorecards = cardWithOpeningScore(3))),
+                picks = emptyList(),
+            )
+        val absent = listOf(ScorecardKey("p9"), ScorecardKey(golferFixture("999", "Not", "Entered").id))
+
+        absent.forAll { key ->
+            fixture.service.getScorecards(SEASON_ID, MASTERS_ID, key, live = true).orFail().shouldBeEmpty()
+            fixture.service.getScorecards(SEASON_ID, MASTERS_ID, key).orFail().shouldBeEmpty()
+        }
+    }
+
+    test("getScorecards returns SeasonNotFound and TournamentNotFound when the id doesn't exist") {
+        val key = ScorecardKey("p1")
+
+        Fixture(seedSeason = false).service.getScorecards(SEASON_ID, MASTERS_ID, key) shouldBe
+            Result.Err(ReportError.SeasonNotFound(SEASON_ID))
+        Fixture().service.getScorecards(SEASON_ID, MASTERS_ID, key) shouldBe
+            Result.Err(ReportError.TournamentNotFound(MASTERS_ID))
     }
 
     test("getReport with live=true sends each leaderboard row its golfer's progress, teed off or not") {

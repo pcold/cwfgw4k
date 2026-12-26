@@ -24,6 +24,8 @@ interface LiveEligibleResponse {
 export interface LiveOverlayQuery<T> {
   query: UseQueryResult<T>;
   overlay: LiveOverlayState;
+  /** Whether `query` asked for the overlay, for a further read that must match it. */
+  live: boolean;
   /** Stable across `query`'s refetches; new whenever the selection or the overlay changes. */
   selectionKey: string;
 }
@@ -55,6 +57,7 @@ export function useLiveOverlayQuery<T extends LiveEligibleResponse>(
   return {
     query: effectiveLive ? overlaid : base,
     overlay: { eligible, liveChecked: live, toggleLive: setLive },
+    live: effectiveLive,
     selectionKey: hashKey(queryKey(effectiveLive)),
   };
 }

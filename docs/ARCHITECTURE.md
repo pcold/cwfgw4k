@@ -151,8 +151,8 @@ A `Refused` carries a stable code the UI branches on: `tournament_out_of_order`,
 ### Logging and compression
 
 Each request logs one line, `cwfgw4k.request method= route= status= duration_ms=`. The route is normalized so
-it groups: UUID segments become `:id`, numeric segments `:n`, and anything under `/assets/` collapses to
-`/assets/*` (`http/RequestLogging.kt`). Other structured lines share the `cwfgw4k.<area>` prefix
+it groups: UUID segments become `:id`, numeric segments `:n`, a scorecard key `:key`, and anything under
+`/assets/` collapses to `/assets/*` (`http/RequestLogging.kt`). Other structured lines share the `cwfgw4k.<area>` prefix
 (`cwfgw4k.db.pool`, `cwfgw4k.cache`, `cwfgw4k.espn`).
 
 Responses outside `/api` that are `text/*`, JavaScript or SVG are gzip/deflate-compressed above 1 KiB. API
@@ -598,13 +598,14 @@ Request and response shapes are the `@Serializable` types in each package's `*Ro
 | DELETE | `/admin/tournaments/{id}/player-overrides/{espnCompetitorId}` | Remove an override | Admin |
 | GET | `/seasons/{id}/report` | Season weekly report, finalized results only | Public |
 | GET | `/seasons/{id}/report/{tournamentId}` | Weekly report for one tournament, optional `live` | Public |
+| GET | `/seasons/{id}/report/{tournamentId}/scorecards/{scorecardKey}` | One leaderboard row's hole-by-hole scorecards, `live` as the report was read | Public |
 | GET | `/seasons/{id}/rankings` | Team standings by tournament, optional `through`, `live` with `through` | Public |
 | GET | `/seasons/{id}/player-rankings` | Golfer earnings across the season, optional `through`, `live` with `through` | Public |
 | GET | `/seasons/{id}/golfer/{golferId}/history` | One golfer's finishes and earnings in the season | Public |
 | GET | `/leagues/{leagueId}/history` | Finished seasons' final standings and champions, and each owner's all-time money | Public |
 | GET | `/debug/threads` | JVM thread dump; mounted only when `DEBUG_ENDPOINTS_ENABLED` | Public |
 
-The table is generated from the `get`/`post`/`put`/`delete` calls in `src/main/**/*Routes.kt` (35 under
+The table is generated from the `get`/`post`/`put`/`delete` calls in `src/main/**/*Routes.kt` (36 under
 `/api/v1`, plus `/debug/threads`). A route change updates this table in the same PR.
 
 ## 10. Package Layout

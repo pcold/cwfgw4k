@@ -1,4 +1,11 @@
-import type { GolferHistory, LeagueHistory, PlayerRankings, Rankings, WeeklyReport } from '@/shared/api/types';
+import type {
+  GolferHistory,
+  LeagueHistory,
+  PlayerRankings,
+  Rankings,
+  RoundScorecard,
+  WeeklyReport,
+} from '@/shared/api/types';
 import { getJson } from './core';
 
 export const reportsApi = {
@@ -19,6 +26,16 @@ export const reportsApi = {
   },
   tournamentReport: (seasonId: string, tournamentId: string, live: boolean): Promise<WeeklyReport> =>
     getJson<WeeklyReport>(`/seasons/${seasonId}/report/${tournamentId}${live ? '?live=true' : ''}`),
+  /** `live` must be what the row's report was read with: a live row's card is not stored yet. */
+  scorecards: (
+    seasonId: string,
+    tournamentId: string,
+    scorecardKey: string,
+    live: boolean,
+  ): Promise<RoundScorecard[]> =>
+    getJson<RoundScorecard[]>(
+      `/seasons/${seasonId}/report/${tournamentId}/scorecards/${encodeURIComponent(scorecardKey)}${live ? '?live=true' : ''}`,
+    ),
   golferHistory: (seasonId: string, golferId: string): Promise<GolferHistory> =>
     getJson<GolferHistory>(`/seasons/${seasonId}/golfer/${golferId}/history`),
   leagueHistory: (leagueId: string): Promise<LeagueHistory> => getJson<LeagueHistory>(`/leagues/${leagueId}/history`),
