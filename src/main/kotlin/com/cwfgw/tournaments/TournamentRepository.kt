@@ -115,7 +115,7 @@ interface TournamentRepository {
         pairKey: String,
     ): List<RoundScorecard>
 
-    /** The golfers [getScorecards] has holes for, without reading the holes. */
+    /** The golfers [getScorecards] has holes for, without fetching the holes. */
     context(ctx: TransactionContext)
     fun findGolfersWithScorecards(tournamentId: TournamentId): Set<GolferId>
 
