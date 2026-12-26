@@ -1704,7 +1704,7 @@ class WeeklyReportServiceSpec : FunSpec({
         fixture.cardsByRow(live = true) shouldBe mapOf("Rory McIlroy" to cardWithOpeningScore(3))
     }
 
-    test("a matched golfer's row keeps its scorecard key once its live event is finalized, then reads the stored card") {
+    test("a matched golfer's row keeps its scorecard key after finalize, and then reads the stored card") {
         val scottie = golferFixture("201", "Scottie", "Scheffler").copy(pgaPlayerId = "p1")
         val fixture =
             liveFieldFixture(
