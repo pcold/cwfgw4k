@@ -102,9 +102,7 @@ data class LeaderboardPlayer(
  */
 @Serializable
 @JvmInline
-value class ScorecardKey(
-    val value: String,
-) {
+value class ScorecardKey(val value: String) {
     constructor(golferId: GolferId) : this(golferId.value.toString())
 
     val golferId: GolferId? get() = value.toGolferId()
