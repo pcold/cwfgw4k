@@ -526,11 +526,12 @@ private fun cardWithOpeningScore(strokes: Int): List<RoundScorecard> =
 private fun Fixture.storeScorecards(
     golfer: Golfer,
     scorecards: List<RoundScorecard>,
+    pairKey: String? = null,
 ) {
     with(noopTransactionContext) {
         tournamentRepo.upsertResult(
             MASTERS_ID,
-            NewTournamentResult(golferId = golfer.id, position = 1, scorecards = scorecards),
+            NewTournamentResult(golferId = golfer.id, position = 1, scorecards = scorecards, pairKey = pairKey),
         )
     }
 }
@@ -1751,6 +1752,32 @@ class WeeklyReportServiceSpec : FunSpec({
         fixture.storeScorecards(qualifier, cardWithOpeningScore(3))
 
         fixture.service.getScorecards(SEASON_ID, MASTERS_ID, ScorecardKey("777"), live = true).orFail() shouldBe
+            cardWithOpeningScore(3)
+    }
+
+    test("a live team row that matched no golfer reads its team's stored card once finalize has run") {
+        val live =
+            liveFieldFixture(
+                field =
+                    listOf("Smith", "Brown").mapIndexed { index, surname ->
+                        espnRow("team:401:$index", surname, position = 1, pairKey = "team:401")
+                            .copy(scorecards = cardWithOpeningScore(3))
+                    },
+                picks = emptyList(),
+            )
+        val key =
+            live.service.getReport(SEASON_ID, MASTERS_ID, live = true).orFail()
+                .liveLeaderboard.single().scorecardKey.shouldNotBeNull()
+        val (smith, rival) = listOf(golferFixture("201", "", "Smith"), golferFixture("202", "", "Rival"))
+        val finalized =
+            Fixture(
+                initialTournaments = listOf(tournamentFixture(MASTERS_ID, "The Masters", "2026-04-09")),
+                initialGolfers = listOf(rival, smith),
+            )
+        finalized.storeScorecards(rival, cardWithOpeningScore(5), pairKey = "team:402")
+        finalized.storeScorecards(smith, cardWithOpeningScore(3), pairKey = "team:401")
+
+        finalized.service.getScorecards(SEASON_ID, MASTERS_ID, key, live = true).orFail() shouldBe
             cardWithOpeningScore(3)
     }
 

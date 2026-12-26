@@ -545,13 +545,13 @@ internal fun buildLiveLeaderboard(leaderboard: List<PreviewLeaderboardEntry>): L
 
 /**
  * By ESPN competitor id. Two team partners sent by surname alone can match one golfer, whose id then names neither
- * row's card.
+ * row's card. Such a row takes its pair key, since a partner's own ESPN id is never stored.
  */
 private fun List<PreviewLeaderboardEntry>.scorecardKeys(): Map<String, ScorecardKey> {
     val competitorsByGolfer = groupingBy { it.golferId }.eachCount()
     return associate { entry ->
         val ownGolferId = entry.golferId?.takeIf { competitorsByGolfer[it] == 1 }
-        entry.espnId to (ownGolferId?.let(::ScorecardKey) ?: ScorecardKey(entry.espnId))
+        entry.espnId to (ownGolferId?.let(::ScorecardKey) ?: ScorecardKey(entry.pairKey ?: entry.espnId))
     }
 }
 

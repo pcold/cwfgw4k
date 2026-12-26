@@ -326,6 +326,28 @@ private val tournamentResultContract: List<ContractCase<TournamentRepository>> =
             tx.get { repository.getScorecards(other.id, carded) }.shouldBeEmpty()
             tx.get { repository.getScorecards(tournament.id, noResult) }.shouldBeEmpty()
         },
+        ContractCase("a pair's scorecards are read by its own key in its own tournament") {
+            val seasonId = seeds.season()
+            val (partner, teammate, rival) = List(3) { seeds.golfer() }
+            val tournament = tx.update { repository.create(masters(seasonId)) }
+            val other = tx.update { repository.create(masters(seasonId).copy(pgaTournamentId = "evt-402")) }
+            val (birdie, bogey) =
+                listOf(3, 5).map { strokes ->
+                    listOfNotNull(RoundScorecard.of(1, listOf(HoleScore(hole = 1, par = 4, strokes = strokes))) { 4 })
+                }
+            val pair = NewTournamentResult(partner, position = 1, pairKey = "team:401", scorecards = birdie)
+            val rivals = NewTournamentResult(rival, position = 2, pairKey = "team:402", scorecards = bogey)
+            tx.update {
+                listOf(rivals, pair, pair.copy(golferId = teammate)).forEach {
+                    repository.upsertResult(tournament.id, it)
+                }
+            }
+
+            tx.get { repository.getPairScorecards(tournament.id, "team:401") } shouldBe birdie
+            tx.get { repository.getPairScorecards(tournament.id, "team:402") } shouldBe bogey
+            tx.get { repository.getPairScorecards(tournament.id, "team:403") }.shouldBeEmpty()
+            tx.get { repository.getPairScorecards(other.id, "team:401") }.shouldBeEmpty()
+        },
         ContractCase("results order by position with the unplaced last, ties by id as Postgres orders uuid") {
             val seasonId = seeds.season()
             val tournament = tx.update { repository.create(masters(seasonId)) }

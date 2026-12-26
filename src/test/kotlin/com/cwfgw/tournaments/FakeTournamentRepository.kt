@@ -189,6 +189,16 @@ class FakeTournamentRepository(
             .orEmpty()
 
     context(ctx: TransactionContext)
+    override fun getPairScorecards(
+        tournamentId: TournamentId,
+        pairKey: String,
+    ): List<RoundScorecard> =
+        results.values
+            .firstOrNull { it.tournamentId == tournamentId && it.pairKey == pairKey }
+            ?.let(::scorecardsOf)
+            .orEmpty()
+
+    context(ctx: TransactionContext)
     override fun findGolfersWithScorecards(tournamentId: TournamentId): Set<GolferId> =
         results.values
             .filter { it.tournamentId == tournamentId && scorecardsOf(it).isNotEmpty() }

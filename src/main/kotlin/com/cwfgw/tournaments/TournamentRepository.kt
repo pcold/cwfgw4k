@@ -14,6 +14,7 @@ import com.cwfgw.jooq.tables.references.SEASONS
 import com.cwfgw.jooq.tables.references.TOURNAMENTS
 import com.cwfgw.jooq.tables.references.TOURNAMENT_RESULTS
 import com.cwfgw.seasons.SeasonId
+import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.JSONB
 import org.jooq.Table
@@ -100,14 +101,18 @@ interface TournamentRepository {
     context(ctx: TransactionContext)
     fun getResultsByTournaments(ids: Collection<TournamentId>): List<TournamentResult>
 
-    /**
-     * The holes [getResults] and [getResultsByTournaments] leave out. Empty alike for a golfer with no result and for
-     * one imported before scorecards were saved.
-     */
+    /** The holes [getResults] and [getResultsByTournaments] leave out. */
     context(ctx: TransactionContext)
     fun getScorecards(
         tournamentId: TournamentId,
         golferId: GolferId,
+    ): List<RoundScorecard>
+
+    /** One partner's, since both are stored with the same card. */
+    context(ctx: TransactionContext)
+    fun getPairScorecards(
+        tournamentId: TournamentId,
+        pairKey: String,
     ): List<RoundScorecard>
 
     /** The golfers [getScorecards] has holes for, without reading the holes. */
@@ -333,11 +338,21 @@ private class JooqTournamentRepository : TournamentRepository {
     override fun getScorecards(
         tournamentId: TournamentId,
         golferId: GolferId,
-    ): List<RoundScorecard> =
+    ): List<RoundScorecard> = firstScorecards(tournamentId, TOURNAMENT_RESULTS.GOLFER_ID.eq(golferId.value))
+
+    context(ctx: TransactionContext)
+    override fun getPairScorecards(
+        tournamentId: TournamentId,
+        pairKey: String,
+    ): List<RoundScorecard> = firstScorecards(tournamentId, TOURNAMENT_RESULTS.PAIR_KEY.eq(pairKey))
+
+    context(ctx: TransactionContext)
+    private fun firstScorecards(tournamentId: TournamentId, owner: Condition): List<RoundScorecard> =
         ctx.dsl.select(TOURNAMENT_RESULTS.SCORECARDS)
             .from(TOURNAMENT_RESULTS)
             .where(TOURNAMENT_RESULTS.TOURNAMENT_ID.eq(tournamentId.value))
-            .and(TOURNAMENT_RESULTS.GOLFER_ID.eq(golferId.value))
+            .and(owner)
+            .limit(1)
             .fetchOneInto(TOURNAMENT_RESULTS)
             ?.let { record -> decodeScorecards(record.required(TOURNAMENT_RESULTS.SCORECARDS).data()) }
             .orEmpty()
