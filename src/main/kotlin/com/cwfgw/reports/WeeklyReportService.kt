@@ -199,9 +199,11 @@ class WeeklyReportService(
                 tournamentRepository.findById(tournamentId)
                     ?: return@read Result.Err(ReportError.TournamentNotFound(tournamentId))
             val overlays = live && tournament.isLiveOverlayCandidate(today)
+            // An ESPN id is from a live row, whose golfer finalize may have created since.
+            val golferId = key.golferId ?: golferRepository.findByPgaPlayerId(key.value)?.id
             Result.Ok(
                 ScorecardsPrepared(
-                    stored = key.golferId?.let { tournamentRepository.getScorecards(tournamentId, it) }.orEmpty(),
+                    stored = golferId?.let { tournamentRepository.getScorecards(tournamentId, it) }.orEmpty(),
                     tournament = tournament,
                     previewCtx =
                         if (overlays) {

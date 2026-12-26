@@ -1720,6 +1720,40 @@ class WeeklyReportServiceSpec : FunSpec({
         fixture.cardsByRow(live = true) shouldBe mapOf("Scottie Scheffler" to cardWithOpeningScore(3))
     }
 
+    test("two live team rows whose surname-only partners match one golfer each open their own card") {
+        val smith = golferFixture("201", "Jordan", "Smith")
+        val fixture =
+            liveFieldFixture(
+                field =
+                    listOf(
+                        espnRow("team:401:0", "Smith", position = 1, pairKey = "team:401")
+                            .copy(scorecards = cardWithOpeningScore(3)),
+                        espnRow("team:401:1", "Brown", position = 1, pairKey = "team:401"),
+                        espnRow("team:402:0", "Smith", position = 2, pairKey = "team:402")
+                            .copy(scorecards = cardWithOpeningScore(5)),
+                        espnRow("team:402:1", "Green", position = 2, pairKey = "team:402"),
+                    ),
+                picks = listOf(TEAM_A to smith),
+            )
+
+        val rows = fixture.service.getReport(SEASON_ID, MASTERS_ID, live = true).orFail().liveLeaderboard
+
+        rows.map { row ->
+            fixture.service.getScorecards(SEASON_ID, MASTERS_ID, row.scorecardKey.shouldNotBeNull(), live = true)
+                .orFail()
+        } shouldBe listOf(cardWithOpeningScore(3), cardWithOpeningScore(5))
+    }
+
+    test("a row that matched no golfer reads its stored card once finalize has created one") {
+        val qualifier = golferFixture("201", "New", "Qualifier").copy(pgaPlayerId = "777")
+        val masters = tournamentFixture(MASTERS_ID, "The Masters", "2026-04-09")
+        val fixture = Fixture(initialTournaments = listOf(masters), initialGolfers = listOf(qualifier))
+        fixture.storeScorecards(qualifier, cardWithOpeningScore(3))
+
+        fixture.service.getScorecards(SEASON_ID, MASTERS_ID, ScorecardKey("777"), live = true).orFail() shouldBe
+            cardWithOpeningScore(3)
+    }
+
     test("getScorecards with live=true reads the stored card when ESPN has no such event") {
         val winner = golferFixture("d01", "Scottie", "Scheffler")
         val inPlay = tournamentFixture(MASTERS_ID, "The Masters", "2026-04-09", status = TournamentStatus.InProgress)

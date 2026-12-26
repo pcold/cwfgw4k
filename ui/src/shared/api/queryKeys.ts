@@ -110,8 +110,8 @@ export const queryKeys = {
       live,
     ],
     /**
-     * `reportUpdatedAt` is the report's `dataUpdatedAt`, so a card is read again when its row is, and never on a
-     * clock of its own that would let the two disagree.
+     * `reportUpdatedAt` is the report's `dataUpdatedAt`, so a card is read again when its row is, and not on a clock
+     * of its own.
      */
     scorecard: (
       seasonId: string,

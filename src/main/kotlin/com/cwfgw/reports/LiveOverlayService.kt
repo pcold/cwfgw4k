@@ -141,8 +141,8 @@ class LiveOverlayService(
     }
 
     /**
-     * Reads the leaderboard [overlayReport] shows, so a row's card is the one its figures came from. Requests no
-     * finalize: the report read it follows has done that.
+     * A later read than the report's, so a card can be up to one refresh ahead of the row it was opened from. Requests
+     * no finalize: the report read it follows has done that.
      */
     internal suspend fun overlayScorecards(
         previewCtx: LivePreviewContext,
@@ -525,8 +525,9 @@ private fun overlayTeamCells(
     )
 }
 
-internal fun buildLiveLeaderboard(leaderboard: List<PreviewLeaderboardEntry>): List<LiveLeaderboardEntry> =
-    leaderboard
+internal fun buildLiveLeaderboard(leaderboard: List<PreviewLeaderboardEntry>): List<LiveLeaderboardEntry> {
+    val scorecardKeys = leaderboard.scorecardKeys()
+    return leaderboard
         .sortedWith(compareBy(nullsLast()) { it.position })
         .inCompetitorSlots(PreviewLeaderboardEntry::pairKey)
         .map { slot ->
@@ -536,16 +537,28 @@ internal fun buildLiveLeaderboard(leaderboard: List<PreviewLeaderboardEntry>): L
                 players = slot.members.map { LeaderboardPlayer(name = it.name, teamNames = it.teamNames) },
                 roundScores = slot.lead.roundScores,
                 totalStrokes = slot.lead.totalStrokes,
-                scorecardKey = slot.lead.scorecardKey.takeIf { slot.lead.scorecards.isNotEmpty() },
+                scorecardKey = scorecardKeys[slot.lead.espnId].takeIf { slot.lead.scorecards.isNotEmpty() },
                 currentRound = slot.lead.currentRound,
             )
         }
+}
 
-private val PreviewLeaderboardEntry.scorecardKey: ScorecardKey
-    get() = golferId?.let(::ScorecardKey) ?: ScorecardKey(espnId)
+/**
+ * By ESPN competitor id. Two team partners sent by surname alone can match one golfer, whose id then names neither
+ * row's card.
+ */
+private fun List<PreviewLeaderboardEntry>.scorecardKeys(): Map<String, ScorecardKey> {
+    val competitorsByGolfer = groupingBy { it.golferId }.eachCount()
+    return associate { entry ->
+        val ownGolferId = entry.golferId?.takeIf { competitorsByGolfer[it] == 1 }
+        entry.espnId to (ownGolferId?.let(::ScorecardKey) ?: ScorecardKey(entry.espnId))
+    }
+}
 
-private fun List<PreviewLeaderboardEntry>.scorecardsOf(key: ScorecardKey): List<RoundScorecard> =
-    firstOrNull { it.scorecardKey == key }?.scorecards.orEmpty()
+private fun List<PreviewLeaderboardEntry>.scorecardsOf(key: ScorecardKey): List<RoundScorecard> {
+    val scorecardKeys = scorecardKeys()
+    return firstOrNull { scorecardKeys[it.espnId] == key }?.scorecards.orEmpty()
+}
 
 internal fun buildUndraftedFromLeaderboard(
     liveData: EspnLivePreview,

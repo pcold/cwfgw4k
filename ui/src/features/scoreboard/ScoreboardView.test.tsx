@@ -1758,13 +1758,13 @@ describe('ScoreboardView', () => {
       }
     });
 
-    it('says so when the card is gone by the time the row opens', async () => {
+    it('says so when the card is not to be had by the time the row opens', async () => {
       scorecardsMock.mockResolvedValue([]);
       renderLeaderboard([cardedTiger]);
 
       await userEvent.click(nth(nameButtons('Tiger'), 0));
 
-      expect(await screen.findAllByText('No scorecard for this player.')).toHaveLength(2);
+      expect(await screen.findAllByText('This scorecard is not available right now.')).toHaveLength(2);
     });
 
     it('opens and closes from a tap anywhere on the row, on the phone and in the table', async () => {

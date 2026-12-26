@@ -97,8 +97,8 @@ data class LeaderboardPlayer(
 )
 
 /**
- * Opaque to a client, which only hands it back to fetch the card. A golfer's id where the competitor matched one, so a
- * row keeps its key once its live event is finalized; ESPN's competitor id where it matched none.
+ * Opaque to a client, which only hands it back to fetch the card. A golfer's id where the competitor alone matched
+ * one, so a row keeps its key once its live event is finalized; ESPN's competitor id otherwise.
  */
 @Serializable
 @JvmInline
