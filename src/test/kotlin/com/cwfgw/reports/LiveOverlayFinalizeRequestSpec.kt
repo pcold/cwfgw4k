@@ -205,7 +205,7 @@ class LiveOverlayFinalizeRequestSpec : FunSpec({
         fixture.requested.shouldBeEmpty()
     }
 
-    test("a live scorecard read asks nothing, since the report it was opened from already has") {
+    test("a live scorecard read asks nothing, since that is left to the report's reads") {
         val fixture = RequestFixture(listOf(MASTERS))
 
         fixture.service.getScorecards(SEASON_ID, MASTERS.id, ScorecardKey(WINNER.espnId), live = true).orFail()
