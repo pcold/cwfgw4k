@@ -4,27 +4,14 @@ import com.cwfgw.db.TransactionContext
 import com.cwfgw.db.WriteTransactionContext
 import com.cwfgw.jooq.tables.references.CACHE
 import com.cwfgw.jooq.tables.references.CACHE_GENERATION
-import org.jooq.JSONB
 import org.jooq.impl.DSL
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
 /**
- * Persistent key/value cache backed by an UNLOGGED Postgres table. The
- * intended use is HTTP GET response caching keyed by the serving revision
- * and the full request URI, and valued by the JSON-serialized response body.
- *
- * TTL semantics: [get] only returns rows whose `expires_at > now()`,
- * so consumers always see fresh-or-nothing. [deleteExpired] is the sweep a
- * request runs at most once per interval — without it the table would grow.
- *
- * Postgres JSONB normalizes whitespace on read: a value stored as
- * `{"foo":"bar"}` returns as `{"foo": "bar"}`. The body bytes a client sees
- * on a cache hit are therefore not always byte-identical to what would have
- * been written on a cache miss, but they're always semantically equivalent.
- * This is fine for our consumers; flag it if a future caller relies on
- * exact-byte equivalence (e.g. ETag-based caching).
+ * `cache.value` is TEXT, not JSONB, which respaces a body and reorders its
+ * members: a hit must answer the bytes its miss did.
  *
  * The interface stays free of HTTP concerns. [RequestCache] builds every key
  * and must stay the only caller: a key built anywhere else carries no revision.
@@ -82,7 +69,6 @@ private class JooqCacheRepository : CacheRepository {
             .and(CACHE.EXPIRES_AT.greaterThan(DSL.currentOffsetDateTime()))
             .fetchOne()
             ?.value1()
-            ?.data()
 
     context(ctx: TransactionContext)
     override fun generation(): CacheGeneration =
@@ -100,11 +86,11 @@ private class JooqCacheRepository : CacheRepository {
         val expiry = OffsetDateTime.ofInstant(expiresAt, ZoneOffset.UTC)
         ctx.dsl.insertInto(CACHE)
             .set(CACHE.KEY, key)
-            .set(CACHE.VALUE, JSONB.valueOf(value))
+            .set(CACHE.VALUE, value)
             .set(CACHE.EXPIRES_AT, expiry)
             .onConflict(CACHE.KEY)
             .doUpdate()
-            .set(CACHE.VALUE, JSONB.valueOf(value))
+            .set(CACHE.VALUE, value)
             .set(CACHE.EXPIRES_AT, expiry)
             .execute()
         return true

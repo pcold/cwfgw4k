@@ -221,6 +221,7 @@ The report routes cache their responses in the `cache` table (`cache/RequestCach
   before its handler at most once per `CACHE_SWEEP_INTERVAL_SECONDS` (300), so an idle instance never sweeps
   (`cache/CacheSweep.kt`, pinned by `CacheSweepSpec` and `CacheSweepTrafficSpec`).
 - Fills are single-flight per key: concurrent misses share one loader. A loader that fails stores nothing.
+- Bodies are stored as `text`, so a hit answers the exact bytes its miss did (pinned by `CacheRepositorySpec`).
 - `cache_generation` is a counter bumped on every clear. A fill that started before a clear and finishes after
   it stores nothing, so a stale report cannot outlive the write that invalidated it.
 
