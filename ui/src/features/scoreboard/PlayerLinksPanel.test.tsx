@@ -96,8 +96,8 @@ function buildListing(overrides: Partial<TournamentCompetitorListing> = {}): Tou
 }
 
 // Each copies the key and fetcher its page uses with the live overlay on: WeeklyReportPage (and
-// LateRowBetsPage), RankingsPage, PlayerRankingsPage. A key that drifts from the page's leaves its
-// test passing against a query no page holds.
+// ScoreboardPage and LateRowBetsPage), RankingsPage, PlayerRankingsPage. A key that drifts from the
+// page's leaves its test passing against a query no page holds.
 function OpenLiveWeeklyReport() {
   useQuery({
     queryKey: queryKeys.report.detail('sn-1', 'tn-1', true),
@@ -118,15 +118,6 @@ function OpenLivePlayerRankings() {
   useQuery({
     queryKey: queryKeys.playerRankings.detail('sn-1', 'tn-1', true),
     queryFn: () => api.playerRankings('sn-1', true, 'tn-1'),
-  });
-  return null;
-}
-
-// As OpenLiveWeeklyReport: the key and fetcher of ScoreboardPage.
-function OpenLiveScoreboardReport() {
-  useQuery({
-    queryKey: queryKeys.tournamentReport.detail('sn-1', 'tn-1', true),
-    queryFn: () => api.tournamentReport('sn-1', 'tn-1', true),
   });
   return null;
 }
@@ -249,7 +240,6 @@ describe('PlayerLinksPanel', () => {
     ['an open live weekly report', <OpenLiveWeeklyReport key="weekly" />, tournamentReportMock],
     ['open live rankings', <OpenLiveRankings key="rankings" />, rankingsMock],
     ['open live player rankings', <OpenLivePlayerRankings key="player-rankings" />, playerRankingsMock],
-    ['an open live scoreboard report', <OpenLiveScoreboardReport key="scoreboard" />, tournamentReportMock],
     ['an open data health check', <OpenDataHealth key="data-health" />, dataHealthMock],
   ])('refetches %s after a link is saved', async (_page, openQuery, readMock) => {
     competitorsMock.mockResolvedValue(buildListing());

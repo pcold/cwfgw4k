@@ -28,11 +28,6 @@ const KEY_CHAINS: Record<keyof typeof queryKeys, readonly QueryKey[]> = {
     queryKeys.golferHistory.detail('sn-1', 'g-1'),
   ],
   leagueHistory: [queryKeys.leagueHistory.root, queryKeys.leagueHistory.byLeague('lg-1')],
-  tournamentReport: [
-    queryKeys.tournamentReport.root,
-    queryKeys.tournamentReport.bySeason('sn-1'),
-    queryKeys.tournamentReport.detail('sn-1', 'tn-1', true),
-  ],
   report: [queryKeys.report.root, queryKeys.report.bySeason('sn-1'), queryKeys.report.detail('sn-1', 'tn-1', true)],
   rankings: [
     queryKeys.rankings.root,
@@ -64,7 +59,6 @@ it('pins the value of every key, root first', () => {
     golfers: [['golfers'], ['golfers', 'all']],
     golferHistory: [['golferHistory'], ['golferHistory', 'sn-1'], ['golferHistory', 'sn-1', 'g-1']],
     leagueHistory: [['leagueHistory'], ['leagueHistory', 'lg-1']],
-    tournamentReport: [['tournamentReport'], ['tournamentReport', 'sn-1'], ['tournamentReport', 'sn-1', 'tn-1', true]],
     report: [['report'], ['report', 'sn-1'], ['report', 'sn-1', 'tn-1', true]],
     rankings: [['rankings'], ['rankings', 'sn-1'], ['rankings', 'sn-1', true, 'tn-1']],
     playerRankings: [['player-rankings'], ['player-rankings', 'sn-1'], ['player-rankings', 'sn-1', null, true]],
@@ -115,7 +109,6 @@ const STALE_AFTER: [
     'a score change',
     invalidateAfterScoreChange,
     [
-      'tournamentReport',
       'report',
       'rankings',
       'playerRankings',
@@ -125,11 +118,7 @@ const STALE_AFTER: [
       'leagueHistory',
     ],
   ],
-  [
-    'a score-owner change',
-    invalidateAfterScoreOwnerChange,
-    ['tournamentReport', 'report', 'rankings', 'playerRankings', 'leagueHistory'],
-  ],
+  ['a score-owner change', invalidateAfterScoreOwnerChange, ['report', 'rankings', 'playerRankings', 'leagueHistory']],
 ];
 
 function staleKeysByEntity(invalidate: (queryClient: QueryClient) => void): Record<string, readonly QueryKey[]> {

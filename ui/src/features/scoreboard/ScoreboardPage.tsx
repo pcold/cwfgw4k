@@ -58,7 +58,7 @@ function ScoreboardPage(): ReactNode {
     overlay: liveOverlay,
     selectionKey,
   } = useLiveOverlayQuery(
-    (live) => queryKeys.tournamentReport.detail(seasonId, tournamentId, live),
+    (live) => queryKeys.report.detail(seasonId, tournamentId, live),
     seasonId === null || tournamentId === null ? null : (live) => api.tournamentReport(seasonId, tournamentId, live),
   );
 

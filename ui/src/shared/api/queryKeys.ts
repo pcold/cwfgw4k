@@ -97,21 +97,9 @@ export const queryKeys = {
     byLeague: (leagueId: string | null): QueryKey => [...queryKeys.leagueHistory.root, leagueId],
   },
 
-  /** @see queryKeys.report for the single-tournament report both hold. */
-  tournamentReport: {
-    root: ['tournamentReport'] as const,
-    bySeason: (seasonId: string | null): QueryKey => [...queryKeys.tournamentReport.root, seasonId],
-    detail: (seasonId: string | null, tournamentId: string | null, live: boolean): QueryKey => [
-      ...queryKeys.tournamentReport.bySeason(seasonId),
-      tournamentId,
-      live,
-    ],
-  },
-
   /**
-   * The weekly pages cache a tournament's report here and the scoreboard caches it again under
-   * `tournamentReport`, so a write that stales one invalidates both. An empty tournament id holds
-   * the whole season's report.
+   * One entry serves the scoreboard, the weekly report and Late Row Bets, so each must fetch it
+   * alike. An empty tournament id holds the whole season's report.
    */
   report: {
     root: ['report'] as const,
@@ -162,13 +150,8 @@ interface SeasonScopedKeys {
 }
 
 // Each is built from scores through teams, rosters and player links, so a write to any of those
-// stales all four.
-const TEAM_REPORTS: readonly SeasonScopedKeys[] = [
-  queryKeys.tournamentReport,
-  queryKeys.report,
-  queryKeys.rankings,
-  queryKeys.playerRankings,
-];
+// stales all three.
+const TEAM_REPORTS: readonly SeasonScopedKeys[] = [queryKeys.report, queryKeys.rankings, queryKeys.playerRankings];
 
 function scopedKey(keys: SeasonScopedKeys, scope: ReportScope): QueryKey {
   switch (scope.type) {

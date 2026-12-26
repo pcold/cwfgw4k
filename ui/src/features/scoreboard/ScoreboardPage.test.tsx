@@ -826,7 +826,7 @@ describe('ScoreboardPage', () => {
       'the scoreboard report of another tournament',
       <OpenQuery
         key="other-tournament-report"
-        queryKey={queryKeys.tournamentReport.detail('sn-1', 'tn-completed', false)}
+        queryKey={queryKeys.report.detail('sn-1', 'tn-completed', false)}
         fetcher={otherTournamentReportMock}
       />,
       otherTournamentReportMock,
