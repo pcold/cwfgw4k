@@ -431,10 +431,11 @@ PR that already carried feedback when the monitor first saw it. Waking on nothin
 costs a triage glance; missing a verdict costs the round trip this phase exists to
 prevent.
 
-A *run* of them is a different thing from one. The review edits its placeholder
-in place while it works, so the stamp moves repeatedly carrying nothing. A
-stamp-only change therefore wakes you once and then goes quiet until something
-else moves. A verdict change is never collapsed.
+A *run* of them is a different thing from one. The review rewrites its summary
+when it starts and posts each finding before the verdict, so the stamp moves
+several times with no verdict to act on. A stamp-only change therefore wakes you
+once and then goes quiet until something else moves. A verdict change is never
+collapsed.
 
 Every bug in this watcher has been the same mistake at a different level — **its
 coverage is set by how the watched thing actually behaves, not by whichever

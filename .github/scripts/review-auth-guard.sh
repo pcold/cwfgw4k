@@ -35,4 +35,3 @@ if [ "${available}" != "${auth_path}" ]; then
 fi
 
 echo "Auth path: ${auth_path}"
-echo "auth_path=${auth_path}" >>"${GITHUB_OUTPUT}"

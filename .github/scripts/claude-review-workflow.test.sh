@@ -212,8 +212,6 @@ def evaluate(text, context, needs_ran=True):
                 return re.sub(r"\{(\d+)\}", lambda m: as_string(args[1 + int(m.group(1))]), args[0])
             if text == "contains":
                 return as_string(args[1]).lower() in as_string(args[0]).lower()
-            if text == "endsWith":
-                return as_string(args[0]).lower().endswith(as_string(args[1]).lower())
             raise SyntaxError("unsupported function " + text)
         value = context
         for part in text.split("."):
@@ -288,7 +286,7 @@ query() {
     python3 "${work}/workflow.py" "${workflow}" "$@"
 }
 
-# event <name> <event_name> <action> <label|""> <pr number> <run id> [actor] [author] [head repository]
+# event <name> <event_name> <action> <label|""> <pr number> <run id> [actor] [author] [head repository] [actor's account type]
 event() {
     jq -n \
         --arg event_name "$2" \
@@ -299,13 +297,14 @@ event() {
         --arg actor "${7:-octocat}" \
         --arg author "${8:-octocat}" \
         --arg head_repo "${9:-owner/repo}" \
+        --arg sender_type "${10:-User}" \
         --arg allowed_bots "$(query get env.ALLOWED_BOTS)" \
         '{env: {ALLOWED_BOTS: $allowed_bots}, github: {
             event_name: $event_name,
             repository: "owner/repo",
             actor: $actor,
             run_id: $run_id,
-            event: ({action: $action, pull_request: {number: $number, user: {login: $author}, head: {repo: {full_name: $head_repo}}}}
+            event: ({action: $action, sender: {type: $sender_type}, pull_request: {number: $number, user: {login: $author}, head: {repo: {full_name: $head_repo}}}}
                 + (if $label == "" then {} else {label: {name: $label}} end))
         }}' >"${work}/$1.json"
 }
@@ -360,8 +359,9 @@ event other_pr pull_request opened "" 8 106
 event bot_acted pull_request opened "" 9 107 'dependabot[bot]' octocat
 event bot_authored pull_request reopened "" 9 109 octocat 'dependabot[bot]'
 event from_fork pull_request opened "" 9 110 octocat octocat octocat/repo
-event listed_bot pull_request labeled re-review 7 111 'cursor[bot]'
-event unlisted_bot pull_request labeled re-review 7 112 'other[bot]'
+event listed_bot pull_request labeled re-review 7 111 'cursor[bot]' octocat owner/repo Bot
+event unlisted_bot pull_request labeled re-review 7 112 'other[bot]' octocat owner/repo Bot
+event suffixless_bot pull_request labeled re-review 7 113 Copilot octocat owner/repo Bot
 event comment issue_comment created "" 7 108
 
 expect 0 "opening a pull request starts a review" query runs "${work}/opened.json" pr-review
@@ -381,6 +381,8 @@ expect 1 "a person can start a review" query step-runs "${work}/relabeled.json" 
 expect 1 "a bot in ALLOWED_BOTS can start a review" \
     query step-runs "${work}/listed_bot.json" pr-review "${refuse_bot}"
 expect 0 "any other bot is refused" query step-runs "${work}/unlisted_bot.json" pr-review "${refuse_bot}"
+expect 0 "a bot whose login has no [bot] suffix is refused" \
+    query step-runs "${work}/suffixless_bot.json" pr-review "${refuse_bot}"
 expect 0 "the refusal fails the job" has_line "$(step_value pr-review "${refuse_bot}" run)" "exit 1"
 expect 0 "a refused bot never reaches the credential" \
     is_true "$(query get jobs.pr-review.steps | jq --arg step "${refuse_bot}" '.[0].name == $step')"

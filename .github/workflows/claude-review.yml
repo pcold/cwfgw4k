@@ -38,13 +38,15 @@ jobs:
       group: claude-review-${{ github.event.pull_request.number }}-${{ (github.event.action == 'opened' || github.event.action == 'reopened' || (github.event.action == 'labeled' && github.event.label.name == 're-review')) && 'review' || github.run_id }}
       cancel-in-progress: true
     env:
-      # Keeps the review credential out of the graph server the action starts. Not
-      # for claude-mention: it turns off acceptEdits and breaks git add -A.
+      # Keeps the review credential out of the environment of the graph server the
+      # action starts. Not for claude-mention: it turns off acceptEdits and breaks
+      # git add -A.
       CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
     steps:
-      # The shared action checks no actor.
+      # The shared action checks no actor. The account type, because Copilot's
+      # login has no [bot] suffix.
       - name: Refuse a bot outside ALLOWED_BOTS
-        if: ${{ endsWith(github.actor, '[bot]') && github.actor != format('{0}[bot]', env.ALLOWED_BOTS) }}
+        if: ${{ github.event.sender.type != 'User' && github.actor != format('{0}[bot]', env.ALLOWED_BOTS) }}
         run: |
           echo "::error::Only a person or a bot in ALLOWED_BOTS can start a review."
           exit 1
