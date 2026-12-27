@@ -37,11 +37,6 @@ jobs:
     concurrency:
       group: claude-review-${{ github.event.pull_request.number }}-${{ (github.event.action == 'opened' || github.event.action == 'reopened' || (github.event.action == 'labeled' && github.event.label.name == 're-review')) && 'review' || github.run_id }}
       cancel-in-progress: true
-    env:
-      # Keeps the review credential out of the environment of the graph server the
-      # action starts. Not for claude-mention: it turns off acceptEdits and breaks
-      # git add -A.
-      CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
     steps:
       # The shared action checks no actor. The account type, because Copilot's
       # login has no [bot] suffix.

@@ -512,11 +512,10 @@ runs_before() {
 scrub_settings() {
     query get "$1" | jq -c '[.. | objects | .CLAUDE_CODE_SUBPROCESS_ENV_SCRUB? // empty]'
 }
-expect 0 "the graph server the review starts runs without the review credential" \
-    test "$(query get jobs.pr-review.env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB)" = 1
-expect 0 "no step of the review overrides that" test "$(scrub_settings jobs.pr-review)" = '["1"]'
+expect 0 "the review keeps the shared action's permission mode, which the scrub would replace" \
+    test "$(scrub_settings env)$(scrub_settings jobs.pr-review)" = '[][]'
 expect 0 "an @claude session can still edit files, which the scrub would refuse" \
-    test "$(scrub_settings env)$(scrub_settings jobs.claude-mention)" = '[][]'
+    test "$(scrub_settings jobs.claude-mention)" = '[]'
 expect 0 "an @claude session cannot run a program it wrote through a repo hook" \
     is_true "$(query get jobs.claude-mention.steps | jq '.[] | select(.id == "claude") | .with.settings // "{}" | fromjson | .disableAllHooks')"
 
