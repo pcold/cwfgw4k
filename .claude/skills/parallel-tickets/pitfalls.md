@@ -15,7 +15,7 @@ Signals the watch loop and the coordinator's own checks have misread. Linked fro
   `reviewDecision: ""` is truthy in jq too.
 - The one gating check is `gradle check`, in the `Check` workflow. On a PR that changes only `.md`
   files it passes in seconds having run nothing, by design.
-- `Automated PR review` red never means that the review found something. If the summary comment says
+- `review / Claude review` red never means that the review found something. If the summary comment says
   `Review incomplete`, it gives the reason. Otherwise read the job log: a step before or after the review
   failed. `gh run rerun <runId> --failed` starts it again.
 - A PR editing `.github/workflows/claude-review.yml` is reviewed by its own copy of the workflow, so read

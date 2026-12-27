@@ -11,7 +11,8 @@ reviewers consume this file:
 Running the *same* contract in both places is the point: CI must not be able to
 flag a checklist item the local run didn't, and the local run must not flag one
 CI wouldn't. What remains is the deliberate model difference — a thorough
-Opus pass locally, a Sonnet second opinion on CI.
+Opus pass locally, and on CI a Sonnet second opinion, or an Opus one when the
+shared workflow rates the PR high-risk.
 
 This file is the operational checklist. The authoritative *rules* it enforces
 live in the CLAUDE.md files; where this contract and a CLAUDE.md disagree, the

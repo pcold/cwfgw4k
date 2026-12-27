@@ -238,14 +238,14 @@ On a Tier 2 PR ([`review-contract.md`](../../review-contract.md) → Scale the
 gate to the change), the `Review of head commit` check also stays red until the
 head commit is reviewed.
 
-Before you add it, reply in every thread you declined and give the reason. The
-re-review reads each thread and reply, and a declined finding with no reply
-comes back. It counts a decline only from a maintainer (an owner, member or
-collaborator) or a bot in `ALLOWED_BOTS` in `claude-review.yml`.
+Before you add it, reply in every thread you declined and give the reason, then
+record each declined finding and its reason in the PR body's `## Review` section.
+The re-review reads the body as it is when the label goes on. It cannot read the
+threads, so a decline that is only in a thread comes back as a new finding.
 
-Add the label with your own `gh` user auth, or as a bot in `ALLOWED_BOTS`. A
-label added with the workflow's token starts nothing, and one added by any
-other app starts a run that fails.
+Add the label with your own `gh` user auth, or as the bot in `ALLOWED_BOTS` in
+`claude-review.yml`. A label added with the workflow's token or by any other app
+starts nothing and stays on until someone removes it.
 
 ```sh
 gh api repos/{owner}/{repo}/issues/<N>/labels -f 'labels[]=re-review'
