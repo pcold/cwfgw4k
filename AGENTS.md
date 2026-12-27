@@ -103,7 +103,8 @@ Repeat these steps until the session is done:
    the fixes with `cwf-review`, runs the gate, has the final diff reviewed
    again, and pushes new commits.
 5. Reply to each finding and each maintainer request with the fix or the
-   reason. Start the reply with `⛳ <user>:`, where `<user>` is the part of the
+   reason, and record each declined finding in the body's `## Review` section.
+   Start the reply with `⛳ <user>:`, where `<user>` is the part of the
    branch name before the first slash. Resolve the thread of each finding with
    the GraphQL mutation `resolveReviewThread`.
 6. Unless the review verdict is already CLEAN at the current head, add the

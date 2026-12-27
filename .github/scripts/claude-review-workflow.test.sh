@@ -373,6 +373,11 @@ expect 0 "the head-review check looks up the pull request's head, not its merge 
     test "$(query step head-review "Has a high-risk head been reviewed?" env | jq -r .HEAD_SHA)" \
     = '${{ github.event.pull_request.head.sha }}'
 
+# shellcheck disable=SC2016 # expanded by the step's shell, not this one
+expect 0 "the head-review check runs the script that decides" \
+    test "$(query step head-review "Has a high-risk head been reviewed?" run | jq -r .)" \
+    = '.github/scripts/review-head-check.sh "$PR_NUMBER" "$HEAD_SHA"'
+
 # shellcheck disable=SC2016 # a workflow expression, not a shell one
 expect 0 "the on-demand review allows the same bots" \
     test "$(query get jobs.claude-mention.steps | jq -r '.[] | .with.allowed_bots // empty')" = '${{ env.ALLOWED_BOTS }}'
@@ -389,12 +394,14 @@ expect 0 "the review runs the shared workflow at a reviewed commit" \
     test "$(jq -r .uses <<<"${review}")" = "pcold/actions/.github/workflows/claude-review.yml@c76f41f7c450c7dee0be6915713683f3519dcd7a"
 expect 0 "the review grants exactly the permissions the shared workflow asks for" \
     is_true "$(jq '.permissions == {contents: "read", "pull-requests": "write", "id-token": "write"}' <<<"${review}")"
+expect 0 "no name on the review job replaces its id in the check name" \
+    is_true "$(jq 'has("name") | not' <<<"${review}")"
 expect 0 "the review contract exists" test -f "${repo}/$(review_input contract)"
 rule_files=$(review_input rule-files | sed -n 's/^- //p')
-expect 0 "the review reads the rule files" test -n "${rule_files}"
-while read -r rule_file; do
+for rule_file in .claude/CLAUDE.md src/CLAUDE.md ui/CLAUDE.md; do
+    expect 0 "the review reads ${rule_file}" has_line "${rule_files}" "${rule_file}"
     expect 0 "the rule file ${rule_file} exists" test -f "${repo}/${rule_file}"
-done <<<"${rule_files}"
+done
 expect 0 "the review is told where declined findings are" \
     has_text "$(review_input instructions)" "\`## Review\` section lists findings that were declined"
 expect 0 "the pull request template has the section the review is sent to" \

@@ -532,8 +532,8 @@ reviewer's confidence — check the claim, don't weigh the tone.
   break its change merely exposed; once the review files it, the fix is yours,
   on this branch.
 - **Decline** → only a finding that is wrong. Post the reasoning *and the
-  evidence* as a PR comment, then carry on. A finding that cites no written
-  rule and is contradicted by three occurrences on `main` is not a defect, and
+  evidence* as a PR comment and in the PR body's `## Review` section, then carry
+  on. A finding that cites no written rule and is contradicted by three occurrences on `main` is not a defect, and
   leaving it unanswered makes a deliberate call look like an oversight. Against
   a written rule, "pre-existing" and "outside the ticket's scope" are not
   grounds: a byte-for-byte move drew a BLOCK for four rule breaks it carried,
