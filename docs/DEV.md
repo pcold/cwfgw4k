@@ -93,7 +93,7 @@ GitHub Actions runs the same gate on every pull request and on `main` after a me
 
 ## Review feedback
 
-When a review is submitted on a pull request, or a comment is left on its diff, [`.github/workflows/review-feedback-event.yml`](../.github/workflows/review-feedback-event.yml) records the event. That file requests no permissions and does not check out the pull request: on a fork, the merge commit's copy of the file is what runs. [`.github/workflows/review-feedback.yml`](../.github/workflows/review-feedback.yml) then runs from the default branch. It assigns the pull request author when GitHub allows an assignment, and comments to ask them to respond.
+When a review is submitted on a pull request, or a comment is left on its diff, [`.github/workflows/review-feedback-event.yml`](../.github/workflows/review-feedback-event.yml) records the event. That file requests no permissions and does not check out the pull request: on a fork, the merge commit's copy of the file is what runs. [`.github/workflows/review-feedback.yml`](../.github/workflows/review-feedback.yml) then runs from the default branch. It assigns the pull request author when GitHub allows an assignment, and comments to ask them to respond. The automated review's own findings are not routed, because it posts them with the workflow token, and GitHub starts no workflow from what that token does.
 
 The author replies in each thread and resolves the thread once the point is fixed. If the pull request must not merge yet, the author marks it as a draft. A review that requests changes tells them it must not merge yet.
 

@@ -533,9 +533,9 @@ reviewer's confidence — check the claim, don't weigh the tone.
   on this branch.
 - **Decline** → only a finding that is wrong. Post the reasoning *and the
   evidence* as a PR comment and in the PR body's `## Review` section, then carry
-  on. A finding that cites no written rule and is contradicted by three occurrences on `main` is not a defect, and
-  leaving it unanswered makes a deliberate call look like an oversight. Against
-  a written rule, "pre-existing" and "outside the ticket's scope" are not
+  on. A finding that cites no written rule and is contradicted by three
+  occurrences on `main` is not a defect, and leaving it unanswered makes a
+  deliberate call look like an oversight. Against a written rule, "pre-existing" and "outside the ticket's scope" are not
   grounds: a byte-for-byte move drew a BLOCK for four rule breaks it carried,
   and parking them in a follow-up ticket left the PR blocked until the user
   asked why.

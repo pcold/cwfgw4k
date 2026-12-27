@@ -377,6 +377,9 @@ expect 0 "the head-review check looks up the pull request's head, not its merge 
 expect 0 "the head-review check runs the script that decides" \
     test "$(query step head-review "Has a high-risk head been reviewed?" run | jq -r .)" \
     = '.github/scripts/review-head-check.sh "$PR_NUMBER" "$HEAD_SHA"'
+expect 0 "nothing can skip the head-review step or ignore its failure" \
+    is_true "$(query get jobs.head-review | jq '[., (.steps[] | select(.name == "Has a high-risk head been reviewed?"))]
+        | (.[1] | has("if") | not) and all(.[]; has("continue-on-error") | not)')"
 
 # shellcheck disable=SC2016 # a workflow expression, not a shell one
 expect 0 "the on-demand review allows the same bots" \
@@ -400,8 +403,10 @@ expect 0 "the review contract exists" test -f "${repo}/$(review_input contract)"
 rule_files=$(review_input rule-files | sed -n 's/^- //p')
 for rule_file in .claude/CLAUDE.md src/CLAUDE.md ui/CLAUDE.md; do
     expect 0 "the review reads ${rule_file}" has_line "${rule_files}" "${rule_file}"
-    expect 0 "the rule file ${rule_file} exists" test -f "${repo}/${rule_file}"
 done
+while read -r rule_file; do
+    expect 0 "the rule file ${rule_file} exists" test -f "${repo}/${rule_file}"
+done <<<"${rule_files}"
 expect 0 "the review is told where declined findings are" \
     has_text "$(review_input instructions)" "\`## Review\` section lists findings that were declined"
 expect 0 "the pull request template has the section the review is sent to" \
