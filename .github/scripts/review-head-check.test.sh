@@ -50,7 +50,7 @@ case "${url}" in
         ;;
     */commits/*/check-runs*)
         [ "${MOCK_RUNS_FAIL:-0}" = 1 ] && exit 3
-        [ "${url}" = "${url/check_name=Automated%20PR%20review&filter=all/}" ] && exit 3
+        [ "${url}" = "${url/check_name=review%20%2F%20Claude%20review&filter=all/}" ] && exit 3
         sha="${url#*/commits/}"
         sha="${sha%%/*}"
         jq -n --slurpfile runs <(cat "${MOCK_DIR}/runs-${sha}.json" 2>/dev/null || echo '[]') \
@@ -81,7 +81,7 @@ changed() {
 runs_on() {
     local sha="$1"
     shift
-    jq -n '[$ARGS.positional | to_entries[] | {id: (.key + 1), name: "Automated PR review", conclusion: .value}]' \
+    jq -n '[$ARGS.positional | to_entries[] | {id: (.key + 1), name: "review / Claude review", conclusion: .value}]' \
         --args "$@" >"${MOCK_DIR}/runs-${sha}.json"
 }
 
@@ -156,14 +156,15 @@ changed "${migration}"
 expect 3 "a failed API call is not read as a pass" env MOCK_RUNS_FAIL=1 "${check}" 42 "${head}"
 expect 2 "a head that is not a commit sha is refused" "${check}" 42 'HEAD;id'
 
-review_job_name() {
-    awk '/^  pr-review:/{found=1} found && /^    name: /{print substr($0, 11); exit}' "${workflow}"
+shared_review_job_id() {
+    awk '/^  [a-z-]+:$/{id = substr($1, 1, length($1) - 1)}
+        /^    uses: pcold\/actions\/\.github\/workflows\/claude-review\.yml@/{print id}' "${workflow}"
 }
 check_name_in_script() {
     sed -n "s/^review_check_name='\(.*\)'$/\1/p" "${check}"
 }
-expect 0 "the check looks for the review job by its name in the workflow" \
-    test "$(review_job_name)" = "$(check_name_in_script)"
+expect 0 "the check looks for the shared review under the id of the job that calls it" \
+    test "$(shared_review_job_id) / Claude review" = "$(check_name_in_script)"
 expect 0 "the review contract calls the check advisory" \
     grep -qF "advisory \`Review of head commit\` check" "${repo}/.claude/review-contract.md"
 

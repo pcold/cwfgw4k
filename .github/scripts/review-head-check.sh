@@ -18,9 +18,9 @@ high_risk_paths='^src/main/resources/db/migration/
 ^src/main/kotlin/com/cwfgw/espn/EspnService\.kt$
 ^src/main/kotlin/com/cwfgw/admin/RosterNameIndex\.kt$'
 
-# The pr-review job's name in claude-review.yml. The job is green only when its
-# review finished.
-review_check_name='Automated PR review'
+# The review job's id in claude-review.yml, then the name the shared workflow gives
+# its job. The check is green only when its review finished.
+review_check_name='review / Claude review'
 
 pr="${1:?pull request number}"
 head_sha="${2:?head commit sha}"
