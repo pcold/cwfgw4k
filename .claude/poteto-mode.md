@@ -63,9 +63,9 @@ repeats only what step 5 of
    or anything else on the Tier 2 list in
    [`review-contract.md`](review-contract.md).
 4. Have a separate session or agent that did not write the code review the
-   final diff with the prompt in `.github/workflows/claude-review.yml`. Give
-   the reviewer `git diff <base>...HEAD`, not `gh pr diff`, which leaves out
-   commits that are not pushed yet.
+   final diff against [`review-contract.md`](review-contract.md), which the CI
+   review also applies. Give the reviewer `git diff <base>...HEAD`, not
+   `gh pr diff`, which leaves out commits that are not pushed yet.
 
 Put each independent review, what it found, and each declined finding with the
 reason in the Review section of the pull request body.

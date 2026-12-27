@@ -259,10 +259,9 @@ what it finds before reporting.
 That self-review does not clear the push. You **MUST** have the final diff
 reviewed by a fresh agent that did not write it, before the first push and again
 after each batch of CI review fixes. Brief it to apply the checklist,
-severities and verdict of the CI review prompt in
-`.github/workflows/claude-review.yml` and
-[`review-contract.md`](../../review-contract.md) to `git diff <base>...HEAD`,
-and pass `model: 'opus'` and the read-past-the-diff instruction of
+severities and verdict of [`review-contract.md`](../../review-contract.md),
+which the CI review also applies, to `git diff <base>...HEAD`, and pass
+`model: 'opus'` and the read-past-the-diff instruction of
 [`cwf-review`](../cwf-review/SKILL.md) → Phase 5b when the contract puts the
 diff in Tier 2. [`poteto-mode.md`](../../poteto-mode.md) says when to
 also run `/interrogate`. Record each pass in the PR body's `## Review` section:
