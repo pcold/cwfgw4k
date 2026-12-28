@@ -2,7 +2,7 @@ name: Claude Code Review
 
 on:
   pull_request:
-    # synchronize and edited run only the head-review check; neither starts a review.
+    # synchronize and edited start no review; they only check the head commit again.
     types: [opened, reopened, synchronize, edited, labeled]
   issue_comment:
     types: [created]
