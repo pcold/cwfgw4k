@@ -2,8 +2,8 @@ name: Claude Code Review
 
 on:
   pull_request:
-    # synchronize runs only the head-review check; a push starts no review.
-    types: [opened, reopened, synchronize, labeled]
+    # synchronize and edited run only the head-review check; neither starts a review.
+    types: [opened, reopened, synchronize, edited, labeled]
   issue_comment:
     types: [created]
 
@@ -20,16 +20,18 @@ jobs:
   review:
     # Fork PRs cannot read the review credential, and dependency bumps are
     # reviewed by the maintainer. The shared workflow checks no sender. By account
-    # type, because Copilot's login has no [bot] suffix.
+    # type, because Copilot's login has no [bot] suffix. A push or an edit goes
+    # through, and the shared workflow skips its review job for both.
     if: >-
       github.event_name == 'pull_request' &&
-      (github.event.action == 'opened' || github.event.action == 'reopened' ||
-      (github.event.action == 'labeled' && github.event.label.name == 're-review')) &&
+      (github.event.action != 'labeled' || github.event.label.name == 're-review') &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&
       (github.event.sender.type == 'User' || github.actor == 'cursor[bot]')
     permissions:
-      contents: read
+      # The most that any job in the shared workflow may take. Its review job, which
+      # runs the agent, takes contents: read.
+      contents: write
       pull-requests: write
       # Used only when review-auth is api, but GitHub refuses to start the shared
       # workflow without it.
@@ -72,7 +74,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Does a push, or an unrelated label, still start no review?
+      - name: Do only the intended events still reach the shared review?
         run: .github/scripts/claude-review-workflow.test.sh
 
       - name: Does an unreviewed high-risk head still fail?
