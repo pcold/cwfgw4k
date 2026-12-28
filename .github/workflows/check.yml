@@ -20,6 +20,12 @@ on:
 permissions:
   contents: read
 
+# The shared workflow cancels only its own job, which a push of a proven tree skips. An
+# older run left going would then finish last, and deploy.yml would ship its commit.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   # A push to main skips Gradle only when a run that passed the gate held these
   # exact bytes at its head, as when the PR was up to date at its last run and main
@@ -136,8 +142,10 @@ jobs:
       # never leave that runner.
       task: check --rerun-tasks --stacktrace ${{ github.event_name == 'pull_request' && 'diffCoverage' || '' }}
       check-name: gradle check
-      # Nothing the gate covers reads a `.md`.
-      docs-paths: "**/*.md"
+      # Only on a pull request, because specs such as JavaMajorSpec read a few `.md`
+      # files, and the run on main has to catch a merge that broke one. Git never
+      # tracks a `.git`, and an empty value might fall back to the input's default.
+      docs-paths: ${{ github.event_name == 'pull_request' && '**/*.md' || '.git' }}
 
   gradle-check:
     # Branch protection requires exactly `gradle check`, and GitHub reports the call

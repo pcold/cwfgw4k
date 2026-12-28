@@ -26,6 +26,13 @@ check() {
 gate_job="$(awk '/^  gradle-check:$/ { on = 1; next } on && /^  [^ ]/ { exit } on' "${workflow}")"
 has_line() { grep -Fqx -- "$1" <<<"${gate_job}"; }
 
+check "only a pull request may skip Gradle for prose" grep -Fqx -- \
+    "      docs-paths: \${{ github.event_name == 'pull_request' && '**/*.md' || '.git' }}" "${workflow}"
+cancels_older_runs() {
+    [ "$(sed -n '/^concurrency:$/,/^$/p' "${workflow}")" = \
+        $'concurrency:\n  group: check-${{ github.ref }}\n  cancel-in-progress: true' ]
+}
+check "a newer push cancels the whole older run" cancels_older_runs
 check "the job keeps the required check's name" \
     has_line "    name: \${{ needs.gradle.outputs.check-name || 'gradle check' }}"
 check "the job runs whatever the others did" has_line '    if: always()'
