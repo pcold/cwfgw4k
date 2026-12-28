@@ -28,6 +28,9 @@ has_line() { grep -Fqx -- "$1" <<<"${gate_job}"; }
 
 check "only a pull request may skip Gradle for prose" grep -Fqx -- \
     "      docs-paths: \${{ github.event_name == 'pull_request' && '**/*.md' || '.git' }}" "${workflow}"
+check "Gradle reruns every task, and a pull request's run checks diff coverage" grep -Fqx -- \
+    "      task: check --rerun-tasks --stacktrace \${{ github.event_name == 'pull_request' && 'diffCoverage' || '' }}" \
+    "${workflow}"
 cancels_older_runs() {
     [ "$(sed -n '/^concurrency:$/,/^$/p' "${workflow}")" = \
         $'concurrency:\n  group: check-${{ github.ref }}\n  cancel-in-progress: true' ]
