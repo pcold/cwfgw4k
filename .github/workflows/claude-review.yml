@@ -34,7 +34,9 @@ jobs:
       # Used only when review-auth is api, but GitHub refuses to start the shared
       # workflow without it.
       id-token: write
-    uses: pcold/actions/.github/workflows/claude-review.yml@c76f41f7c450c7dee0be6915713683f3519dcd7a
+    # Tracks main, unlike the SHA-pinned actions below, so that fixes to the shared
+    # review arrive without a pin bump.
+    uses: pcold/actions/.github/workflows/claude-review.yml@main
     with:
       contract: .claude/review-contract.md
       rule-files: |

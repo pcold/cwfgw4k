@@ -393,8 +393,8 @@ review=$(query get jobs.review)
 review_input() {
     jq -r --arg name "$1" '.with[$name] // empty' <<<"${review}"
 }
-expect 0 "the review runs the shared workflow at a reviewed commit" \
-    test "$(jq -r .uses <<<"${review}")" = "pcold/actions/.github/workflows/claude-review.yml@c76f41f7c450c7dee0be6915713683f3519dcd7a"
+expect 0 "the review tracks the main branch of the shared workflow" \
+    test "$(jq -r .uses <<<"${review}")" = "pcold/actions/.github/workflows/claude-review.yml@main"
 expect 0 "the review grants exactly the permissions the shared workflow asks for" \
     is_true "$(jq '.permissions == {contents: "read", "pull-requests": "write", "id-token": "write"}' <<<"${review}")"
 expect 0 "no name on the review job replaces its id in the check name" \
