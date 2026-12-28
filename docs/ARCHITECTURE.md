@@ -649,9 +649,10 @@ rule set. The UI lives in `ui/src`, with one folder per screen under `features/`
 ## 11. Deployment
 
 - **Gate.** `.github/workflows/check.yml` runs `./gradlew check --rerun-tasks` on pull requests and pushes to
-  `main`, and `main` requires it to pass. It skips the Gradle run, still reporting success, for a pull request
-  whose every changed file is a `.md`, and for a push to `main` whose exact tree an earlier run passed the gate on,
-  with that tree at its head.
+  `main`, through the reusable Gradle workflow in `pcold/actions`. `main` requires the `gradle check` job, which
+  passes only if that run and the scripts' own tests did. It skips the Gradle run, still reporting success, for a
+  pull request whose every changed file is a `.md`, and for a push to `main` whose exact tree an earlier run passed
+  the gate on, with that tree at its head.
 - **Secret scan.** `.github/workflows/secret-scan.yml` runs on pull requests. It fails if gitleaks finds a
   credential in git history reachable from the pull request, including a credential added and then removed in
   that pull request. It is not a required status check.

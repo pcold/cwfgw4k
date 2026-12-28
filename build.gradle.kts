@@ -529,6 +529,21 @@ tasks.named("check") {
     dependsOn("uiFormatCheck")
 }
 
+// HEAD^1 is a pull request's base only on the merge commit that CI checks out. Locally, run the
+// script against origin/main; see docs/DEV.md.
+tasks.register<Exec>("diffCoverage") {
+    description = "Fail on a changed line that a coverage report lists as never run (CI only)"
+    group = "verification"
+    dependsOn("check", ":detekt-rules:check")
+    commandLine(
+        file(".github/scripts/diff-coverage.sh"),
+        "HEAD^1",
+        "ui/coverage/lcov.info",
+        "build/reports/kover/report.xml",
+        "detekt-rules/build/reports/kover/report.xml",
+    )
+}
+
 // Load dev.properties (gitignored, copied from dev.properties.example) and apply each entry
 // as an environment variable on the JVM the task launches. Mirrors how Cloud Run injects env
 // in production, so AppConfig's resolution is identical between local and prod. No-op if the

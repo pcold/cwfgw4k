@@ -3,10 +3,9 @@
 set -uo pipefail
 
 check_log="${1:-}"
-results_root="${2:-}"
 
-if [ -z "${check_log}" ] || [ -z "${results_root}" ]; then
-    echo "usage: $(basename "$0") <gradle-check.log> <results-root>" >&2
+if [ -z "${check_log}" ]; then
+    echo "usage: $(basename "$0") <gradle-check.log>" >&2
     exit 2
 fi
 
@@ -44,20 +43,18 @@ failed_tasks="$(sed -nE 's/^> Task (:[^ ]+) FAILED$/\1/p' "${log}")"
 
 went_wrong="$(awk '/^\* What went wrong:/ { on = 1; next } /^\* [A-Z]|^BUILD / { on = 0 } on && NF' "${log}")"
 
-failing_tests="$(find "${results_root}" \( -name node_modules -o -name .git \) -prune -o \
-    -path '*/build/*test-results*/TEST-*.xml' -type f -exec awk '
-    function attr(key) {
-        if (!match($0, " " key "=\"[^\"]*\"")) return ""
-        return substr($0, RSTART + length(key) + 3, RLENGTH - length(key) - 4)
+# From the log and not the TEST-*.xml files, which never leave CI's Gradle runner. The
+# message is whole there because build.gradle.kts sets exceptionFormat to FULL.
+failing_tests="$(awk '
+    function report() {
+        if (test != "") print test ": " message
+        test = message = ""
     }
-    function xml_text(s) {
-        gsub(/&#1[03];/, " ", s); gsub(/&lt;/, "<", s); gsub(/&gt;/, ">", s)
-        gsub(/&quot;/, "\"", s); gsub(/&apos;/, "'\''", s); gsub(/&amp;/, "\\&", s)
-        return s
-    }
-    /<testcase / { test = xml_text(attr("classname")) " > " xml_text(attr("name")) }
-    /<(failure|error) / { print test ": " xml_text(attr("message")) }
-    ' {} + 2>/dev/null | sort)"
+    /^[^>[:space:]].* > .* FAILED$/ { report(); test = substr($0, 1, length($0) - length(" FAILED")); next }
+    /^[[:space:]]+at / || /^[^[:space:]]/ { report(); next }
+    test != "" && NF { sub(/^[[:space:]]+/, ""); message = message (message == "" ? "" : " ") $0 }
+    END { report() }
+    ' "${log}" | sort)"
 
 errors="$(awk '
     function kotlinc_error() {

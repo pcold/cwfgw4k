@@ -97,7 +97,7 @@ tree="$(git rev-parse 'HEAD^{tree}')"
 say "verifying tree ${tree} (commit ${commit}) on ${branch_key}"
 say "log: ${log}"
 
-# Copied aside on red, and fed to summarize-gate.sh when that script is present.
+# Copied aside on red.
 test_results() {
   find . \( -name node_modules -o -name .git \) -prune -o -path '*/build/*test-results*/TEST-*.xml' -type f -print
 }
@@ -119,7 +119,7 @@ red() {
     cp "${suite}" "${results}/${suite}"
   done
   if [[ -f .github/scripts/summarize-gate.sh ]]; then
-    GATE_RESULT=failure .github/scripts/summarize-gate.sh "${log}" . > "${log}.digest.md"
+    GATE_RESULT=failure .github/scripts/summarize-gate.sh "${log}" > "${log}.digest.md"
     cat "${log}.digest.md"
   fi
   say "test results copied to ${results}"
