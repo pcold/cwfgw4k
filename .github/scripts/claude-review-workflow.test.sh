@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
-# Which events start a review is decided by an expression in claude-review.yml
-# that no other test executes. A widened trigger spends a review per push. The
-# cases below evaluate the workflow's own expressions against event payloads, so
-# a weakened one fails here.
+# Which events reach the shared review workflow is decided by an expression in
+# claude-review.yml that no other test executes. The cases below evaluate the
+# workflow's own expressions against event payloads, so a weakened one fails here.
+# That a push or an edit starts no review is decided in the shared workflow.
 
 set -uo pipefail
 
@@ -334,11 +334,15 @@ has_line() {
 event opened pull_request opened "" 7
 event reopened pull_request reopened "" 7
 event pushed pull_request synchronize "" 7
+event edited pull_request edited "" 7
 event relabeled pull_request labeled re-review 7
 event other_label pull_request labeled bug 7
 event bot_acted pull_request opened "" 9 'dependabot[bot]' octocat owner/repo Bot
 event bot_authored pull_request reopened "" 9 octocat 'dependabot[bot]'
 event from_fork pull_request opened "" 9 octocat octocat octocat/repo
+event bot_pushed pull_request synchronize "" 9 'other[bot]' octocat owner/repo Bot
+event bot_authored_edited pull_request edited "" 9 octocat 'dependabot[bot]'
+event fork_pushed pull_request synchronize "" 9 octocat octocat octocat/repo
 event listed_bot pull_request labeled re-review 7 "$(query get env.ALLOWED_BOTS)[bot]" octocat owner/repo Bot
 event unlisted_bot pull_request labeled re-review 7 'other[bot]' octocat owner/repo Bot
 event suffixless_bot pull_request labeled re-review 7 Copilot octocat owner/repo Bot
@@ -346,7 +350,8 @@ event comment issue_comment created "" 7
 
 expect 0 "opening a pull request starts a review" query runs "${work}/opened.json" review
 expect 0 "reopening a pull request starts a review" query runs "${work}/reopened.json" review
-expect 1 "a push to an open pull request starts no review" query runs "${work}/pushed.json" review
+expect 0 "a push to an open pull request reaches the shared workflow" query runs "${work}/pushed.json" review
+expect 0 "an edit to a pull request reaches the shared workflow" query runs "${work}/edited.json" review
 expect 0 "adding the re-review label starts a review" query runs "${work}/relabeled.json" review
 expect 1 "adding any other label starts no review" query runs "${work}/other_label.json" review
 expect 1 "an event Dependabot triggers starts no review" query runs "${work}/bot_acted.json" review
@@ -354,18 +359,25 @@ expect 1 "a Dependabot pull request is not reviewed when someone else triggers t
     query runs "${work}/bot_authored.json" review
 expect 1 "a pull request from a fork, which gets no credential, starts no review" \
     query runs "${work}/from_fork.json" review
+expect 1 "a push by a bot that is not allowed does not reach the shared workflow" \
+    query runs "${work}/bot_pushed.json" review
+expect 1 "an edit to a Dependabot pull request does not reach the shared workflow" \
+    query runs "${work}/bot_authored_edited.json" review
+expect 1 "a push to a pull request from a fork does not reach the shared workflow" \
+    query runs "${work}/fork_pushed.json" review
 expect 1 "a pull request comment starts no automated review" query runs "${work}/comment.json" review
 expect 0 "the bot in ALLOWED_BOTS can start a review" query runs "${work}/listed_bot.json" review
 expect 1 "any other bot starts no review" query runs "${work}/unlisted_bot.json" review
 expect 1 "a bot whose login has no [bot] suffix starts no review" query runs "${work}/suffixless_bot.json" review
 
 triggers=$(query get on.pull_request.types)
-for trigger in opened reopened synchronize labeled; do
+for trigger in opened reopened synchronize edited labeled; do
     expect 0 "the workflow is triggered on ${trigger}" has_line "$(jq -r '.[]' <<<"${triggers}")" "${trigger}"
 done
 
 expect 0 "the head-review check waits for the review" has_line "$(query needs head-review)" review
 expect 0 "a push still runs the head-review check" query runs "${work}/pushed.json" head-review
+expect 0 "an edit still runs the head-review check" query runs "${work}/edited.json" head-review
 expect 0 "an unrelated label still runs the head-review check" query runs "${work}/other_label.json" head-review
 expect 1 "a pull request comment runs no head-review check" query runs "${work}/comment.json" head-review
 # shellcheck disable=SC2016 # a workflow expression, not a shell one
@@ -395,8 +407,8 @@ review_input() {
 }
 expect 0 "the review tracks the main branch of the shared workflow" \
     test "$(jq -r .uses <<<"${review}")" = "pcold/actions/.github/workflows/claude-review.yml@main"
-expect 0 "the review grants exactly the permissions the shared workflow asks for" \
-    is_true "$(jq '.permissions == {contents: "read", "pull-requests": "write", "id-token": "write"}' <<<"${review}")"
+expect 0 "the review grants the shared workflow exactly these permissions" \
+    is_true "$(jq '.permissions == {contents: "write", "pull-requests": "write", "id-token": "write"}' <<<"${review}")"
 expect 0 "no name on the review job replaces its id in the check name" \
     is_true "$(jq 'has("name") | not' <<<"${review}")"
 expect 0 "the review contract exists" test -f "${repo}/$(review_input contract)"

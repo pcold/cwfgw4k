@@ -87,7 +87,10 @@ Repeat these steps until the session is done:
 
 1. Wait with a command that blocks, such as `gh pr checks <number> --watch`.
    The review run removes the `re-review` label when it ends. While the label
-   is on, the verdict you see is the old one.
+   is on, the verdict you see is the old one. If someone edits the title or
+   body during a review, `gh pr checks` shows `review / Claude review` as
+   skipped, so also wait until the summary comment no longer says
+   `Review running`.
 2. Run `gh pr view <number> --json mergeable`. If it says `CONFLICTING`, merge
    the base branch in. If it says `UNKNOWN`, GitHub is still working it out, so
    run it again.

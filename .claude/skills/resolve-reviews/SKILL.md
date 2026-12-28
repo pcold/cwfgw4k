@@ -252,8 +252,10 @@ gh api repos/{owner}/{repo}/issues/<N>/labels -f 'labels[]=re-review'
 ```
 
 The run removes the label when it finishes. If the label is still on the PR, a
-review is running, the removal failed, or it started nothing. Check
-`gh pr checks <N>` before you remove the label and add it again.
+review is running, the removal failed, or it started nothing. Before you remove
+the label and add it again, check `gh pr checks <N>` and that the review's
+summary comment does not say `Review running`. An edit to the title or body
+during a review makes `gh pr checks` show it as skipped.
 
 ### 7. Clean up and report
 
