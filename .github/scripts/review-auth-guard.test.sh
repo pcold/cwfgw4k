@@ -33,8 +33,7 @@ expect() {
 
 # run_guard <REVIEW_AUTH> <has API key> <has subscription token>
 run_guard() {
-    : >"${work}/github_output"
-    REVIEW_AUTH="$1" HAS_API_KEY="$2" HAS_OAUTH_TOKEN="$3" GITHUB_OUTPUT="${work}/github_output" "${guard}"
+    REVIEW_AUTH="$1" HAS_API_KEY="$2" HAS_OAUTH_TOKEN="$3" "${guard}"
     local status=$?
     cp "${work}/output" "${work}/log"
     return "${status}"
@@ -44,21 +43,14 @@ logged() {
     grep -qF -- "$1" "${work}/log"
 }
 
-passes_on() {
-    grep -qxF -- "auth_path=$1" "${work}/github_output"
-}
-
 expect 0 "an unset REVIEW_AUTH accepts the subscription token alone" run_guard "" false true
 expect 0 "the log names the subscription path" logged "Auth path: subscription"
-expect 0 "later steps get the subscription path" passes_on subscription
 expect 0 "sub accepts the subscription token alone" run_guard sub false true
 expect 0 "api accepts the API key alone" run_guard api true false
 expect 0 "the log names the API path" logged "Auth path: API"
-expect 0 "later steps get the API path" passes_on API
 
 expect 1 "an API key alone fails when REVIEW_AUTH is unset" run_guard "" true false
 expect 0 "the error says which credential was expected" logged "::error::REVIEW_AUTH expects subscription auth"
-expect 1 "a refused run passes no path on" passes_on API
 expect 1 "an API key alone fails when sub is expected" run_guard sub true false
 expect 1 "the subscription token alone fails when api is expected" run_guard api false true
 

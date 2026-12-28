@@ -470,13 +470,12 @@ When an AI assistant generates code against this guide:
 - AI **MUST** then have the final diff reviewed by someone other than its
   writer, a separate session or agent that did not write the code, before the
   first push and again after each batch of CI review fixes. The reviewer
-  applies the checklist, severities and verdict of the CI review prompt in
-  `.github/workflows/claude-review.yml` and
-  [`review-contract.md`](review-contract.md) to `git diff <base>...HEAD`, on
-  Opus when the diff is Tier 2. [`poteto-mode.md`](poteto-mode.md) says when
-  to also run `/interrogate`. The result, declined findings and their reasons
-  included, goes in the PR body's `## Review` section so the CI review does
-  not raise them again.
+  applies the checklist, severities and verdict of
+  [`review-contract.md`](review-contract.md), which the CI review also applies,
+  to `git diff <base>...HEAD`, on Opus when the diff is Tier 2.
+  [`poteto-mode.md`](poteto-mode.md) says when to also run `/interrogate`. The
+  result, declined findings and their reasons included, goes in the PR body's
+  `## Review` section so the CI review does not raise them again.
 - When the user asks to review a change locally first, AI **MUST** stage or
   commit it and stop before pushing. The push waits for their word.
 

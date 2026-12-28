@@ -87,25 +87,15 @@ stamp() {
   printf '%s\n%s\n%s\n' "${toplevel}" "${inline}" "${reviews}" | awk 'NF' | sort | tail -1
 }
 
-# `gh pr view` reports the CI review's author as claude, and the review body carries no marker.
+# The gate digest shares the review's author, so only the marker tells them apart.
 review_body() {
   gh pr view "$1" --json comments \
-    --jq '[.comments[]|select(.author.login=="claude")|.body]|last // ""'
+    --jq '[.comments[]|select(.author.login=="github-actions" and (.body|startswith("<!-- claude-review -->")))|.body]|last // ""'
 }
 
-# Two shapes ship: `**Verdict: CLEAN**` inline, and an older `### Verdict` heading with the token
-# on a line below it. So read a few lines past the last line naming a verdict.
+# The last match: the reviewer's own notes come first and may name a verdict.
 verdict_of() {
-  awk '
-    { line[NR] = $0; if ($0 ~ /Verdict/) last = NR }
-    END {
-      if (!last) exit
-      for (i = last; i <= last + 5 && i <= NR; i++) {
-        if (line[i] ~ /PROCEED WITH JUSTIFICATIONS/) { print "PROCEED WITH JUSTIFICATIONS"; exit }
-        if (line[i] ~ /BLOCK/) { print "BLOCK"; exit }
-        if (line[i] ~ /CLEAN/) { print "CLEAN"; exit }
-      }
-    }'
+  sed -nE 's/^\*\*Verdict: (BLOCK|PROCEED WITH JUSTIFICATIONS|CLEAN)\*\*.*/\1/p' | tail -1
 }
 
 # gh pr list defaults to the thirty newest. A PR past that cut leaves this open set and wakes as if it closed.

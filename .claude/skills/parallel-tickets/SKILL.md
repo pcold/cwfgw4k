@@ -259,10 +259,9 @@ what it finds before reporting.
 That self-review does not clear the push. You **MUST** have the final diff
 reviewed by a fresh agent that did not write it, before the first push and again
 after each batch of CI review fixes. Brief it to apply the checklist,
-severities and verdict of the CI review prompt in
-`.github/workflows/claude-review.yml` and
-[`review-contract.md`](../../review-contract.md) to `git diff <base>...HEAD`,
-and pass `model: 'opus'` and the read-past-the-diff instruction of
+severities and verdict of [`review-contract.md`](../../review-contract.md),
+which the CI review also applies, to `git diff <base>...HEAD`, and pass
+`model: 'opus'` and the read-past-the-diff instruction of
 [`cwf-review`](../cwf-review/SKILL.md) → Phase 5b when the contract puts the
 diff in Tier 2. [`poteto-mode.md`](../../poteto-mode.md) says when to
 also run `/interrogate`. Record each pass in the PR body's `## Review` section:
@@ -432,10 +431,11 @@ PR that already carried feedback when the monitor first saw it. Waking on nothin
 costs a triage glance; missing a verdict costs the round trip this phase exists to
 prevent.
 
-A *run* of them is a different thing from one. The review edits its placeholder
-in place while it works, so the stamp moves repeatedly carrying nothing. A
-stamp-only change therefore wakes you once and then goes quiet until something
-else moves. A verdict change is never collapsed.
+A *run* of them is a different thing from one. The review rewrites its summary
+when it starts and posts each finding before the verdict, so the stamp moves
+several times with no verdict to act on. A stamp-only change therefore wakes you
+once and then goes quiet until something else moves. A verdict change is never
+collapsed.
 
 Every bug in this watcher has been the same mistake at a different level — **its
 coverage is set by how the watched thing actually behaves, not by whichever
@@ -532,10 +532,10 @@ reviewer's confidence — check the claim, don't weigh the tone.
   break its change merely exposed; once the review files it, the fix is yours,
   on this branch.
 - **Decline** → only a finding that is wrong. Post the reasoning *and the
-  evidence* as a PR comment, then carry on. A finding that cites no written
-  rule and is contradicted by three occurrences on `main` is not a defect, and
-  leaving it unanswered makes a deliberate call look like an oversight. Against
-  a written rule, "pre-existing" and "outside the ticket's scope" are not
+  evidence* as a PR comment and in the PR body's `## Review` section, then carry
+  on. A finding that cites no written rule and is contradicted by three
+  occurrences on `main` is not a defect, and leaving it unanswered makes a
+  deliberate call look like an oversight. Against a written rule, "pre-existing" and "outside the ticket's scope" are not
   grounds: a byte-for-byte move drew a BLOCK for four rule breaks it carried,
   and parking them in a follow-up ticket left the PR blocked until the user
   asked why.

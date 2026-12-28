@@ -15,10 +15,11 @@ Signals the watch loop and the coordinator's own checks have misread. Linked fro
   `reviewDecision: ""` is truthy in jq too.
 - The one gating check is `gradle check`, in the `Check` workflow. On a PR that changes only `.md`
   files it passes in seconds having run nothing, by design.
-- `Automated PR review` red at about an hour with a 401 is its job timeout, not the diff:
-  `gh run rerun <runId> --failed`.
-- A PR editing `.github/workflows/claude-review.yml` goes green with no verdict, because the workflow
-  does not review a change to itself. Review that PR by hand.
+- `review / Claude review` red never means that the review found something. If the summary comment says
+  `Review incomplete`, it gives the reason. Otherwise read the job log: a step before or after the review
+  failed. `gh run rerun <runId> --failed` starts it again.
+- A PR editing `.github/workflows/claude-review.yml` is reviewed by its own copy of the workflow, so read
+  that part of the diff by hand.
 - A PR that adds a build gate does not gate PRs already open. Once it merges, merge `main` into each
   in-flight branch and re-gate it.
 - Right after a merge, every other open PR shows "Checking for the ability to merge" with the button

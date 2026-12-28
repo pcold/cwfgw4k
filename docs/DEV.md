@@ -76,7 +76,7 @@ GitHub Actions runs the same gate on every pull request and on `main` after a me
 
 `.github/workflows/secret-scan.yml` and `.github/workflows/dependency-review.yml` also run on every pull request. They are not required status checks. Secret scan fails when gitleaks finds a credential in git history reachable from the pull request. Dependency review fails when the diff introduces a dependency with a known vulnerability of moderate severity or higher.
 
-`.github/workflows/claude-review.yml` runs the automated review on one credential. The optional repository variable `REVIEW_AUTH` says which: `sub` (the default) for the `CLAUDE_CODE_OAUTH_TOKEN` secret, or `api` for `ANTHROPIC_API_KEY`. The job fails before the review starts if the variable has any other value, if the credential it names is missing, or if both are set. To switch, set the variable, add the new secret and delete the old one. The summary comment names the one that was used. The `@claude` job makes the same check, and it runs with the repo's Claude Code hooks off.
+`.github/workflows/claude-review.yml` runs the automated review through the reusable workflow in `pcold/actions`, pinned to a commit, on the Claude subscription in the `CLAUDE_CODE_OAUTH_TOKEN` secret. Its check is named `review / Claude review`. The job log names the model it chose, and the summary comment ends by naming who paid. The `@claude` job runs on one credential, and the optional repository variable `REVIEW_AUTH` says which: `sub` (the default) for `CLAUDE_CODE_OAUTH_TOKEN`, or `api` for `ANTHROPIC_API_KEY`. It fails before the agent starts if the variable has any other value, if the credential it names is missing, or if both are set, and it runs with the repo's Claude Code hooks off. The variable reaches both jobs, and the automated review fails on `api`, because the shared workflow's `api` path takes a federated identity that this workflow does not pass.
 
 ## Useful tasks
 
@@ -93,7 +93,7 @@ GitHub Actions runs the same gate on every pull request and on `main` after a me
 
 ## Review feedback
 
-When a review is submitted on a pull request, or a comment is left on its diff, [`.github/workflows/review-feedback-event.yml`](../.github/workflows/review-feedback-event.yml) records the event. That file requests no permissions and does not check out the pull request: on a fork, the merge commit's copy of the file is what runs. [`.github/workflows/review-feedback.yml`](../.github/workflows/review-feedback.yml) then runs from the default branch. It assigns the pull request author when GitHub allows an assignment, and comments to ask them to respond.
+When a review is submitted on a pull request, or a comment is left on its diff, [`.github/workflows/review-feedback-event.yml`](../.github/workflows/review-feedback-event.yml) records the event. That file requests no permissions and does not check out the pull request: on a fork, the merge commit's copy of the file is what runs. [`.github/workflows/review-feedback.yml`](../.github/workflows/review-feedback.yml) then runs from the default branch. It assigns the pull request author when GitHub allows an assignment, and comments to ask them to respond. The automated review's own findings are not routed, because it posts them with the workflow token, and GitHub starts no workflow from what that token does.
 
 The author replies in each thread and resolves the thread once the point is fixed. If the pull request must not merge yet, the author marks it as a draft. A review that requests changes tells them it must not merge yet.
 

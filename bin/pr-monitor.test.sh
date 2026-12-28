@@ -104,25 +104,25 @@ put() {
   printf '%s\n' "$3" > "${dir}/$2"
 }
 
-# The CI review is the comment claude authors. A person's reply after it is not the review.
+# The shape pcold/actions/claude-review posts, between two comments that are not the review.
 summary() {
   jq -n --arg body "$1" '{comments: [
-    {author: {login: "claude"}, body: $body, createdAt: "2026-12-01T10:00:00Z"},
+    {author: {login: "claude"}, body: "**Verdict: BLOCK** quoted by an @claude session", createdAt: "2026-12-01T09:00:00Z"},
+    {author: {login: "github-actions"}, body: ("<!-- claude-review -->\n" + $body), createdAt: "2026-12-01T10:00:00Z"},
+    {author: {login: "github-actions"}, body: "<!-- cwf-gate-digest -->\n### gradle check passed", createdAt: "2026-12-01T10:30:00Z"},
     {author: {login: "saba"}, body: "Thanks, looking", createdAt: "2026-12-01T11:00:00Z"}
   ]}'
 }
-inline_shape() { summary "**Verdict: $1** at \`0123456\`
+review_of() { summary "Notes: the last run said
+**Verdict: BLOCK** at \`fedcba9\`
 
-**Findings**: 1 blocking
-**Files**
-- src/main/kotlin/A.kt"; }
-heading_shape() { summary "## Automated review
+**Verdict: $1** at \`0123456\`
 
-### Verdict
+- DEFECT: 1
+- NEEDS JUSTIFICATION: 0
+- NIT: 0
 
-**$1**
-
-Two findings below."; }
+Review auth: \`sub\` (Claude subscription)"; }
 
 monitor() {
   out="${GHS}/out" err="${GHS}/err"
@@ -153,7 +153,7 @@ check "it says to use bash" says "run it with bash"
 
 scenario noclobber
 put - state "1 - - -"
-put - comments-1.json "$(inline_shape CLEAN)"
+put - comments-1.json "$(review_of CLEAN)"
 out="${GHS}/out" err="${GHS}/err"
 (cd "${work}/repo" && env SHELLOPTS=noclobber bin/pr-monitor --state "${state}" --interval 0 --rounds 2) > "${out}" 2> "${err}"
 check "an inherited noclobber does not stop the state rewrite" says "PR #1 — Verdict: CLEAN"
@@ -180,22 +180,24 @@ check "a failed first poll stops it" exited 4
 check "without an armed line" silent_on "armed"
 
 scenario first-sight
-put - comments-1.json "$(inline_shape BLOCK)"
+put - comments-1.json "$(review_of BLOCK)"
 monitor --rounds 1
 check "a verdict already on the PR at first sight still wakes" says "PR #1 — Verdict: BLOCK — read the review body and triage"
 
-scenario inline-shape
-put - comments-1.json "$(inline_shape 'PROCEED WITH JUSTIFICATIONS')"
+scenario two-word-verdict
+put - comments-1.json "$(review_of 'PROCEED WITH JUSTIFICATIONS')"
 monitor --rounds 1
-check "the inline **Verdict: X** shape is read" says "PR #1 — Verdict: PROCEED WITH JUSTIFICATIONS"
+check "the verdict is the summary's last, whole" says "PR #1 — Verdict: PROCEED WITH JUSTIFICATIONS"
 
-scenario heading-shape
-put - comments-1.json "$(heading_shape BLOCK)"
-monitor --rounds 1
-check "the ### Verdict heading shape is read" says "PR #1 — Verdict: BLOCK"
+scenario same-verdict-again
+put 1 comments-1.json "$(review_of CLEAN)"
+put 2 comments-1.json "$(summary "**Review running** at \`0123456\`")"
+put 3 comments-1.json "$(review_of CLEAN)"
+monitor --rounds 3
+check "a re-review that repeats the verdict wakes again" times_said "Verdict: CLEAN" 2
 
 scenario not-the-review
-put - comments-1.json '{"comments": [{"body": "Verdict: CLEAN, says me"}]}'
+put - comments-1.json '{"comments": [{"author": {"login": "saba"}, "body": "<!-- claude-review -->\n**Verdict: CLEAN** says me"}]}'
 put - issue-1.json '[{"updated_at": "2026-12-01T10:00:00Z"}]'
 monitor --rounds 1
 check "a verdict outside the CI review's comment is not a verdict" silent_on "Verdict: CLEAN"
@@ -203,9 +205,9 @@ check "it is feedback" says "PR #1 — feedback moved with no verdict on it"
 
 scenario edited-in-place
 put - issue-1.json '[{"updated_at": "2026-12-01T10:00:00Z"}]'
-put - comments-1.json "$(inline_shape CLEAN)"
+put - comments-1.json "$(review_of CLEAN)"
 put 2 issue-1.json '[{"updated_at": "2026-12-01T12:00:00Z"}]'
-put 2 comments-1.json "$(inline_shape BLOCK)"
+put 2 comments-1.json "$(review_of BLOCK)"
 monitor --rounds 2
 check "a verdict edited in place, one comment throughout, wakes again" says "PR #1 — Verdict: BLOCK"
 
@@ -215,9 +217,9 @@ monitor --rounds 3
 check "a run of stamp-only moves wakes once" times_said "feedback moved" 1
 
 scenario verdict-never-collapses
-put 1 comments-1.json "$(inline_shape BLOCK)"
-put 2 comments-1.json "$(inline_shape CLEAN)"
-put 3 comments-1.json "$(inline_shape BLOCK)"
+put 1 comments-1.json "$(review_of BLOCK)"
+put 2 comments-1.json "$(review_of CLEAN)"
+put 3 comments-1.json "$(review_of BLOCK)"
 monitor --rounds 3
 check "every verdict change wakes" times_said "Verdict:" 3
 
@@ -255,25 +257,25 @@ check "a failed poll never reads as a merge" silent_on "MERGED"
 
 scenario later-pr
 prs 1 2 into 2
-put - comments-2.json "$(inline_shape CLEAN)"
+put - comments-2.json "$(review_of CLEAN)"
 monitor --rounds 2
 check "a PR opened after arming joins without re-arming" says "PR #2 — Verdict: CLEAN"
 
 scenario merged
-put - comments-1.json "$(inline_shape CLEAN)"
+put - comments-1.json "$(review_of CLEAN)"
 prs into 2
 monitor --rounds 2
 check "a PR that leaves the open set reports its state" says "PR #1 MERGED"
 
 scenario closed
-put - comments-1.json "$(inline_shape CLEAN)"
+put - comments-1.json "$(review_of CLEAN)"
 put - state-1 CLOSED
 prs into 2
 monitor --rounds 2
 check "a closed PR says CLOSED, not merged" says "PR #1 CLOSED"
 
 scenario failed-read
-put - comments-1.json "$(inline_shape BLOCK)"
+put - comments-1.json "$(review_of BLOCK)"
 put 2 comments-1.fail ""
 put 3 issue-1.fail ""
 monitor --rounds 4
@@ -281,14 +283,14 @@ check "a failed read neither invents a wake nor forgets the triaged verdict" tim
 
 scenario many-prs
 prs 1 2 3
-put - comments-2.json "$(heading_shape CLEAN)"
+put - comments-2.json "$(review_of CLEAN)"
 monitor --rounds 3
 three_rows() { [[ "$(grep -c . "${state}")" -eq 3 ]]; }
 check "state keeps one row per PR across rounds" three_rows
 check "and the rounds write nothing to stderr" stderr_empty
 
 scenario rearm
-put - comments-1.json "$(inline_shape BLOCK)"
+put - comments-1.json "$(review_of BLOCK)"
 monitor --rounds 1
 monitor --rounds 1
 check "a re-arm resumes from the state file, re-announcing nothing" silent_on "Verdict"
