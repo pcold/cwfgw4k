@@ -2,15 +2,17 @@ name: Check
 
 # The canonical pre-merge gate: ./gradlew check --rerun-tasks (backend tests,
 # ktlint, detekt, kover, UI build + tests) per docs/DEV.md -> Verification. Runs
-# on every PR that changes a file other than a `.md`, and on main after any merge
-# whose exact tree no run that passed the gate had at its head.
+# on every PR, and on main after any merge whose exact tree no run that passed the
+# gate had at its head.
 #
-# ubuntu-latest ships Docker, which the Testcontainers Postgres specs and the
-# generateJooq step need; the macOS docker.raw.sock workaround in
-# build.gradle.kts is mac-only and stays dormant here. Node is self-contained
-# (node-gradle downloads its own runtime).
+# Gradle runs in the shared workflow, on ubuntu-latest. That image ships Docker,
+# which the Testcontainers Postgres specs and the generateJooq step need; the macOS
+# docker.raw.sock workaround in build.gradle.kts is mac-only and stays dormant
+# there. Node is self-contained (node-gradle downloads its own runtime).
 
 on:
+  # No `edited`: it changes no code, and the head keeps the check it already has.
+  # No `paths`: a required check that never reports blocks the merge.
   pull_request:
   push:
     branches: [main]
@@ -18,198 +20,181 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: check-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  check:
-    # Branch protection matches this exact string. Renaming the job silently
-    # removes the gate rather than failing loudly.
-    name: gradle check
+  # A push to main skips Gradle only when a run that passed the gate held these
+  # exact bytes at its head, as when the PR was up to date at its last run and main
+  # has not moved since.
+  proof:
+    name: Proof of this tree
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
-      # To find an earlier run's proof of this tree; see the `need` step.
       actions: read
-      # To post and rewrite the gate digest comment; see the last step. A fork's
-      # read-only token refuses it, and the step only warns.
-      pull-requests: write
-    # Bounds a hung run (e.g. a Testcontainers Postgres that never comes up) so
-    # the job fails fast instead of idling toward the 6h default.
-    timeout-minutes: 30
+    outputs:
+      proven: ${{ steps.lookup.outputs.proven }}
     steps:
-      # Full history so the prose-only test and the diff-coverage step can reach
-      # the PR base. Costs seconds; the work it gates costs minutes.
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
-          # The job token can write pull requests, and the gate runs the PR's own code.
           persist-credentials: false
 
-      # `gradle check` is meant to be a REQUIRED status check on main, with
-      # admin enforcement (scripts/setup-branch-protection.sh). So the gate must
-      # always run and always report — a `paths-ignore` on the trigger would
-      # stop the workflow firing, the context would never appear, and the PR
-      # would sit permanently pending with no way to override. The work is
-      # skipped instead of the job.
-      #
-      # Deny by default on both triggers: whatever a test cannot establish runs
-      # the gate, so a failure in the test costs a wasted run, never an
-      # unverified merge. Every later step reads the answer as `!= 'false'` for
-      # the same reason: a job whose steps all skip still reports success, so an
-      # empty answer has to mean "run it".
-      #
-      # A pull request skips only when EVERY changed file is a `.md`. Nothing the
-      # gate covers reads one — no test opens a doc, ktlint and detekt see only
-      # `*.kt`, the UI tests only `ui/**` — so a prose-only diff cannot change
-      # the result. A `.kt`, a `.yml`, a migration or a lockfile alongside them
-      # runs the gate.
-      #
-      # A push to main skips only when a run that passed the gate held these
-      # exact bytes at its head, as when the PR was up to date at its last run
-      # and main has not moved since. A prose-only PR's merge runs the gate.
-      - name: Does this run need the gate?
-        id: need
+      - name: Has this tree already passed the gate?
+        id: lookup
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
-            if .github/scripts/tree-already-proven.sh "$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_STEP_SUMMARY"; then
-              echo "needed=false" >> "$GITHUB_OUTPUT"
-            else
-              echo "needed=true" >> "$GITHUB_OUTPUT"
-            fi
-            exit 0
-          fi
-          changed=$(git diff --name-only "${{ github.event.pull_request.base.sha }}...HEAD")
-          if [ -z "$changed" ] || printf '%s\n' "$changed" | grep -qvE '\.md$'; then
-            echo "needed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "needed=false" >> "$GITHUB_OUTPUT"
-            printf 'Prose-only diff; skipping the gate:\n%s\n' "$changed" >> "$GITHUB_STEP_SUMMARY"
+          if .github/scripts/tree-already-proven.sh "$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_STEP_SUMMARY"; then
+            echo "proven=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # Before the gate step rather than after it, so a red gate cannot stop
-      # the run from also reporting that the assertion certifying a green one is
-      # itself broken. It costs about a second and needs nothing but bash.
+  scripts:
+    name: Gate script self-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
       - name: Does the bare-task assertion still catch a bad log?
-        if: steps.need.outputs.needed != 'false'
         run: .github/scripts/assert-gate-tasks-ran-bare.test.sh
 
       # A tree whose lookup fails these cases fails its own gate, so it is never
       # proven, so every lookup that finds a proof is one this step passed.
       - name: Does the proof lookup still refuse an unproven tree?
-        if: steps.need.outputs.needed != 'false'
         run: .github/scripts/tree-already-proven.test.sh
 
       # The hook never runs in Actions, and branch-name-check.yml only ever sees
       # the one branch a pull request has. This drives both over the same names.
       - name: Do the hook and the workflow still agree on a branch name?
-        if: steps.need.outputs.needed != 'false'
         run: .github/scripts/branch-name-check.test.sh
 
       # A decision that mentions the wrong login, or that copies a review body
       # into the shell, still exits zero if nothing asserts it.
       - name: Does review feedback still route to the pull request author?
-        if: steps.need.outputs.needed != 'false'
         run: .github/scripts/review-feedback.test.sh
 
       # pr-title-body-check.yml only ever sees the one pull request that
       # triggered it. This drives the script over the titles and bodies it
       # has to accept and reject.
       - name: Does the title and body check still reject an empty template?
-        if: steps.need.outputs.needed != 'false'
         run: .github/scripts/pr-title-body-check.test.sh
 
       - name: Does a missing or empty template section still fail?
-        if: steps.need.outputs.needed != 'false'
         run: .github/scripts/pr-body-sections-check.test.sh
 
       - name: Does a placeholder commit subject still fail?
-        if: steps.need.outputs.needed != 'false'
         run: .github/scripts/commit-subject-guard.test.sh
 
       - name: Does a second pull request for one ticket still fail?
-        if: steps.need.outputs.needed != 'false'
         run: .github/scripts/ticket-unique-guard.test.sh
 
       - name: Does a body that names another ticket still fail?
-        if: steps.need.outputs.needed != 'false'
         run: .github/scripts/pr-body-ticket-guard.test.sh
 
       - name: Does a title for a different ticket than the branch still fail?
-        if: steps.need.outputs.needed != 'false'
         run: .github/scripts/pr-title-guard.test.sh
 
       - name: Does a large diff still warn without failing?
-        if: steps.need.outputs.needed != 'false'
         run: .github/scripts/pr-size-annotation.test.sh
 
       - name: Does an uncovered changed line still fail?
-        if: steps.need.outputs.needed != 'false'
         run: .github/scripts/diff-coverage.test.sh
 
       - name: Does a new dependency the body does not name still fail?
-        if: steps.need.outputs.needed != 'false'
         run: .github/scripts/dependency-declaration-guard.test.sh
 
       - name: Does the gate digest still tell a test failure from a host failure?
-        if: steps.need.outputs.needed != 'false'
         run: .github/scripts/summarize-gate.test.sh
 
       - name: Does a second red run still rewrite the one digest comment?
-        if: steps.need.outputs.needed != 'false'
         run: .github/scripts/comment-gate-digest.test.sh
 
-      # 25 and not the runner's default: gradle/gradle-daemon-jvm.properties
-      # pins the daemon to it, and nothing here provisions a toolchain.
-      - name: Set up JDK 25
-        if: steps.need.outputs.needed != 'false'
-        uses: actions/setup-java@v6.3.0
+      - name: Does a Gradle job nobody can read still fail the gate?
+        run: .github/scripts/read-gradle-job.test.sh
+
+      - name: Does a red or skipped job still fail the required check?
+        run: .github/scripts/check-workflow.test.sh
+
+  gradle:
+    needs: proof
+    # Not the default success(), which would skip Gradle on a pull request, where
+    # `proof` is skipped, and after a lookup that broke.
+    if: ${{ !cancelled() && needs.proof.outputs.proven != 'true' }}
+    permissions:
+      contents: read
+    # Tracks main, like the shared review in claude-review.yml, so that CI fixes
+    # arrive without a pin bump.
+    uses: pcold/actions/.github/workflows/gradle-ci.yml@main
+    with:
+      # gradle/gradle-daemon-jvm.properties pins the daemon to 25, and nothing here
+      # provisions a toolchain.
+      java-version: "25"
+      # Without --rerun-tasks a run can report BUILD SUCCESSFUL over
+      # `:test FROM-CACHE`. diffCoverage runs in there because the coverage reports
+      # never leave that runner.
+      task: check --rerun-tasks --stacktrace ${{ github.event_name == 'pull_request' && 'diffCoverage' || '' }}
+      check-name: gradle check
+      # Nothing the gate covers reads a `.md`.
+      docs-paths: "**/*.md"
+
+  gradle-check:
+    # Branch protection requires exactly `gradle check`, and GitHub reports the call
+    # above as `gradle / gradle check`. The fallback is for a proven tree, whose
+    # skipped call has no outputs.
+    name: ${{ needs.gradle.outputs.check-name || 'gradle check' }}
+    needs: [proof, scripts, gradle]
+    # Without it a red job above skips this one, and a skipped check counts as passed.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # To read the Gradle job's steps and log.
+      actions: read
+      # To post and rewrite the gate digest comment; see the last step. A fork's
+      # read-only token refuses it, and the step only warns.
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
         with:
-          distribution: temurin
-          java-version: "25"
+          # The job token can write pull requests, and the scripts are the PR's own.
+          persist-credentials: false
 
-      - name: Set up Gradle
-        if: steps.need.outputs.needed != 'false'
-        uses: gradle/actions/setup-gradle@v6
+      # Before the verdict, so that a red run has its log for the digest.
+      - name: What did the Gradle job run?
+        id: gradle
+        if: needs.gradle.result == 'success' || needs.gradle.result == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: .github/scripts/read-gradle-job.sh gradle-check.log
 
-      - name: ./gradlew check --rerun-tasks
-        if: steps.need.outputs.needed != 'false'
+      - name: Did every job of the gate pass?
+        env:
+          SCRIPTS: ${{ needs.scripts.result }}
+          GRADLE: ${{ needs.gradle.result }}
+          PROVEN: ${{ needs.proof.outputs.proven }}
         run: |
-          set -o pipefail
-          ./gradlew check --rerun-tasks --stacktrace 2>&1 | tee gradle-check.log
+          echo "scripts: ${SCRIPTS}, gradle: ${GRADLE}, tree already proven: ${PROVEN:-false}"
+          [ "${SCRIPTS}" = success ]
+          [ "${GRADLE}" = success ] || [ "${GRADLE} ${PROVEN}" = "skipped true" ]
 
-      # --rerun-tasks is load-bearing, which is not obvious. setup-gradle
-      # restores ~/.gradle/caches/build-cache-1 from the Actions cache, and
-      # org.gradle.caching is on, so without it a run can report BUILD
-      # SUCCESSFUL over `:test FROM-CACHE` having verified nothing.
-      #
-      # The flag alone is something a later edit can drop, so the run asserts the
-      # outcome instead of trusting a reader. A script rather than an inline
-      # block, because an assertion nobody can run outside Actions is an
-      # assertion nobody checks: assert-gate-tasks-ran-bare.test.sh runs it
-      # against fixtures, here and on a laptop.
+      # --rerun-tasks is something a later edit can drop, so the run asserts the
+      # outcome instead of trusting a reader.
       - name: Did :test and :detekt run, bare?
-        if: steps.need.outputs.needed != 'false'
+        if: steps.gradle.outputs.ran == 'true'
         run: .github/scripts/assert-gate-tasks-ran-bare.sh settings.gradle.kts gradle-check.log
 
-      # HEAD^1, not pull_request.base.sha: the reports measured this merge, and only its first
-      # parent is sure to be the base it merged onto, so the diff is the PR's lines alone.
-      - name: Are the changed lines covered?
-        if: steps.need.outputs.needed != 'false' && github.event_name == 'pull_request'
-        run: |
-          .github/scripts/diff-coverage.sh HEAD^1 ui/coverage/lcov.info \
-            build/reports/kover/report.xml detekt-rules/build/reports/kover/report.xml
-
-      # The proof the `need` step looks for. Last, and gated like every step above
-      # on their success, so only a run that passed records one. The tree checked
-      # out and not the PR head's: a PR's gate tests its merge with main as main
+      # The proof that `proof` looks for. Gated on every step above, so only a run
+      # that passed records one. The tree checked out, which every job of a run
+      # shares, and not the PR head's: a PR's gate tests its merge with main as main
       # then stood, which is the head's tree only when the head already held it.
       - name: Which tree did this run pass?
         id: passed
-        if: steps.need.outputs.needed != 'false'
+        if: steps.gradle.outputs.ran == 'true'
         run: |
           git rev-parse HEAD > gate-passed.txt
           echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
@@ -217,7 +202,7 @@ jobs:
       # A failed upload costs a later push one run of the gate, never this run its
       # verdict.
       - uses: actions/upload-artifact@v7.0.2
-        if: steps.need.outputs.needed != 'false'
+        if: steps.gradle.outputs.ran == 'true'
         continue-on-error: true
         with:
           # tree-already-proven.sh looks this name up; the two change together.
@@ -226,12 +211,12 @@ jobs:
           retention-days: 14
 
       # On green as well as red, so the run after a red one marks its digest
-      # resolved; on every pull request, so a red PR later trimmed to prose
-      # resolves its digest too. A push to main has no PR to comment on.
+      # resolved, a prose-only one included. A run that a newer push cancelled says
+      # nothing about the code.
       - name: Post or resolve the gate digest
-        if: ${{ !cancelled() && (steps.need.outputs.needed != 'false' || github.event_name == 'pull_request') }}
+        if: ${{ !cancelled() && needs.gradle.result != 'cancelled' }}
         continue-on-error: true
-        # A stalled API call must not hold a green job open toward its 30 minutes.
+        # A stalled API call must not hold the check open.
         timeout-minutes: 2
         env:
           GH_TOKEN: ${{ github.token }}
@@ -242,10 +227,12 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           if [ "${GATE_RESULT}" = failure ]; then
+            # The first to start, because this job fails after any other that did.
             gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/attempts/${RUN_ATTEMPT}/jobs?per_page=100" \
-              --jq '.jobs[] | select(.name == "gradle check")' > gate-job.json || true
+              --jq '[.jobs[] | select(any(.steps[]?; .conclusion == "failure"))] | sort_by(.started_at) | first' \
+              > gate-job.json || true
           fi
-          GATE_JOB_JSON=gate-job.json .github/scripts/summarize-gate.sh gradle-check.log . > gate-digest.md
+          GATE_JOB_JSON=gate-job.json .github/scripts/summarize-gate.sh gradle-check.log > gate-digest.md
           if [ "${GATE_RESULT}" = failure ]; then
             cat gate-digest.md >> "$GITHUB_STEP_SUMMARY"
           fi

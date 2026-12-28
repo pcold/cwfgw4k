@@ -3,9 +3,9 @@ name: Deploy
 # Ships main to Cloud Run. Runs when the Check workflow has passed for a push to
 # main, and by hand for a commit main already holds.
 #
-# A workflow of its own rather than a job in check.yml: check.yml cancels its
-# in-progress run when a newer push arrives, and a deploy must never be cut off
-# half way.
+# A workflow of its own rather than a job in check.yml: a newer push cancels the
+# Gradle job there and fails the run, and a deploy must never be cut off half
+# way.
 #
 # Authentication is Workload Identity Federation: GitHub mints an OIDC token for
 # the run and GCP exchanges it for a short-lived credential on the

@@ -238,16 +238,14 @@ has_lines() {
 }
 has_timeout() { grep -Eqx '        timeout-minutes: [0-9]+' "${work}/$1/output"; }
 
-wiring checkout '      - uses: actions/checkout@v7' '      - '
-check "check.yml leaves no write token in .git/config for the PR's code" checkout has_lines checkout \
+wiring job '  gradle-check:' '      - name: '
+check "check.yml leaves no write token in .git/config for the PR's code" job has_lines job \
     '          persist-credentials: false'
-
-wiring job '  check:' '    steps:'
 check "check.yml lets the gate job write its digest comment" job has_lines job '      pull-requests: write'
 
 wiring digest '      - name: Post or resolve the gate digest' '      - '
 check "check.yml posts the digest on red, green and prose-only, never failing the gate for it" digest has_lines digest \
-    "        if: \${{ !cancelled() && (steps.need.outputs.needed != 'false' || github.event_name == 'pull_request') }}" \
+    "        if: \${{ !cancelled() && needs.gradle.result != 'cancelled' }}" \
     '        continue-on-error: true' \
     "          GH_TOKEN: \${{ github.token }}" \
     "          GATE_RESULT: \${{ job.status }}" \

@@ -14,7 +14,8 @@ Signals the watch loop and the coordinator's own checks have misread. Linked fro
 - Never key a watcher on a PR's `updatedAt`: a finished check or a posted review does not move it.
   `reviewDecision: ""` is truthy in jq too.
 - The one gating check is `gradle check`, in the `Check` workflow. On a PR that changes only `.md`
-  files it passes in seconds having run nothing, by design.
+  files it passes without running Gradle, by design. `gradle / gradle check` is the shared workflow's job
+  that it waits for, and is not required itself.
 - `review / Claude review` red never means that the review found something. If the summary comment says
   `Review incomplete`, it gives the reason. Otherwise read the job log: a step before or after the review
   failed. `gh run rerun <runId> --failed` starts it again.
