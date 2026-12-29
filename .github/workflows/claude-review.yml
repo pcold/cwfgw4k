@@ -120,7 +120,7 @@ jobs:
           HAS_OAUTH_TOKEN: ${{ (secrets.CLAUDE_CODE_OAUTH_TOKEN || env.CLAUDE_CODE_OAUTH_TOKEN) != '' }}
         run: .github/scripts/review-auth-guard.sh
       - id: claude
-        uses: anthropics/claude-code-action@d5bb3f4e60fb9de377ffdd760488cd5aaa44232a # Claude Code 2.1.357
+        uses: anthropics/claude-code-action@b4703608000d30d6a111cd21abd87d051ab75da9 # Claude Code 2.1.357
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
